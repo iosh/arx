@@ -5,6 +5,7 @@ import {
   AccountNamespaceMismatchError,
   AccountNotFoundError,
 } from "../accounts/errors.js";
+import type { AccountAddress } from "../accounts/types.js";
 import type { PersistenceChange } from "../persistence/persistenceTypes.js";
 import type { PreparedUpdate } from "../persistence/preparedUpdate.js";
 import type { PermissionsBootstrap } from "./bootstrap.js";
@@ -12,6 +13,8 @@ import { type PermissionRecord, permissionWrites } from "./persistence.js";
 import { type DappScope, dappScopeKey } from "./scope.js";
 
 export type Permission = PermissionRecord;
+export type AccountAccessRequest = Readonly<{ selectableAccounts: readonly [AccountAddress, ...AccountAddress[]] }>;
+export type AccountSelection = Pick<Permission, "accountIds">;
 
 export type PermissionsReader = Readonly<{
   get(scope: DappScope): Permission | null;

@@ -23,7 +23,7 @@ import {
   DEFAULT_AUTO_LOCK_DURATION_MS,
 } from "./AutoLockController.js";
 import type { AccountKeys } from "./accountKeys.js";
-import { WalletAccountMoveConflictError, WalletLastKeySourceRemovalError, WalletLockedError } from "./errors.js";
+import { WalletAccountMoveConflictError, WalletLastKeySourceRemovalError } from "./errors.js";
 import type {
   AddMnemonicAndMoveAccountInput,
   AddMnemonicSourceInput,
@@ -41,7 +41,7 @@ import type {
   WalletStatus,
   WalletStatusChanged,
 } from "./Wallet.js";
-import { getWalletStatus } from "./walletStatus.js";
+import { assertWalletUnlocked, getWalletStatus } from "./walletStatus.js";
 
 type WalletCoordinatorOptions = Readonly<{
   mutations: CoreMutationQueue;
@@ -51,7 +51,8 @@ type WalletCoordinatorOptions = Readonly<{
   accounts: Accounts;
   accountKeys: Pick<AccountKeys, "exportPrivateKey">;
   permissions: Pick<Permissions, "prepareRemoveAccountReferences">;
-  approvals: Pick<Approvals, "cancelByAccounts" | "cancelAll">;
+  approvals: Pick<Approvals, "list" | "cancel">;
+  onWalletUnlocked(): void;
   dappConnections: Pick<DappConnections, "refreshAccountsForOpenConnections">;
   autoLock: AutoLockController;
   publishStatusChanged(change: WalletStatusChanged): void;
@@ -67,6 +68,7 @@ export class WalletCoordinator {
   readonly #accountKeys: WalletCoordinatorOptions["accountKeys"];
   readonly #permissions: WalletCoordinatorOptions["permissions"];
   readonly #approvals: WalletCoordinatorOptions["approvals"];
+  readonly #onWalletUnlocked: WalletCoordinatorOptions["onWalletUnlocked"];
   readonly #dappConnections: WalletCoordinatorOptions["dappConnections"];
   readonly #autoLock: AutoLockController;
   readonly #publishStatusChanged: WalletCoordinatorOptions["publishStatusChanged"];
@@ -80,6 +82,7 @@ export class WalletCoordinator {
     this.#accountKeys = options.accountKeys;
     this.#permissions = options.permissions;
     this.#approvals = options.approvals;
+    this.#onWalletUnlocked = options.onWalletUnlocked;
     this.#dappConnections = options.dappConnections;
     this.#autoLock = options.autoLock;
     this.#publishStatusChanged = options.publishStatusChanged;
@@ -243,7 +246,7 @@ export class WalletCoordinator {
       const permissionUpdate = this.#permissions.prepareRemoveAccountReferences(removal.removedAccountIds);
       const keyringUpdate = this.#keyring.prepareRemoveKeySource(params.keySourceId);
       await this.commitKeyringUpdate(commit, keyringUpdate, [removal.update, permissionUpdate]);
-      this.#approvals.cancelByAccounts(removal.removedAccountIds);
+      this.cancelAccountApprovals(removal.removedAccountIds);
       this.#dappConnections.refreshAccountsForOpenConnections();
       return removal.removedAccountIds;
     });
@@ -320,10 +323,18 @@ export class WalletCoordinator {
       const accountIds = accountGroup.accounts.map((account) => account.accountId);
       const permissionUpdate = params.hidden ? this.#permissions.prepareRemoveAccountReferences(accountIds) : null;
       await commitUpdates(commit, [update, permissionUpdate]);
-      if (params.hidden) this.#approvals.cancelByAccounts(accountIds);
+      if (params.hidden) this.cancelAccountApprovals(accountIds);
       this.#dappConnections.refreshAccountsForOpenConnections();
       return result;
     });
+  }
+
+  private cancelAccountApprovals(accountIds: readonly AccountId[]): void {
+    const accounts = new Set(accountIds);
+    const affected = this.#approvals
+      .list()
+      .filter((approval) => "accountId" in approval && accounts.has(approval.accountId));
+    this.#approvals.cancel(affected.map(({ approvalId }) => approvalId));
   }
 
   private async initializeBip39Wallet(
@@ -359,6 +370,7 @@ export class WalletCoordinator {
       void this.#mutations.run(async () => this.lockIfExpired());
     });
     this.#dappConnections.refreshAccountsForOpenConnections();
+    this.#onWalletUnlocked();
     this.#publishStatusChanged({ type: "walletStatusChanged", status: "unlocked" });
   }
 
@@ -423,7 +435,7 @@ export class WalletCoordinator {
 
   private assertUnlocked(): void {
     this.lockIfExpired();
-    if (this.#keyring.getSoftwareKeyStatus() !== "unlocked") throw new WalletLockedError();
+    assertWalletUnlocked(this.#keyring.getSoftwareKeyStatus());
   }
 
   private lockIfExpired(): void {
@@ -436,7 +448,6 @@ export class WalletCoordinator {
     this.#autoLock.stop();
     this.#keyring.lock();
     this.#dappConnections.refreshAccountsForOpenConnections();
-    this.#approvals.cancelAll();
     this.#publishStatusChanged({ type: "walletStatusChanged", status: "locked" });
   }
 }

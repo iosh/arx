@@ -1,24 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { Approvals } from "../../approvals/Approvals.js";
-import type { AddNetworkApproval, SwitchNetworkApproval } from "../../approvals/types.js";
-import type { Network } from "../../networks/types.js";
+import { createDappConnections } from "../../dappConnections/__tests__/DappConnections.testSupport.js";
+import { systemTime } from "../../runtime/time.js";
 import { createEip155DappNetworkHandlers } from "./dappNetworks.js";
 
-const ORIGIN = "https://dapp.example";
-const ETHEREUM: Network = {
-  chainRef: "eip155:1",
-  namespace: "eip155",
-  source: "builtin",
-  name: "Ethereum",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-};
-const OPTIMISM: Network = {
-  chainRef: "eip155:10",
-  namespace: "eip155",
-  source: "builtin",
-  name: "Optimism",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-};
+const scope = { origin: "https://dapp.example", namespace: "eip155" } as const;
 const BASE_REQUEST = {
   chainId: "0x2105",
   chainName: "Base",
@@ -27,47 +13,31 @@ const BASE_REQUEST = {
 };
 
 const createHarness = () => {
-  const installed = new Map([ETHEREUM, OPTIMISM].map((network) => [network.chainRef, network]));
-  const approvals = new Approvals({
-    time: {
-      now: () => 1,
-      schedule: () => () => {},
-    },
-    publishChanged: () => {},
-  });
-  const addCustom = vi.fn(async (input) => {
-    installed.set(input.definition.chainRef, {
-      ...input.definition,
-      namespace: "eip155",
-      source: "custom",
-    });
-  });
-  const selectNetwork = vi.fn(async () => {});
+  const { dappConnections, networks } = createDappConnections();
+  const approvals = new Approvals({ time: systemTime, publishChanged: () => {} });
   const handlers = createEip155DappNetworkHandlers({
-    networks: {
-      get: (chainRef) => installed.get(chainRef) ?? null,
-      addCustom,
-    },
-    dappConnections: { selectNetwork },
-    approvals,
+    networks,
+    dappConnections,
+    requestApproval: (request) => approvals.request(request),
   });
-
+  dappConnections.openConnection(scope);
+  const chain = () => dappConnections.getConnectionState(scope).chainRef;
   const request = (method: "wallet_switchEthereumChain" | "wallet_addEthereumChain", params: unknown) =>
     handlers[method === "wallet_switchEthereumChain" ? "switchEthereumChain" : "addEthereumChain"]({
-      origin: ORIGIN,
-      chainRef: ETHEREUM.chainRef,
+      origin: scope.origin,
+      chainRef: chain(),
       method,
       params,
     });
-  const nextApproval = async <TType extends "switchNetwork" | "addNetwork">(type: TType) => {
-    await vi.waitFor(() => expect(approvals.list()).toHaveLength(1));
-    const approval = approvals.list()[0];
-    if (approval?.type !== type) throw new Error(`Expected a ${type} approval.`);
-    return approval as Extract<SwitchNetworkApproval | AddNetworkApproval, { type: TType }>;
+  const switchApproval = () => {
+    const [approval] = approvals.list();
+    assert(approval?.type === "switchNetwork");
+    return approval;
   };
-
-  return { approvals, addCustom, selectNetwork, request, nextApproval };
+  return { approvals, networks, chain, request, switchApproval };
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("EIP-155 dapp networks", () => {
   it("switches only known networks after approval", async () => {
@@ -87,42 +57,87 @@ describe("EIP-155 dapp networks", () => {
     expect(harness.approvals.list()).toEqual([]);
 
     const pending = harness.request("wallet_switchEthereumChain", [{ chainId: "0xa" }]);
-    const approval = await harness.nextApproval("switchNetwork");
-    expect(approval.request).toEqual({ currentNetwork: ETHEREUM, targetNetwork: OPTIMISM });
-    harness.approvals.approve({ approvalId: approval.approvalId, type: "switchNetwork" });
-    await expect(pending).resolves.toBeNull();
-    expect(harness.selectNetwork).toHaveBeenCalledWith({
-      origin: ORIGIN,
-      namespace: "eip155",
-      chainRef: OPTIMISM.chainRef,
+    const approval = harness.switchApproval();
+    expect(approval.request).toEqual({
+      currentNetwork: harness.networks.get("eip155:1"),
+      targetNetwork: harness.networks.get("eip155:10"),
     });
+    harness.approvals.approve(approval);
+    await expect(pending).resolves.toBeNull();
+    expect(harness.chain()).toBe("eip155:10");
   });
 
-  it("does not update installed networks and adds unknown networks only after approval", async () => {
+  it("uses the installed network for an add request even when the site omits or supplies invalid metadata", async () => {
     const harness = createHarness();
-    const ethereumRequest = {
-      ...BASE_REQUEST,
-      chainId: "0x1",
-      chainName: "Different Ethereum Metadata",
-    };
+    await expect(harness.request("wallet_addEthereumChain", [{ chainId: "0x1" }])).resolves.toBeNull();
+    expect(harness.approvals.list()).toEqual([]);
 
+    const pending = harness.request("wallet_addEthereumChain", [
+      {
+        chainId: "0xa",
+        chainName: "Site-provided name",
+        rpcUrls: ["not a URL"],
+        nativeCurrency: { decimals: 6 },
+      },
+    ]);
+    const approval = harness.switchApproval();
+    expect(approval.request).toEqual({
+      currentNetwork: harness.networks.get("eip155:1"),
+      targetNetwork: harness.networks.get("eip155:10"),
+    });
+    harness.approvals.approve(approval);
+    await expect(pending).resolves.toBeNull();
+    expect(harness.chain()).toBe("eip155:10");
+  });
+
+  it("selects the saved network when competing proposals are both approved", async () => {
+    const delayed = Promise.withResolvers<void>();
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url === "https://other.example") await delayed.promise;
+      return Response.json({ jsonrpc: "2.0", id: JSON.parse(String(init.body)).id, result: "0x2105" });
+    });
+    const { approvals, networks, chain, request } = createHarness();
+    const first = request("wallet_addEthereumChain", [BASE_REQUEST]);
+    const second = request("wallet_addEthereumChain", [
+      { ...BASE_REQUEST, chainName: "Other name", rpcUrls: ["https://other.example"] },
+    ]);
+    const [baseApproval, otherApproval] = approvals.list();
+    assert(baseApproval?.type === "addNetwork" && otherApproval?.type === "addNetwork");
+    approvals.approve(otherApproval);
+    approvals.approve(baseApproval);
+    try {
+      await expect(first).resolves.toBeNull();
+    } finally {
+      delayed.resolve();
+    }
+    await expect(second).resolves.toBeNull();
+    expect(chain()).toBe("eip155:8453");
+    expect(networks.get("eip155:8453")?.name).toBe(BASE_REQUEST.chainName);
+    expect(networks.getRpcEndpoints("eip155:8453")).toEqual(BASE_REQUEST.rpcUrls);
+  });
+
+  it("reports invalid new-network fields before creating an approval", async () => {
+    const harness = createHarness();
+    for (const [field, value] of [
+      ["decimals", 6],
+      ["symbol", ""],
+      ["symbol", "TOOLONG"],
+      ["name", ""],
+    ] as const) {
+      const nativeCurrency = { ...BASE_REQUEST.nativeCurrency, [field]: value };
+      await expect(
+        harness.request("wallet_addEthereumChain", [{ ...BASE_REQUEST, nativeCurrency }]),
+      ).rejects.toMatchObject({
+        code: "global.rpc.invalid_params",
+        message: expect.stringContaining(`params[0].nativeCurrency.${field}`),
+      });
+    }
     await expect(
       harness.request("wallet_addEthereumChain", [{ ...BASE_REQUEST, rpcUrls: ["not a URL"] }]),
     ).rejects.toMatchObject({
       code: "global.rpc.invalid_params",
-      message: expect.stringMatching(/params\[0\]\.rpcUrls: Expected at least one HTTPS URL/),
+      message: expect.stringContaining("params[0].rpcUrls"),
     });
-    await expect(harness.request("wallet_addEthereumChain", [ethereumRequest])).resolves.toBeNull();
-    expect(harness.addCustom).not.toHaveBeenCalled();
     expect(harness.approvals.list()).toEqual([]);
-
-    const pending = harness.request("wallet_addEthereumChain", [BASE_REQUEST]);
-    const approval = await harness.nextApproval("addNetwork");
-    expect(harness.addCustom).not.toHaveBeenCalled();
-    expect(approval.request.definition.chainRef).toBe("eip155:8453");
-    harness.approvals.approve({ approvalId: approval.approvalId, type: "addNetwork" });
-
-    await expect(pending).resolves.toBeNull();
-    expect(harness.addCustom).toHaveBeenCalledWith(approval.request);
   });
 });

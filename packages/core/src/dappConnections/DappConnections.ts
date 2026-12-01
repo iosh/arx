@@ -9,6 +9,7 @@ import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
 import { commitUpdates, type PreparedUpdate } from "../persistence/preparedUpdate.js";
 import type { WalletStatusReader } from "../wallet/Wallet.js";
 import type { DappConnectionsBootstrap } from "./bootstrap.js";
+import { RpcUserRejectedRequestError } from "./errors.js";
 import { type DappNetworkSelectionRecord, dappNetworkSelectionWrites } from "./persistence.js";
 
 export type DappConnectionState = Readonly<{
@@ -40,7 +41,10 @@ export type DappConnectionsOptions = Readonly<{
 type ActiveConnection = Readonly<{
   scope: DappScope;
   state: DappConnectionState;
+  abortController: AbortController;
 }>;
+
+const closedConnectionError = () => new RpcUserRejectedRequestError({ message: "The site connection closed." });
 
 const compareSelections = (left: DappNetworkSelectionRecord, right: DappNetworkSelectionRecord): number =>
   left.origin.localeCompare(right.origin) || left.namespace.localeCompare(right.namespace);
@@ -95,7 +99,7 @@ export class DappConnections {
     if (active) return this.#createConnectionState(scope, active.state.chainRef);
 
     const state = this.getConnectionState(scope);
-    this.#activeConnections.set(key, { scope, state });
+    this.#activeConnections.set(key, { scope, state, abortController: new AbortController() });
     return state;
   }
 
@@ -109,12 +113,27 @@ export class DappConnections {
     );
   }
 
-  isConnectionOpen(scope: DappScope): boolean {
-    return this.#activeConnections.has(dappScopeKey(scope));
+  /** A request that waits for external work can recheck this connection before prompting. */
+  requireOpenConnection(scope: DappScope): AbortSignal {
+    const active = this.#activeConnections.get(dappScopeKey(scope));
+    if (!active) throw closedConnectionError();
+    return active.abortController.signal;
   }
 
   closeConnection(scope: DappScope): void {
-    this.#activeConnections.delete(dappScopeKey(scope));
+    const key = dappScopeKey(scope);
+    const active = this.#activeConnections.get(key);
+    this.#activeConnections.delete(key);
+    active?.abortController.abort(closedConnectionError());
+  }
+
+  /** A wallet disconnect leaves the site's tabs open, so subsequent requests need a fresh signal. */
+  resetOriginConnections(origin: string): void {
+    for (const [key, active] of this.#activeConnections) {
+      if (active.scope.origin !== origin) continue;
+      this.#activeConnections.set(key, { ...active, abortController: new AbortController() });
+      active.abortController.abort(closedConnectionError());
+    }
   }
 
   /** Complete commands call this after changing accounts, permissions, or the wallet session. */
@@ -200,7 +219,7 @@ export class DappConnections {
     if (!changedFields.chainRef && !changedFields.accounts) return null;
 
     this.#activeConnections.set(key, {
-      scope: active.scope,
+      ...active,
       state,
     });
 

@@ -14,10 +14,8 @@ describe("DappConnections active state", () => {
     const { commits, dappConnections } = createDappConnections();
 
     expect(dappConnections.getConnectionState(scope)).toEqual({ chainRef: "eip155:1", accounts: [] });
-    expect(dappConnections.isConnectionOpen(scope)).toBe(false);
 
     expect(dappConnections.openConnection(scope)).toEqual({ chainRef: "eip155:1", accounts: [] });
-    expect(dappConnections.isConnectionOpen(scope)).toBe(true);
     expect(commits).toEqual([]);
 
     expect(dappConnections.getNetworkSelection(scope)).toBeNull();

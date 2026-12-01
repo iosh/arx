@@ -16,6 +16,7 @@ export type ProviderConnection = Readonly<{
 export const DAPP_ERROR_KINDS = [
   "invalid_params",
   "unauthorized",
+  "request_pending",
   "user_rejected",
   "unsupported_method",
   "unrecognized_chain",

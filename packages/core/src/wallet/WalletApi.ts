@@ -1,7 +1,7 @@
 import type { AccountGroupId } from "../accounts/accountGroupId.js";
 import type { AccountId } from "../accounts/accountId.js";
 import type { AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
-import type { Approval, ApprovalDecision, ApprovalId, ApprovalsChanged } from "../approvals/types.js";
+import type { Approval, ApprovalId, ApprovalsChanged, ApproveArgs } from "../approvals/types.js";
 import type { Assets } from "../assets/Assets.js";
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
@@ -15,6 +15,7 @@ import type {
   NetworkUrlUpdate,
   RpcEndpoint,
 } from "../networks/types.js";
+import type { UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
 import type { Permission, PermissionsChanged } from "../permissions/Permissions.js";
 import type { DappScope } from "../permissions/scope.js";
 import type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
@@ -51,6 +52,7 @@ export type WalletApiEvent =
   | NetworksChanged
   | PermissionsChanged
   | ApprovalsChanged
+  | UnlockRequestsChanged
   | TransactionsChanged;
 
 export type WalletKeySourcesApi = Readonly<{
@@ -121,7 +123,7 @@ export type WalletPermissionsApi = Readonly<{
 export type WalletApprovalsApi = Readonly<{
   get(approvalId: ApprovalId): Promise<Approval>;
   list(): Promise<readonly Approval[]>;
-  approve(decision: ApprovalDecision): Promise<void>;
+  approve(...args: ApproveArgs): Promise<void>;
   reject(approvalId: ApprovalId): Promise<void>;
 }>;
 
@@ -140,6 +142,8 @@ export type WalletApi = Readonly<{
   subscribe(listener: (event: WalletApiEvent) => void): () => void;
 
   getStatus(): Promise<WalletStatus>;
+  /** Lists authorized sites waiting for unlock to receive their accounts. */
+  listUnlockRequests(): Promise<readonly DappScope[]>;
   createFromMnemonic(input: CreateFromMnemonicInput): Promise<WalletInitializationResult>;
   restoreFromMnemonic(input: RestoreFromMnemonicInput): Promise<WalletInitializationResult>;
   createFromPrivateKey(input: CreateFromPrivateKeyInput): Promise<WalletInitializationResult>;

@@ -24,6 +24,7 @@ const ERROR_CODE_BY_KIND: Readonly<Record<Exclude<DappErrorKind, "json_rpc_respo
   outcome_unknown: -32603,
   user_rejected: 4001,
   unauthorized: 4100,
+  request_pending: -32002,
   unsupported_method: 4200,
   disconnected: 4900,
   chain_unavailable: 4901,

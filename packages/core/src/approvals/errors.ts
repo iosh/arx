@@ -10,16 +10,6 @@ export class ApprovalRejectedError extends ArxBaseError {
   }
 }
 
-export class ApprovalTimeoutError extends ArxBaseError {
-  static readonly code = "approval.timeout";
-
-  constructor() {
-    super("Approval timed out.", {
-      code: ApprovalTimeoutError.code,
-    });
-  }
-}
-
 export class ApprovalCancelledError extends ArxBaseError {
   static readonly code = "approval.cancelled";
 
@@ -30,12 +20,8 @@ export class ApprovalCancelledError extends ArxBaseError {
   }
 }
 
-export const isApprovalDecisionError = (
-  error: unknown,
-): error is ApprovalRejectedError | ApprovalTimeoutError | ApprovalCancelledError =>
-  error instanceof ApprovalRejectedError ||
-  error instanceof ApprovalTimeoutError ||
-  error instanceof ApprovalCancelledError;
+export const isApprovalDecisionError = (error: unknown): error is ApprovalRejectedError | ApprovalCancelledError =>
+  error instanceof ApprovalRejectedError || error instanceof ApprovalCancelledError;
 
 export class ApprovalNotFoundError extends ArxBaseError {
   static readonly code = "approval.not_found";

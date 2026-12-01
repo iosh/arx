@@ -135,7 +135,7 @@ describe("CoreRuntime persistence", () => {
     });
     const [approval] = await runtime.wallet.approvals.list();
     assert(approval?.type === "switchNetwork");
-    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: "switchNetwork" });
+    await runtime.wallet.approvals.approve(approval);
     await switching;
     await runtime.wallet.permissions.disconnectOrigin({ origin: scope.origin });
     await runtime.wallet.lock();

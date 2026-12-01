@@ -18,14 +18,14 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     publishChanged: () => undefined,
   });
   const approvals = new Approvals({
-    time: { now: () => 1, schedule: () => () => {} },
+    time: { now: () => 1 },
     publishChanged: () => {},
   });
   let signedDigest: Uint8Array | undefined;
   const { signTypedDataV4 } = createEip155DappSigningHandlers({
     accounts,
     permissions,
-    approvals,
+    requestApproval: (request) => approvals.request(request),
     accountSigning: {
       signDigest: async (input) => {
         signedDigest = input.digest;
@@ -38,7 +38,13 @@ it("approves only signed typed-data fields and rejects inconsistent request data
       },
     },
   });
-  const request = (params: unknown) => signTypedDataV4({ origin, chainRef, method: "eth_signTypedData_v4", params });
+  const request = (params: unknown) =>
+    signTypedDataV4({
+      origin,
+      chainRef,
+      method: "eth_signTypedData_v4",
+      params,
+    });
   const typedData = {
     types: {
       EIP712Domain: [{ name: "chainId", type: "uint256" }],
@@ -63,7 +69,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     domain: { chainId: `${chainId}` },
     message: { details: [{ contents: "hello" }] },
   });
-  approvals.approve({ approvalId: approval.approvalId, type: "sign" });
+  approvals.approve(approval);
   await pending;
   expect(signedDigest).toEqual(
     Hex.toBytes(
@@ -104,7 +110,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
   const [domainlessApproval] = approvals.list();
   assert(domainlessApproval?.type === "sign" && domainlessApproval.request.type === "typedData");
   expect(domainlessApproval.request.typedData.domain).toEqual({});
-  approvals.approve({ approvalId: domainlessApproval.approvalId, type: "sign" });
+  approvals.approve(domainlessApproval);
   await domainless;
   expect(signedDigest).toEqual(
     Hex.toBytes(
@@ -129,7 +135,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     const [domainOnlyApproval] = approvals.list();
     assert(domainOnlyApproval?.type === "sign" && domainOnlyApproval.request.type === "typedData");
     expect(domainOnlyApproval.request.typedData).toEqual({ ...domainOnlyData, message: {} });
-    approvals.approve({ approvalId: domainOnlyApproval.approvalId, type: "sign" });
+    approvals.approve(domainOnlyApproval);
     await domainOnly;
     expect(signedDigest).toEqual(domainOnlyDigest);
   }

@@ -1,40 +1,31 @@
-import type { AccountId } from "../accounts/accountId.js";
 import type { CoreTime } from "../runtime/time.js";
-import { createDeferred } from "../utils/deferred.js";
-import {
-  ApprovalCancelledError,
-  ApprovalNotFoundError,
-  ApprovalRejectedError,
-  ApprovalTimeoutError,
-} from "./errors.js";
+import { ApprovalCancelledError, ApprovalNotFoundError, ApprovalRejectedError } from "./errors.js";
 import type {
   Approval,
-  ApprovalDecision,
-  ApprovalDraft,
-  ApprovalHandle,
   ApprovalId,
+  ApprovalInput,
+  ApprovalRequest,
+  ApprovalRequestWithInput,
   ApprovalsChanged,
-  ApprovalsReader,
+  ApproveArgs,
+  ConfirmationRequest,
 } from "./types.js";
 
-export const APPROVAL_TIMEOUT_MS = 5 * 60_000;
-
 export type ApprovalsOptions = Readonly<{
-  time: CoreTime;
+  time: Pick<CoreTime, "now">;
   publishChanged(change: ApprovalsChanged): void;
 }>;
 
 type PendingApproval = Readonly<{
   approval: Approval;
-  resolve(decision: ApprovalDecision): void;
+  resolve(input?: ApprovalInput): void;
   reject(error: Error): void;
-  cancelTimeout(): void;
 }>;
 
-/** Owns pending dapp approvals and their promise settlement. */
-export class Approvals implements ApprovalsReader {
-  readonly #time: CoreTime;
-  readonly #publishChanged: (change: ApprovalsChanged) => void;
+/** Delivers the wallet's answer to the caller that requested approval. */
+export class Approvals {
+  readonly #time: ApprovalsOptions["time"];
+  readonly #publishChanged: ApprovalsOptions["publishChanged"];
   readonly #pending = new Map<ApprovalId, PendingApproval>();
 
   constructor(options: ApprovalsOptions) {
@@ -43,106 +34,64 @@ export class Approvals implements ApprovalsReader {
   }
 
   get(approvalId: ApprovalId): Approval {
-    const pending = this.#pending.get(approvalId);
-    if (!pending) throw new ApprovalNotFoundError(approvalId);
-    return pending.approval;
+    return this.#getPending(approvalId).approval;
   }
 
   list(): readonly Approval[] {
-    return [...this.#pending.values()].map(({ approval }) => approval);
+    return Array.from(this.#pending.values(), ({ approval }) => approval);
   }
 
-  request<TType extends Approval["type"]>(
-    draft: ApprovalDraft<Extract<Approval, { type: TType }>>,
-  ): ApprovalHandle<Extract<ApprovalDecision, { type: TType }>>;
-  request(draft: ApprovalDraft): ApprovalHandle {
-    const approvalId = globalThis.crypto.randomUUID();
-    const approval: Approval = {
-      ...draft,
-      approvalId,
-      createdAt: this.#time.now(),
-    };
-
-    const deferred = createDeferred<ApprovalDecision>();
-    const cancelTimeout = this.#time.schedule(APPROVAL_TIMEOUT_MS, () => this.#timeout(approvalId));
-
-    this.#pending.set(approvalId, {
-      approval,
-      resolve: deferred.resolve,
-      reject: deferred.reject,
-      cancelTimeout,
+  request(request: ConfirmationRequest): Promise<void>;
+  request(request: ApprovalRequestWithInput): Promise<ApprovalInput>;
+  request(request: ApprovalRequest) {
+    return new Promise((resolve, reject) => {
+      const approvalId = globalThis.crypto.randomUUID();
+      this.#pending.set(approvalId, {
+        approval: { ...request, approvalId, createdAt: this.#time.now() },
+        resolve,
+        reject,
+      });
+      this.#publishChanged({ type: "approvalsChanged", approvalIds: [approvalId] });
     });
-    this.#publish([approvalId]);
-
-    return {
-      approvalId,
-      decision: deferred.promise,
-      cancel: () => this.cancel([approvalId]),
-    };
   }
 
-  approve(decision: ApprovalDecision): void {
-    const pending = this.#takeRequired(decision.approvalId);
-    this.#publish([decision.approvalId]);
-    pending.resolve(decision);
+  approve(...args: ApproveArgs): void {
+    const [{ approvalId }, input] = args;
+    const pending = this.#getPending(approvalId);
+    this.#remove([approvalId]);
+    pending.resolve(input);
   }
 
   reject(approvalId: ApprovalId): void {
-    const pending = this.#takeRequired(approvalId);
-    this.#publish([approvalId]);
+    const pending = this.#getPending(approvalId);
+    this.#remove([approvalId]);
     pending.reject(new ApprovalRejectedError());
   }
 
   cancel(approvalIds: readonly ApprovalId[]): void {
-    const removed = this.#takeExisting(approvalIds);
-    if (removed.length === 0) return;
-
-    this.#publish(removed.map(({ approval }) => approval.approvalId));
-    for (const pending of removed) pending.reject(new ApprovalCancelledError());
+    for (const pending of this.#remove(approvalIds)) pending.reject(new ApprovalCancelledError());
   }
 
-  cancelAll(): void {
-    this.cancel([...this.#pending.keys()]);
-  }
-
-  cancelByAccounts(accountIds: readonly AccountId[]): void {
-    const ids = new Set(accountIds);
-    const approvalIds = this.list()
-      .filter((approval) => approval.accountId !== undefined && ids.has(approval.accountId))
-      .map((approval) => approval.approvalId);
-    this.cancel(approvalIds);
-  }
-
-  #timeout(approvalId: ApprovalId): void {
-    const [pending] = this.#takeExisting([approvalId]);
-    if (!pending) return;
-
-    this.#publish([approvalId]);
-    pending.reject(new ApprovalTimeoutError());
-  }
-
-  #takeRequired(approvalId: ApprovalId): PendingApproval {
-    const [pending] = this.#takeExisting([approvalId]);
+  #getPending(approvalId: ApprovalId): PendingApproval {
+    const pending = this.#pending.get(approvalId);
     if (!pending) throw new ApprovalNotFoundError(approvalId);
     return pending;
   }
 
-  #takeExisting(approvalIds: readonly ApprovalId[]): PendingApproval[] {
+  #remove(approvalIds: readonly ApprovalId[]): PendingApproval[] {
     const removed: PendingApproval[] = [];
-
     for (const approvalId of approvalIds) {
       const pending = this.#pending.get(approvalId);
       if (!pending) continue;
-
       this.#pending.delete(approvalId);
-      pending.cancelTimeout();
       removed.push(pending);
     }
-
+    if (removed.length) {
+      this.#publishChanged({
+        type: "approvalsChanged",
+        approvalIds: removed.map(({ approval }) => approval.approvalId),
+      });
+    }
     return removed;
-  }
-
-  #publish(approvalIds: readonly ApprovalId[]): void {
-    this.#publishChanged({ type: "approvalsChanged", approvalIds });
   }
 }

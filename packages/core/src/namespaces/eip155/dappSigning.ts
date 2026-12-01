@@ -1,8 +1,8 @@
 import { type Address, Hex, Signature } from "ox";
-import type { Approvals } from "../../approvals/Approvals.js";
 import { type DappRequestMethod, defineDappMethod } from "../../dappConnections/defineDappMethod.js";
 import { RpcInvalidParamsError, RpcUnauthorizedError } from "../../dappConnections/errors.js";
 import type { ChainRef } from "../../networks/chainRef.js";
+import type { DappAuthorization } from "../../permissions/createDappAuthorization.js";
 import { isAccountSigningUnavailableError } from "../../wallet/accountKeys.js";
 import type { Eip155AccountSigning } from "./accountSigning.js";
 import { chainIdFromChainRef } from "./chainId.js";
@@ -14,7 +14,7 @@ import { decodeSignTypedDataV4Params } from "./typedData.js";
 
 type CreateEip155DappSigningHandlersOptions = AuthorizedAccountDependencies &
   Readonly<{
-    approvals: Pick<Approvals, "request">;
+    requestApproval: DappAuthorization["requestApproval"];
     accountSigning: Eip155AccountSigning;
   }>;
 
@@ -33,15 +33,13 @@ export const createEip155DappSigningHandlers = (
   }): Promise<Hex.Hex> => {
     const account = getAuthorizedAccount(options, input);
     const request: Eip155SignRequest = { account, ...input.payload };
-    const approval = options.approvals.request<"sign">({
+    await options.requestApproval({
       type: "sign",
       namespace: EIP155_NAMESPACE,
       origin: input.origin,
       accountId: account.accountId,
       request,
     });
-
-    await approval.decision;
 
     getAuthorizedAccount(options, input);
 

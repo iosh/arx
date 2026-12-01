@@ -1,7 +1,8 @@
+import { vi } from "vitest";
 import { ACCOUNT_ID, createAccounts, createNetworks } from "../../namespaces/eip155/__tests__/fixtures.js";
 import type { Namespace } from "../../namespaces/types.js";
 import type { ChainRef } from "../../networks/index.js";
-import { Permissions } from "../../permissions/Permissions.js";
+import { Permissions, type PermissionsChanged } from "../../permissions/Permissions.js";
 import type { PermissionRecord } from "../../permissions/persistence.js";
 import { createCoreMutationQueue } from "../../persistence/mutationQueue.js";
 import type { PersistenceChange } from "../../persistence/persistenceTypes.js";
@@ -28,39 +29,42 @@ export const createDappConnections = (
   const commits: PersistenceChange[][] = [];
   const stateChanges: DappConnectionStateChanged[] = [];
   let walletStatus = input.walletStatus ?? "unlocked";
-  let commitFailure: Error | null = null;
-
-  const mutations = createCoreMutationQueue({
-    commit: async (changes) => {
-      if (commitFailure) throw commitFailure;
-      commits.push([...changes]);
-    },
+  const commit = vi.fn(async (changes: readonly PersistenceChange[]) => {
+    commits.push([...changes]);
   });
+  const mutations = createCoreMutationQueue({ commit });
   const accounts = createAccounts();
+  const networks = createNetworks();
+  const wallet = { getStatus: () => walletStatus };
+  const permissionEvents: PermissionsChanged[] = [];
   const permissions = new Permissions({
     bootstrap: { records: input.permissions ?? [] },
     accounts,
-    publishChanged: () => undefined,
+    publishChanged: (event) => permissionEvents.push(event),
   });
 
   const dappConnections = new DappConnections({
     bootstrap: { networkSelections: input.networkSelections ?? [] },
     defaultChainRefs: { eip155: "eip155:1" },
     accounts,
-    networks: createNetworks(),
+    networks,
     permissions,
-    wallet: { getStatus: () => walletStatus },
+    wallet,
     mutations,
     publishStateChanged: (change) => stateChanges.push(change),
   });
 
   return {
+    accounts,
+    networks,
+    wallet,
+    permissions,
+    permissionEvents,
+    mutations,
+    commit,
     dappConnections,
     commits,
     stateChanges,
-    setCommitFailure: (failure: Error | null) => {
-      commitFailure = failure;
-    },
     setWalletStatus: (status: WalletStatus) => {
       walletStatus = status;
     },

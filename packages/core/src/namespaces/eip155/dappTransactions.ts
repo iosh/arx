@@ -1,7 +1,8 @@
 import { AccountNotFoundError } from "../../accounts/errors.js";
-import type { Approvals } from "../../approvals/Approvals.js";
+import type { DappConnections } from "../../dappConnections/DappConnections.js";
 import { type DappRequestMethod, defineDappMethod, invalidDappParams } from "../../dappConnections/defineDappMethod.js";
 import { RpcInvalidParamsError, RpcJsonRpcResponseError, RpcUnauthorizedError } from "../../dappConnections/errors.js";
+import type { DappAuthorization } from "../../permissions/createDappAuthorization.js";
 import {
   Eip155FeeModelUnsupportedError,
   Eip155PriorityFeeExceedsMaxFeeError,
@@ -18,7 +19,8 @@ import { decodeSendTransactionParams } from "./transactionRequest.js";
 
 type CreateEip155DappTransactionHandlersOptions = AuthorizedAccountDependencies &
   Readonly<{
-    approvals: Pick<Approvals, "request">;
+    dappConnections: Pick<DappConnections, "requireOpenConnection">;
+    requestApproval: DappAuthorization["requestApproval"];
     transactions: Pick<Transactions, "prepare" | "submit">;
   }>;
 
@@ -38,6 +40,7 @@ export const createEip155DappTransactionHandlers = (
         address: params.from,
       };
       const account = getAuthorizedAccount(options, authorization);
+      const connectionSignal = options.dappConnections.requireOpenConnection({ origin, namespace: EIP155_NAMESPACE });
 
       let prepared: PreparedTransaction;
       try {
@@ -60,15 +63,15 @@ export const createEip155DappTransactionHandlers = (
         throw error;
       }
 
+      connectionSignal.throwIfAborted();
       getAuthorizedAccount(options, authorization);
-      const approval = options.approvals.request<"sendTransaction">({
+      await options.requestApproval({
         type: "sendTransaction",
         namespace: EIP155_NAMESPACE,
         origin,
-        accountId: account.accountId,
+        accountId: prepared.accountId,
         request: prepared,
       });
-      await approval.decision;
 
       getAuthorizedAccount(options, authorization);
       let submission: TransactionSubmission;

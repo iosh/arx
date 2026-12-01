@@ -109,6 +109,7 @@ const createHarness = (params: { rejectCommit?: Error; autoLockDurationMs?: numb
     accountKeys,
     permissions,
     approvals,
+    onWalletUnlocked: () => {},
     dappConnections: { refreshAccountsForOpenConnections: () => undefined },
     autoLock,
     publishStatusChanged: (event) => events.push(event),
@@ -172,19 +173,19 @@ const initializeWallet = async (wallet: WalletCoordinator) => {
 };
 
 const requestAccountSign = (harness: ReturnType<typeof createHarness>, accountId: AccountId) => {
-  const request = harness.approvals.request({
-    type: "sign",
-    namespace: EIP155_NAMESPACE,
-    origin: "https://dapp.example",
-    accountId,
-    request: {
-      account: harness.accounts.getAddress({ accountId, chainRef: "eip155:1" }),
-      type: "personalMessage",
-      message: { format: "utf8", value: "hello" },
-    },
-  });
-  void request.decision.catch(() => undefined);
-  return request;
+  void harness.approvals
+    .request({
+      type: "sign",
+      namespace: EIP155_NAMESPACE,
+      origin: "https://dapp.example",
+      accountId,
+      request: {
+        account: harness.accounts.getAddress({ accountId, chainRef: "eip155:1" }),
+        type: "personalMessage",
+        message: { format: "utf8", value: "hello" },
+      },
+    })
+    .catch(() => undefined);
 };
 
 const createWalletWithTwoAuthorizedAccounts = async () => {
@@ -534,7 +535,7 @@ describe("WalletCoordinator", () => {
     const fixture = await createWalletWithTwoAuthorizedAccounts();
     const { accountId, replacementId, scope, requestSign, accounts } = fixture;
     requestSign(accountId);
-    const retained = requestSign(replacementId);
+    requestSign(replacementId);
     const commitCount = fixture.commits.length;
 
     await fixture.wallet.setAccountGroupHidden({
@@ -545,7 +546,7 @@ describe("WalletCoordinator", () => {
     expect(fixture.accounts.getGroupForAccount(accountId)).toMatchObject({ hidden: true, selected: false });
     expect(fixture.accounts.getSelectedGroup().accountGroupId).toBe(groupIdForAccount(accounts, replacementId));
     expect(fixture.permissions.get(scope)?.accountIds).toEqual([replacementId]);
-    expect(fixture.approvals.list().map(({ approvalId }) => approvalId)).toEqual([retained.approvalId]);
+    expect(fixture.approvals.list()).toMatchObject([{ type: "sign", accountId: replacementId }]);
 
     await fixture.wallet.setAccountGroupHidden({
       accountGroupId: groupIdForAccount(accounts, accountId),
@@ -557,7 +558,7 @@ describe("WalletCoordinator", () => {
   it("cancels account requests only after a successful visibility commit", async () => {
     const fixture = await createWalletWithTwoAuthorizedAccounts();
     const { accountId, replacementId, scope, accounts } = fixture;
-    const pending = fixture.requestSign(accountId);
+    fixture.requestSign(accountId);
     const failure = new Error("commit failed");
     fixture.setCommitFailure(failure);
     await expect(
@@ -565,7 +566,7 @@ describe("WalletCoordinator", () => {
     ).rejects.toBe(failure);
     expect(fixture.accounts.getGroupForAccount(accountId)).toMatchObject({ hidden: false, selected: true });
     expect(fixture.permissions.get(scope)?.accountIds).toEqual([accountId, replacementId]);
-    expect(fixture.approvals.list().map((approval) => approval.approvalId)).toEqual([pending.approvalId]);
+    expect(fixture.approvals.list()).toMatchObject([{ type: "sign", accountId }]);
 
     fixture.setCommitFailure(null);
     const commit = fixture.holdNextCommit();
@@ -636,10 +637,9 @@ describe("WalletCoordinator", () => {
     ]);
     expect(accounts.getSelectedGroup().accountGroupId).toBe(first.accountGroupId);
     expect(permissions.get(scope)?.accountIds).toEqual([firstAccountId(accounts, first.accountGroupId)]);
-    expect(approvals.list().map((approval) => approval.accountId)).toEqual([
-      firstAccountId(accounts, first.accountGroupId),
+    expect(approvals.list()).toMatchObject([
+      { type: "sign", accountId: firstAccountId(accounts, first.accountGroupId) },
     ]);
-    approvals.cancelAll();
   });
 
   it("imports and selects once while private-key and hidden HD duplicates leave state unchanged", async () => {
@@ -696,14 +696,15 @@ describe("WalletCoordinator", () => {
     assert(imported.status === "added");
     const scope = { origin: "https://dapp.example", namespace: EIP155_NAMESPACE } as const;
     await grantPermission({ ...scope, accountIds: [firstAccountId(accounts, imported.accountGroupId)] });
-    const pending = requestAccountSign(harness, firstAccountId(accounts, imported.accountGroupId));
+    const signingAccount = firstAccountId(accounts, imported.accountGroupId);
+    requestAccountSign(harness, signingAccount);
     const failure = new Error("commit failed");
     setCommitFailure(failure);
     await expect(wallet.removeKeySource({ keySourceId: imported.keySourceId })).rejects.toBe(failure);
     expect(keyring.getKeySource(imported.keySourceId)).not.toBeNull();
     expect(accounts.getGroup(imported.accountGroupId)).toMatchObject({ selected: true });
     expect(permissions.get(scope)?.accountIds).toEqual([firstAccountId(accounts, imported.accountGroupId)]);
-    expect(approvals.list().map((approval) => approval.approvalId)).toEqual([pending.approvalId]);
+    expect(approvals.list()).toMatchObject([{ type: "sign", accountId: signingAccount }]);
 
     setCommitFailure(null);
     const commitCount = commits.length;
@@ -800,27 +801,15 @@ describe("WalletCoordinator", () => {
     ).resolves.toEqual({ privateKey: `0x${PRIVATE_KEY}` });
   });
 
-  it("locks by clearing decoded secrets and cancelling a pending approval without committing persistence", async () => {
-    const { accounts, approvals, wallet, commits, events, keyring } = createHarness();
-    const created = await initializeWallet(wallet);
-    const selectableAccounts = [
-      accounts.getAddress({ accountId: firstAccountId(accounts, created.accountGroupId), chainRef: "eip155:1" }),
-    ] as const;
-    const pendingApproval = approvals.request({
-      type: "accountAccess",
-      namespace: EIP155_NAMESPACE,
-      origin: "https://dapp.example",
-      request: { selectableAccounts },
-    });
-    const cancellation = expect(pendingApproval.decision).rejects.toMatchObject({ code: "approval.cancelled" });
+  it("clears decoded secrets on lock without committing persistence", async () => {
+    const { wallet, commits, events, keyring } = createHarness();
+    await initializeWallet(wallet);
     const commitCount = commits.length;
 
     await wallet.lock();
-    await cancellation;
 
     expect(keyring.getSoftwareKeyStatus()).toBe("locked");
     expect(commits).toHaveLength(commitCount);
-    expect(approvals.list()).toEqual([]);
     expect(events).toEqual([
       { type: "walletStatusChanged", status: "unlocked" },
       { type: "walletStatusChanged", status: "locked" },

@@ -7,7 +7,7 @@ describe("DappConnections selections", () => {
     const initial = selection("https://dapp.example", "eip155", "eip155:1");
     const next = { ...initial, chainRef: "eip155:10" } as const;
     const scope = { origin: initial.origin, namespace: initial.namespace };
-    const { dappConnections, commits, setCommitFailure, stateChanges } = createDappConnections({
+    const { dappConnections, commits, commit, stateChanges } = createDappConnections({
       networkSelections: [initial],
       permissions: [{ ...scope, accountIds: [EIP155_ACCOUNT_A] }],
     });
@@ -17,7 +17,7 @@ describe("DappConnections selections", () => {
     expect(commits).toEqual([]);
 
     const failure = new Error("commit failed");
-    setCommitFailure(failure);
+    commit.mockRejectedValueOnce(failure);
     await expect(dappConnections.selectNetwork(next)).rejects.toBe(failure);
     expect(dappConnections.getNetworkSelection(initial)).toEqual(initial);
     expect(dappConnections.getConnectionState(initial)).toEqual({
@@ -26,7 +26,6 @@ describe("DappConnections selections", () => {
     });
     expect(stateChanges).toEqual([]);
 
-    setCommitFailure(null);
     await dappConnections.selectNetwork(next);
     expect(commits).toEqual([[{ persistenceType: "dappNetworkSelection", operation: "put", value: next }]]);
     expect(dappConnections.getNetworkSelection(initial)).toEqual(next);

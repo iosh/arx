@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { CustomNetworkInput, NonEmptyRpcEndpoints } from "../../networks/types.js";
-import { chainRefFromChainId } from "./chainId.js";
-import { chainIdParam } from "./dappChainId.js";
+import type { Eip155ChainRef } from "./chainId.js";
 
 const trimmed = () =>
   z
@@ -24,22 +23,21 @@ const rpcUrls = z.array(z.unknown()).transform((candidates, ctx): NonEmptyRpcEnd
   return z.NEVER;
 });
 
-const ADD_ETHEREUM_CHAIN_PARAMS_SCHEMA = z.tuple([
+const NEW_ETHEREUM_CHAIN_PARAMS_SCHEMA = z.tuple([
   z.object({
-    chainId: chainIdParam,
-    chainName: trimmed(),
+    chainName: trimmed().transform((name) => name.slice(0, 100).trimEnd()),
     nativeCurrency: z.object({
       name: trimmed(),
-      symbol: trimmed(),
-      decimals: z.number().int().nonnegative(),
+      symbol: trimmed().max(6),
+      decimals: z.literal(18),
     }),
     rpcUrls,
     blockExplorerUrls: z.array(z.unknown()).nullish(),
   }),
 ]);
 
-export const decodeAddEthereumChainParams = (params: unknown): CustomNetworkInput => {
-  const [payload] = ADD_ETHEREUM_CHAIN_PARAMS_SCHEMA.parse(params);
+export const decodeNewEthereumChain = (chainRef: Eip155ChainRef, params: unknown): CustomNetworkInput => {
+  const [payload] = NEW_ETHEREUM_CHAIN_PARAMS_SCHEMA.parse(params);
   const explorerUrls = new Set<string>();
   for (const candidate of payload.blockExplorerUrls ?? []) {
     const parsed = httpsOrLoopbackHttpUrl.safeParse(candidate);
@@ -48,7 +46,7 @@ export const decodeAddEthereumChainParams = (params: unknown): CustomNetworkInpu
 
   return {
     definition: {
-      chainRef: chainRefFromChainId(payload.chainId),
+      chainRef,
       name: payload.chainName,
       nativeCurrency: payload.nativeCurrency,
       ...(explorerUrls.size > 0 ? { blockExplorers: Array.from(explorerUrls, (url) => ({ url })) } : {}),

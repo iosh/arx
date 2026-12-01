@@ -4,12 +4,10 @@ import {
   AccountNamespaceMismatchError,
   AccountNotFoundError,
 } from "../../accounts/errors.js";
-import type { Approvals } from "../../approvals/Approvals.js";
 import type { DappConnections } from "../../dappConnections/DappConnections.js";
 import { decodeNoParams, defineDappMethod } from "../../dappConnections/defineDappMethod.js";
 import { RpcUnauthorizedError } from "../../dappConnections/errors.js";
 import type { DappNamespace } from "../../dappConnections/routeDappRequest.js";
-import type { ChainRef } from "../../networks/chainRef.js";
 import type { Networks } from "../../networks/Networks.js";
 import type { DappAuthorization } from "../../permissions/createDappAuthorization.js";
 import { buildEip2255Permissions } from "../../permissions/eip2255.js";
@@ -30,12 +28,9 @@ import { createEip155SendRawTransactionMethod } from "./eth_sendRawTransaction.j
 type CreateEip155DappNamespaceOptions = AuthorizedAccountDependencies &
   Readonly<{
     broadcastRawTransaction: BroadcastEip155RawTransaction;
-    dappConnections: Pick<DappConnections, "getConnectionState" | "selectNetwork">;
-    dappAuthorization: Readonly<{
-      requestAccountAccess: DappAuthorization["requestAccountAccess"];
-      permissions: Pick<DappAuthorization["permissions"], "revoke">;
-    }>;
-    approvals: Pick<Approvals, "request">;
+    dappConnections: Pick<DappConnections, "getConnectionState" | "requireOpenConnection" | "selectNetwork">;
+    dappAuthorization: Pick<DappAuthorization, "requestApproval" | "requestAccounts" | "requestAccountPermission"> &
+      Readonly<{ permissions: Pick<DappAuthorization["permissions"], "revoke"> }>;
     accountSigning: Eip155AccountSigning;
     networks: Pick<Networks, "get" | "addCustom">;
     transactions: Pick<Transactions, "prepare" | "submit">;
@@ -84,12 +79,18 @@ const eip155ConnectionScope = (origin: string): DappScope => ({
   namespace: EIP155_NAMESPACE,
 });
 
-const isAccountAccessUnavailable = (error: unknown): boolean =>
-  error instanceof PermissionAccountAccessUnavailableError ||
-  error instanceof WalletLockedError ||
-  error instanceof AccountNotFoundError ||
-  error instanceof AccountNamespaceMismatchError ||
-  error instanceof AccountHiddenSelectionError;
+const throwAccountRequestError = (error: unknown): never => {
+  if (
+    error instanceof PermissionAccountAccessUnavailableError ||
+    error instanceof WalletLockedError ||
+    error instanceof AccountNotFoundError ||
+    error instanceof AccountNamespaceMismatchError ||
+    error instanceof AccountHiddenSelectionError
+  ) {
+    throw new RpcUnauthorizedError();
+  }
+  throw error;
+};
 
 export const createEip155DappNamespace = (options: CreateEip155DappNamespaceOptions): DappNamespace => {
   const getConnectionState = (origin: string) =>
@@ -103,32 +104,24 @@ export const createEip155DappNamespace = (options: CreateEip155DappNamespaceOpti
       accountAddresses: getAccounts(origin),
     });
 
-  const requestAccountAccess = async (scope: DappScope, chainRef: ChainRef): Promise<void> => {
-    try {
-      await options.dappAuthorization.requestAccountAccess({ scope, chainRef });
-    } catch (error) {
-      if (isAccountAccessUnavailable(error)) throw new RpcUnauthorizedError();
-      throw error;
-    }
-  };
-
   const signingHandlers = createEip155DappSigningHandlers({
     accounts: options.accounts,
     permissions: options.permissions,
-    approvals: options.approvals,
+    requestApproval: options.dappAuthorization.requestApproval,
     accountSigning: options.accountSigning,
   });
   const transactionHandlers = createEip155DappTransactionHandlers({
     accounts: options.accounts,
     permissions: options.permissions,
-    approvals: options.approvals,
+    requestApproval: options.dappAuthorization.requestApproval,
+    dappConnections: options.dappConnections,
     transactions: options.transactions,
   });
   const sendRawTransaction = createEip155SendRawTransactionMethod(options.broadcastRawTransaction);
   const networkHandlers = createEip155DappNetworkHandlers({
     networks: options.networks,
     dappConnections: options.dappConnections,
-    approvals: options.approvals,
+    requestApproval: options.dappAuthorization.requestApproval,
   });
 
   return {
@@ -151,14 +144,8 @@ export const createEip155DappNamespace = (options: CreateEip155DappNamespaceOpti
         "eth_requestAccounts",
         defineDappMethod({
           decode: decodeNoParams,
-          execute: async ({ origin }) => {
-            const scope = eip155ConnectionScope(origin);
-            const state = getConnectionState(origin);
-            if (state.accounts.length > 0) return state.accounts;
-
-            await requestAccountAccess(scope, state.chainRef);
-            return getAccounts(origin);
-          },
+          execute: ({ origin }) =>
+            options.dappAuthorization.requestAccounts(eip155ConnectionScope(origin)).catch(throwAccountRequestError),
         }),
       ],
       [
@@ -173,11 +160,10 @@ export const createEip155DappNamespace = (options: CreateEip155DappNamespaceOpti
         defineDappMethod({
           decode: decodeAccountPermissionRequest,
           execute: async ({ origin }) => {
-            const scope = eip155ConnectionScope(origin);
-            const { chainRef } = getConnectionState(origin);
-
-            await requestAccountAccess(scope, chainRef);
-            return getPermissions(origin);
+            const accountAddresses = await options.dappAuthorization
+              .requestAccountPermission(eip155ConnectionScope(origin))
+              .catch(throwAccountRequestError);
+            return buildEip2255Permissions({ origin, accountAddresses });
           },
         }),
       ],

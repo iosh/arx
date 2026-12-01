@@ -5,6 +5,7 @@ import { KeySourceNotFoundError } from "../keyring/errors.js";
 import type { Keyring } from "../keyring/Keyring.js";
 import { WalletLockedError } from "./errors.js";
 import type { WalletStatusReader } from "./Wallet.js";
+import { assertWalletUnlocked } from "./walletStatus.js";
 
 export type AccountKeys = Readonly<{
   /** Starts a synchronous signing operation against the current session deadline. */
@@ -29,7 +30,7 @@ export const createAccountKeys = ({
   };
   return {
     withPrivateKey: (accountId, use) => {
-      if (wallet.getStatus() !== "unlocked") throw new WalletLockedError();
+      assertWalletUnlocked(wallet.getStatus());
       return keyring.withPrivateKey({ accountId, source: sourceFor(accountId) }, use);
     },
     exportPrivateKey: (accountId) => keyring.exportPrivateKey({ accountId, source: sourceFor(accountId) }),

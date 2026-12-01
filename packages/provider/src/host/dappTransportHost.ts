@@ -1,4 +1,5 @@
 import { isArxBaseError } from "@arx/core";
+import { PermissionRequestPendingError } from "@arx/core/permissions";
 import {
   RpcChainUnavailableError,
   RpcInvalidParamsError,
@@ -59,6 +60,7 @@ const DAPP_ERROR_KINDS_BY_CORE_CODE: Readonly<Record<string, Exclude<DappErrorKi
   [RpcInvalidParamsError.code]: "invalid_params",
   [RpcUserRejectedRequestError.code]: "user_rejected",
   [RpcUnauthorizedError.code]: "unauthorized",
+  [PermissionRequestPendingError.code]: "request_pending",
   [RpcUnsupportedMethodError.code]: "unsupported_method",
   [RpcUnrecognizedChainError.code]: "unrecognized_chain",
   [RpcChainUnavailableError.code]: "chain_unavailable",

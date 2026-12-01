@@ -1,6 +1,5 @@
 import "fake-indexeddb/auto";
 
-import { persistenceTypes } from "@arx/core/persistence";
 import { type CoreRuntime, createCoreRuntime } from "@arx/core/runtime";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { createDexiePersistence, type DexiePersistence } from "./createDexiePersistence.js";
@@ -13,6 +12,13 @@ const open = async (databaseName = `arx-rpc-runtime-${databaseId++}`) => {
   opened.push({ runtime, persistence });
   return { runtime, persistence };
 };
+
+const initializeWallet = (wallet: CoreRuntime["wallet"]) =>
+  wallet.createFromPrivateKey({
+    password: "password",
+    namespace: "eip155",
+    privateKey: "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  });
 
 afterEach(async () => {
   for (const { runtime, persistence } of opened.splice(0)) {
@@ -44,7 +50,6 @@ describe("CoreRuntime EIP-155 RPC", () => {
     const chainRef = "eip155:8453";
     const defaultEndpoint = "https://base.example";
     const overrideEndpoint = "https://base-active.example";
-    const explorerUrls = ["https://basescan.org", "https://base.blockscout.com"];
     const fetch = vi.fn<typeof globalThis.fetch>(async (_endpoint, init) => {
       const { id, method } = JSON.parse(String(init?.body)) as { id: number; method: string };
       if (method !== "eth_chainId" && method !== "eth_blockNumber") throw new Error(`Unexpected RPC method ${method}`);
@@ -55,8 +60,9 @@ describe("CoreRuntime EIP-155 RPC", () => {
     const databaseName = `arx-rpc-runtime-${databaseId++}`;
     const { runtime, persistence } = await open(databaseName);
     const scope = { origin: "https://base-site.example", namespace: "eip155" } as const;
+    const otherScope = { origin: "https://other-site.example", namespace: "eip155" } as const;
     runtime.dappConnections.openConnection(scope);
-
+    await initializeWallet(runtime.wallet);
     const request = runtime.dappConnections.request({
       scope,
       method: "wallet_addEthereumChain",
@@ -65,9 +71,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
           chainId: "0x2105",
           chainName: "Base",
           nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-          rpcUrls: ["http://base.example", defaultEndpoint, "https://base-backup.example"],
-          blockExplorerUrls: ["http://base.example", ...explorerUrls],
-          iconUrls: ["ipfs://base-icon"],
+          rpcUrls: [defaultEndpoint],
         },
       ],
     });
@@ -75,23 +79,19 @@ describe("CoreRuntime EIP-155 RPC", () => {
     assert(approval?.type === "addNetwork");
     expect(fetch).not.toHaveBeenCalled();
 
-    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: "addNetwork" });
+    await runtime.wallet.approvals.approve(approval);
     await expect(request).resolves.toBeNull();
+    await expect(runtime.dappConnections.request({ scope, method: "eth_chainId" })).resolves.toBe("0x2105");
+    expect(runtime.dappConnections.openConnection(otherScope).chainRef).toBe("eip155:1");
     expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([defaultEndpoint]);
     const [network] = await persistence.readers.customNetworks.listAll();
-    expect(network).toMatchObject({
-      definition: { chainRef, blockExplorers: explorerUrls.map((url) => ({ url })) },
-    });
-    expect(network?.definition).not.toHaveProperty("iconUrl");
+    expect(network).toEqual(approval.request);
 
     await runtime.wallet.networks.updateRpcEndpoints({
       chainRef,
       update: { type: "replace", index: 0, expectedUrl: defaultEndpoint, url: overrideEndpoint },
     });
     await runtime.wallet.networks.updateCustom({ chainRef, changes: { name: "Base Mainnet" } });
-    const removedSite = { ...scope, chainRef } as const;
-    const otherSite = { origin: "https://other-site.example", namespace: "eip155", chainRef: "eip155:10" } as const;
-    await persistence.writer.commit([removedSite, otherSite].map(persistenceTypes.dappNetworkSelection.put));
     await runtime.wallet.lock();
     await persistence.close();
 
@@ -104,7 +104,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
       endpoints: [overrideEndpoint],
       defaultEndpoints: [defaultEndpoint],
     });
-    restored.dappConnections.openConnection(scope);
+    expect(restored.dappConnections.openConnection(scope).chainRef).toBe(chainRef);
     await expect(restored.dappConnections.request({ scope, method: "eth_blockNumber" })).resolves.toBe("0x1234");
     expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([overrideEndpoint]);
 
@@ -112,38 +112,49 @@ describe("CoreRuntime EIP-155 RPC", () => {
     const { customNetworks, networkRpcOverrides, dappNetworkSelections } = restoredPersistence.readers;
     await expect(customNetworks.listAll()).resolves.toEqual([]);
     await expect(networkRpcOverrides.listAll()).resolves.toEqual([]);
-    await expect(dappNetworkSelections.listAll()).resolves.toEqual([otherSite]);
+    await expect(dappNetworkSelections.listAll()).resolves.toEqual([]);
   });
 
-  it("rejects incomplete personal message bytes and signs empty data only after authorization and approval", async () => {
-    const { runtime } = await open();
-    const wallet = runtime.wallet;
-    const created = await wallet.createFromPrivateKey({
-      password: "password",
-      namespace: "eip155",
-      privateKey: "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    });
+  it("resumes an authorized site's account request on unlock and signs only after approval", async () => {
+    const { wallet, dappConnections } = (await open()).runtime;
+    const created = await initializeWallet(wallet);
     assert(created.status === "initialized");
     const [account] = (await wallet.accounts.getGroup(created.accountGroupId)).accounts;
     const address = "0xfcad0b19bb29d4674531d6f115237e16afce377c";
     const scope = { origin: "https://signing.example", namespace: "eip155" } as const;
-    runtime.dappConnections.openConnection(scope);
-    const params = ["0x", address] as const;
-    await expect(runtime.dappConnections.request({ scope, method: "personal_sign", params })).rejects.toMatchObject({
-      code: "global.rpc.unauthorized",
-    });
+    dappConnections.openConnection(scope);
+    const sign = (message: string) =>
+      dappConnections.request({ scope, method: "personal_sign", params: [message, address] });
+    await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
 
     await wallet.permissions.setAccounts({ ...scope, accountIds: [account.accountId] });
-    await expect(
-      runtime.dappConnections.request({ scope, method: "personal_sign", params: ["0xa", address] }),
-    ).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
-    expect(await wallet.approvals.list()).toEqual([]);
+    const reauthorization = dappConnections.request({
+      scope,
+      method: "wallet_requestPermissions",
+      params: [{ eth_accounts: {} }],
+    });
+    const [selection] = await wallet.approvals.list();
+    assert(selection?.type === "accountAccess");
+    await wallet.approvals.approve(selection, { accountIds: [account.accountId] });
+    await expect(reauthorization).resolves.toMatchObject([{ parentCapability: "eth_accounts" }]);
 
-    const dappSignature = runtime.dappConnections.request({ scope, method: "personal_sign", params });
+    await expect(sign("0xa")).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
+    const dappSignature = sign("0x");
     const [approval] = await wallet.approvals.list();
     assert(approval?.type === "sign" && approval.request.type === "personalMessage");
     expect(approval.request.message).toEqual({ format: "hex", value: "0x" });
-    await wallet.approvals.approve({ approvalId: approval.approvalId, type: "sign" });
+
+    await wallet.lock();
+    const accounts = dappConnections.request({ scope, method: "eth_requestAccounts" });
+    await expect(wallet.getStatus()).resolves.toBe("locked");
+    await expect(wallet.listUnlockRequests()).resolves.toEqual([scope]);
+    await expect(wallet.approvals.list()).resolves.toEqual([approval]);
+    await expect(wallet.approvals.approve(approval)).rejects.toMatchObject({ code: "wallet.locked" });
+    await expect(wallet.approvals.reject(approval.approvalId)).rejects.toMatchObject({ code: "wallet.locked" });
+
+    await expect(wallet.unlock({ password: "password" })).resolves.toBe(true);
+    await expect(accounts).resolves.toEqual([address]);
+    await wallet.approvals.approve(approval);
     // EIP-191 empty-byte signature for the public private-key fixture.
     await expect(dappSignature).resolves.toBe(
       "0xe69e62383070377b9c305f0a39dc0c6ed003afe3cded630af4b144ed3899147768106a3b2a064099d98a59d1e0ed06ec4bb6fb2d6c3306daa0db0cd9255cfc0d1b",

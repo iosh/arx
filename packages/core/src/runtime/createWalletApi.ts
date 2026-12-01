@@ -12,6 +12,7 @@ import type { Transactions } from "../transactions/Transactions.js";
 import type { AutoLockController } from "../wallet/AutoLockController.js";
 import type { WalletApi } from "../wallet/WalletApi.js";
 import type { WalletCoordinator } from "../wallet/WalletCoordinator.js";
+import { assertWalletUnlocked } from "../wallet/walletStatus.js";
 
 type CreateWalletApiOptions = Readonly<{
   subscribe: WalletApi["subscribe"];
@@ -22,7 +23,7 @@ type CreateWalletApiOptions = Readonly<{
   networks: Networks;
   assets: Assets;
   customNetworkRemoval: CustomNetworkRemoval;
-  permissions: DappAuthorization["permissions"];
+  dappAuthorization: Pick<DappAuthorization, "permissions" | "listUnlockRequests">;
   approvals: Pick<Approvals, "get" | "list" | "approve" | "reject">;
   transactions: Transactions;
 }>;
@@ -36,13 +37,14 @@ export const createWalletApi = ({
   networks,
   assets,
   customNetworkRemoval,
-  permissions,
+  dappAuthorization: { permissions, listUnlockRequests },
   approvals,
   transactions,
 }: CreateWalletApiOptions): WalletApi => ({
   subscribe,
 
   getStatus: async () => coordinator.getStatus(),
+  listUnlockRequests: async () => listUnlockRequests(),
   createFromMnemonic: async (input) => coordinator.createFromMnemonic(input),
   restoreFromMnemonic: async (input) => coordinator.restoreFromMnemonic(input),
   createFromPrivateKey: async (input) => coordinator.createFromPrivateKey(input),
@@ -118,8 +120,14 @@ export const createWalletApi = ({
   approvals: {
     get: async (approvalId) => approvals.get(approvalId),
     list: async () => approvals.list(),
-    approve: async (decision) => approvals.approve(decision),
-    reject: async (approvalId) => approvals.reject(approvalId),
+    approve: async (...args) => {
+      assertWalletUnlocked(coordinator.getStatus());
+      approvals.approve(...args);
+    },
+    reject: async (approvalId) => {
+      assertWalletUnlocked(coordinator.getStatus());
+      approvals.reject(approvalId);
+    },
   },
 
   transactions: {

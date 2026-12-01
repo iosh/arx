@@ -1,16 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { Approvals } from "../../approvals/Approvals.js";
-import type { SendTransactionApproval } from "../../approvals/types.js";
 import { createChainJsonRpc } from "../../chainJsonRpc/ChainJsonRpc.js";
 import { createJsonRpcHttpTransport } from "../../chainJsonRpc/JsonRpcHttpTransport.js";
+import { createDappConnections } from "../../dappConnections/__tests__/DappConnections.testSupport.js";
 import { routeDappRequest } from "../../dappConnections/routeDappRequest.js";
-import { Permissions } from "../../permissions/Permissions.js";
 import type { Transactions } from "../../transactions/Transactions.js";
-import { ACCOUNT_ID, ADDRESS, createAccounts, createNetworks } from "./__tests__/fixtures.js";
+import { ACCOUNT_ID, ADDRESS } from "./__tests__/fixtures.js";
 import { createEip155DappTransactionHandlers } from "./dappTransactions.js";
 import { decodeSendTransactionParams } from "./transactionRequest.js";
 
-const ORIGIN = "https://dapp.example";
+const SCOPE = { origin: "https://dapp.example", namespace: "eip155" } as const;
 const CHAIN_REF = "eip155:1";
 const RECIPIENT = "0x0000000000000000000000000000000000000001";
 const TRANSACTION_HASH: `0x${string}` = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -19,7 +18,7 @@ const PREPARED = {
   namespace: "eip155",
   chainRef: CHAIN_REF,
   accountId: ACCOUNT_ID,
-  initiator: { type: "dapp", origin: ORIGIN },
+  initiator: { type: "dapp", origin: SCOPE.origin },
   transaction: {
     from: ADDRESS,
     to: RECIPIENT,
@@ -32,17 +31,12 @@ const PREPARED = {
 } as const;
 
 const createHarness = () => {
-  const accounts = createAccounts();
-  const permissions = new Permissions({
-    accounts,
-    bootstrap: { records: [{ origin: ORIGIN, namespace: "eip155", accountIds: [ACCOUNT_ID] }] },
-    publishChanged: () => undefined,
+  const { accounts, permissions, dappConnections, networks } = createDappConnections({
+    permissions: [{ ...SCOPE, accountIds: [ACCOUNT_ID] }],
   });
+  dappConnections.openConnection(SCOPE);
   const approvals = new Approvals({
-    time: {
-      now: () => 1,
-      schedule: () => () => {},
-    },
+    time: { now: () => 1 },
     publishChanged: () => {},
   });
   const prepare = vi.fn<Transactions["prepare"]>(async () => PREPARED);
@@ -61,11 +55,12 @@ const createHarness = () => {
   const { sendTransaction } = createEip155DappTransactionHandlers({
     accounts,
     permissions,
-    approvals,
+    dappConnections,
+    requestApproval: (request) => approvals.request(request),
     transactions: { prepare, submit },
   });
 
-  const chainJsonRpc = createChainJsonRpc({ endpoints: createNetworks(), transport: createJsonRpcHttpTransport() });
+  const chainJsonRpc = createChainJsonRpc({ endpoints: networks, transport: createJsonRpcHttpTransport() });
   const namespaceRequests = {
     namespaceMethods: new Map([["eth_sendTransaction", sendTransaction]]),
     nodeReadMethods: new Set<string>(),
@@ -75,21 +70,26 @@ const createHarness = () => {
       namespace: "eip155",
       namespaceRequests,
       chainJsonRpc,
-      request: { origin: ORIGIN, chainRef: CHAIN_REF, method: "eth_sendTransaction", params },
+      request: {
+        origin: SCOPE.origin,
+        chainRef: CHAIN_REF,
+        method: "eth_sendTransaction",
+        params,
+      },
     });
-  const nextApproval = async (): Promise<SendTransactionApproval> => {
+  const nextApproval = async () => {
     await vi.waitFor(() => expect(approvals.list()).toHaveLength(1));
     const approval = approvals.list()[0];
     if (approval?.type !== "sendTransaction") throw new Error("Expected a send transaction approval.");
     return approval;
   };
-  const approve = async (): Promise<SendTransactionApproval> => {
+  const approve = async () => {
     const approval = await nextApproval();
-    approvals.approve({ approvalId: approval.approvalId, type: "sendTransaction" });
+    approvals.approve(approval);
     return approval;
   };
 
-  return { approvals, prepare, submit, request, nextApproval, approve };
+  return { approvals, dappConnections, prepare, submit, request, nextApproval, approve };
 };
 
 const legacyRequest = {
@@ -163,7 +163,7 @@ describe("EIP-155 dapp transactions", () => {
         namespace: "eip155",
         chainRef: CHAIN_REF,
         accountId: ACCOUNT_ID,
-        initiator: { type: "dapp", origin: ORIGIN },
+        initiator: { type: "dapp", origin: SCOPE.origin },
         transaction: expect.objectContaining({
           type: "legacy",
           to: RECIPIENT,
@@ -173,6 +173,20 @@ describe("EIP-155 dapp transactions", () => {
       }),
     );
     expect(harness.submit).toHaveBeenCalledWith(PREPARED);
+  });
+
+  it("rejects a prepared transaction when its original site connection has closed and reopened", async () => {
+    const { approvals, dappConnections, prepare, request } = createHarness();
+    const preparation = Promise.withResolvers<typeof PREPARED>();
+    prepare.mockReturnValueOnce(preparation.promise);
+    const pending = request([legacyRequest]);
+
+    dappConnections.closeConnection(SCOPE);
+    dappConnections.openConnection(SCOPE);
+    preparation.resolve(PREPARED);
+
+    await expect(pending).rejects.toMatchObject({ code: "global.rpc.user_rejected_request" });
+    expect(approvals.list()).toEqual([]);
   });
 
   it("rejects invalid transaction parameters before preparation", async () => {

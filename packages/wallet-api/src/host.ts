@@ -4,7 +4,7 @@ import type { DuplexChannel } from "@arx/message-channel";
 import type { SerializedWalletApiError } from "./errors.js";
 import {
   formatWalletMethodPath,
-  parseWalletRequest,
+  readWalletMessage,
   type WalletHostMessage,
   type WalletRequestMessage,
 } from "./protocol.js";
@@ -82,8 +82,8 @@ class WalletHostState implements WalletHost {
     }
 
     const unsubscribeMessage = channel.onMessage((raw) => {
-      const request = parseWalletRequest(raw);
-      if (request) {
+      const request = readWalletMessage(raw);
+      if (request?.type === "request") {
         void this.#dispatch(channel, request);
       }
     });

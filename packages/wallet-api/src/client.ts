@@ -1,7 +1,7 @@
 import type { WalletApi, WalletApiEvent } from "@arx/core/wallet";
 import type { DuplexChannel } from "@arx/message-channel";
 import { WalletApiError, WalletChannelDisconnectedError } from "./errors.js";
-import { formatWalletMethodPath, parseWalletHostMessage, type WalletRequestMessage } from "./protocol.js";
+import { formatWalletMethodPath, readWalletMessage, type WalletRequestMessage } from "./protocol.js";
 
 export type WalletClient = WalletApi;
 
@@ -84,8 +84,8 @@ class WalletClientConnection {
   }
 
   #receive(raw: unknown): void {
-    const message = parseWalletHostMessage(raw);
-    if (!message) {
+    const message = readWalletMessage(raw);
+    if (!message || message.type === "request") {
       return;
     }
 

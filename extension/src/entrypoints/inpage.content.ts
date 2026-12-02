@@ -4,7 +4,7 @@ import {
   type Eip6963ProviderInfo,
   setEthereumProviderIfAbsent,
 } from "@arx/provider/eip155";
-import { defineUnlistedScript } from "wxt/utils/define-unlisted-script";
+import { defineContentScript } from "wxt/utils/define-content-script";
 import { createInpageProviderChannel } from "@/transport/inpageProviderChannel";
 
 const ARX_PROVIDER_ICON =
@@ -31,15 +31,20 @@ const createProviderInfo = (): Eip6963ProviderInfo => ({
   rdns: "com.arx.wallet",
 });
 
-export default defineUnlistedScript(() => {
-  const provider = createEip155Provider({
-    channel: createInpageProviderChannel({ targetWindow: window }),
-  });
+export default defineContentScript({
+  matches: ["http://*/*", "https://*/*"],
+  world: "MAIN",
+  runAt: "document_start",
+  main() {
+    const provider = createEip155Provider({
+      channel: createInpageProviderChannel({ targetWindow: window }),
+    });
 
-  announceEip6963Provider({
-    targetWindow: window,
-    provider,
-    info: createProviderInfo(),
-  });
-  setEthereumProviderIfAbsent({ targetWindow: window, provider });
+    announceEip6963Provider({
+      targetWindow: window,
+      provider,
+      info: createProviderInfo(),
+    });
+    setEthereumProviderIfAbsent({ targetWindow: window, provider });
+  },
 });

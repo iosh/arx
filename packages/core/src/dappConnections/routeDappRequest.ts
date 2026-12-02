@@ -7,7 +7,7 @@ import type { DappRequest, DappRequestMethod } from "./defineDappMethod.js";
 import {
   RpcChainUnavailableError,
   RpcJsonRpcResponseError,
-  RpcUnsupportedMethodError,
+  RpcMethodNotFoundError,
   RpcUserRejectedRequestError,
 } from "./errors.js";
 
@@ -31,8 +31,8 @@ export const routeDappRequest = async ({
 }>): Promise<unknown> => {
   const namespaceMethod = namespaceRequests.namespaceMethods.get(request.method);
   if (!namespaceMethod && !namespaceRequests.nodeReadMethods.has(request.method)) {
-    throw new RpcUnsupportedMethodError({
-      message: `Method "${request.method}" is not supported for namespace "${namespace}".`,
+    throw new RpcMethodNotFoundError({
+      message: `Method "${request.method}" does not exist for namespace "${namespace}".`,
     });
   }
 

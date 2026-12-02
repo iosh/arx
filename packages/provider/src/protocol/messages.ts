@@ -19,6 +19,7 @@ export const DAPP_ERROR_KINDS = [
   "request_pending",
   "user_rejected",
   "unsupported_method",
+  "method_not_found",
   "unrecognized_chain",
   "chain_unavailable",
   "outcome_unknown",

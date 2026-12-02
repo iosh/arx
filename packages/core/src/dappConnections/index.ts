@@ -12,6 +12,7 @@ export {
   type RpcErrorInput,
   RpcInvalidParamsError,
   RpcJsonRpcResponseError,
+  RpcMethodNotFoundError,
   RpcOutcomeUnknownError,
   RpcUnauthorizedError,
   RpcUnrecognizedChainError,

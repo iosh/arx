@@ -1,5 +1,6 @@
 import type { DuplexChannel } from "@arx/message-channel";
 import { describe, expect, it, vi } from "vitest";
+import { parsePageToWalletMessage } from "../protocol/parse.js";
 import { ProviderRpcError } from "./errors.js";
 import {
   announceEip6963Provider,
@@ -202,15 +203,22 @@ describe("EIP-155 provider", () => {
     open(transport.receive);
 
     await expect(provider.request({ method: "" })).rejects.toMatchObject({ code: -32600 });
+    await expect(provider.request({ method: "eth_call", params: [1n] })).rejects.toMatchObject({ code: -32600 });
 
-    const unsupported = provider.request({ method: "wallet_missingMethod" }).catch((error: unknown) => error);
+    const missing = provider
+      .request({
+        method: "wallet_sendCalls",
+        params: [{ calls: [{ to: "0xabc", data: undefined }], capabilities: undefined }],
+      })
+      .catch((error: unknown) => error);
+    expect(parsePageToWalletMessage(transport.send.mock.calls.at(-1)?.[0])).not.toBeNull();
     transport.receive({
       type: "failure",
       namespace: "eip155",
       id: 1,
-      error: { kind: "unsupported_method", message: "Unsupported method." },
+      error: { kind: "method_not_found", message: "Method not found." },
     });
-    await expect(unsupported).resolves.toMatchObject({ code: 4200, message: "Unsupported method." });
+    await expect(missing).resolves.toMatchObject({ code: -32601, message: "Method not found." });
 
     const jsonRpcFailure = provider.request({ method: "eth_call", params: [] }).catch((error: unknown) => error);
     transport.receive({

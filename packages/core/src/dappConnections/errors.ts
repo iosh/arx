@@ -38,6 +38,17 @@ export class RpcUserRejectedRequestError extends ArxBaseError {
   }
 }
 
+export class RpcMethodNotFoundError extends ArxBaseError {
+  static readonly code = "global.rpc.method_not_found";
+
+  constructor(input: RpcErrorInput = {}) {
+    super(input.message ?? "Method not found.", {
+      code: RpcMethodNotFoundError.code,
+      details: input.details,
+    });
+  }
+}
+
 export class RpcUnsupportedMethodError extends ArxBaseError {
   static readonly code = "global.rpc.unsupported_method";
 

@@ -29,6 +29,24 @@ afterEach(async () => {
 });
 
 describe("CoreRuntime EIP-155 RPC", () => {
+  it("rejects an unregistered method locally without forwarding it to a node", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { id } = JSON.parse(String(init?.body)) as { id: number };
+      return Response.json({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found." } });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { runtime } = await open();
+    const scope = { origin: "https://capabilities.example", namespace: "eip155" } as const;
+    runtime.dappConnections.openConnection(scope);
+
+    await expect(
+      runtime.dappConnections.request({ scope, method: "wallet_sendCalls", params: [] }),
+    ).rejects.toMatchObject({
+      code: "global.rpc.method_not_found",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed raw transactions and reports an uncertain broadcast without replaying it", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetch);

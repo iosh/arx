@@ -9,6 +9,7 @@ const DISCONNECTED_MESSAGE = "The provider is disconnected.";
 
 export type Eip1193RequestArguments = Readonly<{
   method: string;
+  /** Encoded with JSON semantics before crossing the provider channel. */
   params?: readonly unknown[] | object;
 }>;
 
@@ -51,7 +52,9 @@ const REQUEST_ARGUMENTS_SCHEMA = z.pipe(
 
 const parseRequestArguments = (input: unknown): ParsedRequestArguments | null => {
   try {
-    const parsed = z.safeParse(REQUEST_ARGUMENTS_SCHEMA, input);
+    const encoded = JSON.stringify(input);
+    if (encoded === undefined) return null;
+    const parsed = z.safeParse(REQUEST_ARGUMENTS_SCHEMA, JSON.parse(encoded));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

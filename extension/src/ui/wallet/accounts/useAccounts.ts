@@ -1,3 +1,4 @@
+import type { WalletClient } from "@arx/wallet-api/client";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
@@ -9,12 +10,16 @@ export function refreshAccounts(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: accountsKey, exact: true });
 }
 
-function useAccountsOptions() {
-  const { client: wallet } = useWallet();
+export function accountsQueryOptions(wallet: WalletClient) {
   return queryOptions({
     queryKey: accountsKey,
     queryFn: () => wallet.accounts.listGroups(),
   });
+}
+
+function useAccountsOptions() {
+  const { client: wallet } = useWallet();
+  return accountsQueryOptions(wallet);
 }
 
 export function useAccounts() {

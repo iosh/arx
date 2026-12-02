@@ -1,5 +1,4 @@
-import type { AccountId } from "@arx/core/accounts";
-import type { Network } from "@arx/core/networks";
+import type { AccountId, Network } from "@arx/core/wallet";
 import { TriangleAlert } from "lucide-react";
 import { Value } from "ox";
 import { useTranslation } from "react-i18next";

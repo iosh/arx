@@ -1,5 +1,5 @@
-import { chainIdFromChainRef } from "@arx/core/namespaces";
-import type { Network } from "@arx/core/networks";
+import type { Network } from "@arx/core/wallet";
+import { chainIdFromChainRef } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {

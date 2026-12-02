@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Approvals } from "../../approvals/Approvals.js";
 import { createChainJsonRpc } from "../../chainJsonRpc/ChainJsonRpc.js";
 import { createJsonRpcHttpTransport } from "../../chainJsonRpc/JsonRpcHttpTransport.js";
+import type { JsonRpcParams } from "../../chainJsonRpc/types.js";
 import { createDappConnections } from "../../dappConnections/__tests__/DappConnections.testSupport.js";
 import { routeDappRequest } from "../../dappConnections/routeDappRequest.js";
 import type { Transactions } from "../../transactions/Transactions.js";
@@ -65,7 +66,7 @@ const createHarness = () => {
     namespaceMethods: new Map([["eth_sendTransaction", sendTransaction]]),
     nodeReadMethods: new Set<string>(),
   };
-  const request = (params: unknown) =>
+  const request = (params: JsonRpcParams) =>
     routeDappRequest({
       namespace: "eip155",
       namespaceRequests,
@@ -85,7 +86,7 @@ const createHarness = () => {
   };
   const approve = async () => {
     const approval = await nextApproval();
-    approvals.approve(approval);
+    approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     return approval;
   };
 

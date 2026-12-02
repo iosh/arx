@@ -1,4 +1,4 @@
-import { KeyringInvalidMnemonicError } from "@arx/core/keyring";
+import { KeyringInvalidMnemonicError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { Navigate, useBlocker } from "@tanstack/react-router";
 import { useState } from "react";

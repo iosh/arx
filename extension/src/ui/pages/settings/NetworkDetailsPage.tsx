@@ -1,5 +1,4 @@
-import { chainIdFromChainRef } from "@arx/core/namespaces";
-import { type ChainRef, type Network, NetworkHasPendingTransactionsError } from "@arx/core/networks";
+import { type ChainRef, chainIdFromChainRef, type Network, NetworkHasPendingTransactionsError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -9,7 +8,6 @@ import { toast } from "sonner";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { RenameSheet } from "@/ui/components/RenameSheet";
 import { useHomeNetworkFilter } from "@/ui/pages/home/useHomeNetworkFilter";
-import { useAssetBalances } from "@/ui/wallet/assets/useAssetBalances";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworkRpcConfiguration } from "@/ui/wallet/networks/useNetworkRpcConfiguration";
 import { removeNetworkCache, updateNetworkCache, useNetwork } from "@/ui/wallet/networks/useNetworks";
@@ -26,15 +24,13 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const reportError = useWalletError();
-  const removeBalances = useAssetBalances((state) => state.remove);
   const clearNetworkFilter = useHomeNetworkFilter((state) => state.clear);
   const [deletionOpen, setDeletionOpen] = useState(false);
   const { data: network } = useNetwork(chainRef);
   const { data: rpc } = useNetworkRpcConfiguration(network?.chainRef);
   const deletion = useWalletMutation({
     mutationFn: async (chainRef: ChainRef) => {
-      await wallet.networks.removeCustom(chainRef);
-      removeBalances({ chainRefs: [chainRef] });
+      await wallet.networks.removeCustom({ chainRef });
       clearNetworkFilter(chainRef);
       await removeNetworkCache(queryClient, chainRef);
     },

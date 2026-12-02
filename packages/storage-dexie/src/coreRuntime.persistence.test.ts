@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
+import { RpcUnsupportedMethodError } from "@arx/core/dapp";
 import { PersistenceCommitError } from "@arx/core/persistence";
-import { RpcUnsupportedMethodError } from "@arx/core/rpc";
 import { type CoreRuntime, createCoreRuntime } from "@arx/core/runtime";
 import type { WalletApiEvent } from "@arx/core/wallet";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,10 @@ describe("CoreRuntime persistence", () => {
     });
     assert(imported.status === "initialized");
     await wallet.accounts.rename({ accountGroupId: imported.accountGroupId, alias: "Daily" });
-    const before = await wallet.accounts.getGroup(imported.accountGroupId);
+    const before = (await wallet.accounts.listGroups()).find(
+      (group) => group.accountGroupId === imported.accountGroupId,
+    );
+    assert(before);
     const accountId = before.accounts[0].accountId;
     const grant = { origin: "https://account-groups.example", namespace: "eip155", accountIds: [accountId] } as const;
     await wallet.permissions.setAccounts(grant);
@@ -59,7 +62,11 @@ describe("CoreRuntime persistence", () => {
 
     const reopened = await openRuntime(databaseName);
     expect(await reopened.runtime.wallet.getStatus()).toBe("locked");
-    expect(await reopened.runtime.wallet.accounts.getGroup(imported.accountGroupId)).toMatchObject({
+    expect(
+      (await reopened.runtime.wallet.accounts.listGroups()).find(
+        (group) => group.accountGroupId === imported.accountGroupId,
+      ),
+    ).toMatchObject({
       accountGroupId: imported.accountGroupId,
       alias: "Daily",
       createdAt: before.createdAt,
@@ -80,7 +87,8 @@ describe("CoreRuntime persistence", () => {
     const wallet = runtime.wallet;
     const created = await wallet.createFromMnemonic({ password: "password", mnemonic: MNEMONIC, name: "Personal" });
     assert(created.status === "initialized");
-    const first = await wallet.accounts.getGroup(created.accountGroupId);
+    const first = (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === created.accountGroupId);
+    assert(first);
     const second = await wallet.accounts.create({ keySourceId: created.keySourceId });
     assert(second.status === "created");
     const scope = { origin: "https://hidden-accounts.example", namespace: "eip155" } as const;
@@ -92,11 +100,15 @@ describe("CoreRuntime persistence", () => {
 
     const reopened = await openRuntime(databaseName);
     const restoredWallet = reopened.runtime.wallet;
-    expect(await restoredWallet.accounts.getGroup(first.accountGroupId)).toMatchObject({
+    expect(
+      (await restoredWallet.accounts.listGroups()).find((group) => group.accountGroupId === first.accountGroupId),
+    ).toMatchObject({
       hidden: true,
       accounts: [{ accountId: first.accounts[0].accountId, hidden: true }],
     });
-    expect((await restoredWallet.accounts.getSelectedGroup()).accountGroupId).toBe(second.accountGroup.accountGroupId);
+    expect((await restoredWallet.accounts.listGroups()).find((group) => group.selected)?.accountGroupId).toBe(
+      second.accountGroup.accountGroupId,
+    );
     expect(await restoredWallet.permissions.get(scope)).toBeNull();
     await expect(restoredWallet.accounts.select({ accountGroupId: first.accountGroupId })).rejects.toMatchObject({
       code: "account.hidden_not_selectable",
@@ -106,8 +118,13 @@ describe("CoreRuntime persistence", () => {
     ).rejects.toMatchObject({ code: "account.last_visible_hide_unsupported" });
 
     await restoredWallet.accounts.setHidden({ accountGroupId: first.accountGroupId, hidden: false });
-    expect((await restoredWallet.accounts.getGroup(first.accountGroupId)).hidden).toBe(false);
-    expect((await restoredWallet.accounts.getSelectedGroup()).accountGroupId).toBe(second.accountGroup.accountGroupId);
+    expect(
+      (await restoredWallet.accounts.listGroups()).find((group) => group.accountGroupId === first.accountGroupId)
+        ?.hidden,
+    ).toBe(false);
+    expect((await restoredWallet.accounts.listGroups()).find((group) => group.selected)?.accountGroupId).toBe(
+      second.accountGroup.accountGroupId,
+    );
     expect(await restoredWallet.permissions.get(scope)).toBeNull();
   }, 15_000);
 
@@ -121,7 +138,10 @@ describe("CoreRuntime persistence", () => {
       name: "Personal",
     });
     assert(created.status === "initialized");
-    const group = await runtime.wallet.accounts.getGroup(created.accountGroupId);
+    const group = (await runtime.wallet.accounts.listGroups()).find(
+      (group) => group.accountGroupId === created.accountGroupId,
+    );
+    assert(group);
     await runtime.wallet.permissions.setAccounts({ ...scope, accountIds: [group.accounts[0].accountId] });
     expect(runtime.dappConnections.openConnection(scope)).toEqual({
       chainRef: "eip155:1",
@@ -135,7 +155,7 @@ describe("CoreRuntime persistence", () => {
     });
     const [approval] = await runtime.wallet.approvals.list();
     assert(approval?.type === "switchNetwork");
-    await runtime.wallet.approvals.approve(approval);
+    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     await switching;
     await runtime.wallet.permissions.disconnectOrigin({ origin: scope.origin });
     await runtime.wallet.lock();
@@ -201,6 +221,8 @@ describe("CoreRuntime commands", () => {
       source: { type: "bip39", keySourceId: created.keySourceId, accountIndex: 1 },
       accounts: [{ accountId }],
     });
-    expect(await wallet.accounts.getGroup(reimported.accountGroupId)).toEqual(moved);
+    expect(
+      (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === reimported.accountGroupId),
+    ).toEqual(moved);
   }, 15_000);
 });

@@ -211,7 +211,6 @@ export class Accounts {
         nextSelection,
         persistenceChanges,
         changedGroupIds,
-        removedAccountIds,
       }),
       removedAccountIds,
     };
@@ -277,28 +276,16 @@ export class Accounts {
     nextSelection,
     persistenceChanges,
     changedGroupIds,
-    removedAccountIds = [],
   }: {
     nextGroups: ReadonlyMap<AccountGroupId, AccountGroupRecord>;
     nextSelection: AccountGroupId | null;
     persistenceChanges: readonly PersistenceChange[];
     changedGroupIds: readonly AccountGroupId[];
-    removedAccountIds?: readonly AccountId[];
   }): PreparedUpdate {
     const nextIndex = indexAccounts(nextGroups.values());
-    const changedAccountGroupIds = uniqueSortedStrings(changedGroupIds);
-    const changed = new Set(changedAccountGroupIds);
-    const changedAccountIds = uniqueSortedStrings([
-      ...removedAccountIds,
-      ...[...nextGroups.values()]
-        .filter((group) => changed.has(group.accountGroupId))
-        .flatMap((group) => group.accounts.map((account) => account.accountId)),
-    ]);
     const event: AccountsChanged = {
       type: "accountsChanged",
-      accountGroupIds: changedAccountGroupIds,
-      accountIds: changedAccountIds,
-      namespaces: uniqueSortedStrings(changedAccountIds.map(getAccountIdNamespace)),
+      accountGroupIds: uniqueSortedStrings(changedGroupIds),
     };
     return {
       persistenceChanges,

@@ -1,7 +1,6 @@
 import { isApprovalDecisionError } from "../approvals/errors.js";
 import type { ChainJsonRpc } from "../chainJsonRpc/ChainJsonRpc.js";
 import { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
-import type { JsonRpcParams } from "../chainJsonRpc/types.js";
 import type { Namespace } from "../namespaces/types.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
 import type { DappRequest, DappRequestMethod } from "./defineDappMethod.js";
@@ -43,7 +42,7 @@ export const routeDappRequest = async ({
     return await chainJsonRpc.request({
       chainRef: request.chainRef,
       method: request.method,
-      ...(request.params === undefined ? {} : { params: request.params as JsonRpcParams }),
+      ...(request.params === undefined ? {} : { params: request.params }),
     });
   } catch (error) {
     if (isApprovalDecisionError(error)) {

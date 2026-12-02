@@ -1,4 +1,4 @@
-import type { ChainRef } from "@arx/core/networks";
+import type { ChainRef } from "@arx/core/wallet";
 import { create } from "zustand";
 
 type HomeNetworkFilterState = {

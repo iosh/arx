@@ -1,5 +1,4 @@
-import type { AccountGroupId } from "@arx/core/accounts";
-import type { SetAccountGroupHiddenResult } from "@arx/core/wallet";
+import type { AccountGroupId, SetAccountGroupHiddenResult } from "@arx/core/wallet";
 import type { TFunction } from "i18next";
 import { EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";

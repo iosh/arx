@@ -1,6 +1,7 @@
 import { Hex, TypedData } from "ox";
 import { assert, expect, it } from "vitest";
 import { Approvals } from "../../approvals/Approvals.js";
+import type { JsonRpcParams } from "../../chainJsonRpc/types.js";
 import { Permissions } from "../../permissions/Permissions.js";
 import { ACCOUNT_ID, ADDRESS, createAccounts, PRIVATE_KEY } from "./__tests__/fixtures.js";
 import { chainRefFromChainId } from "./chainId.js";
@@ -38,7 +39,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
       },
     },
   });
-  const request = (params: unknown) =>
+  const request = (params: JsonRpcParams) =>
     signTypedDataV4({
       origin,
       chainRef,
@@ -69,7 +70,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     domain: { chainId: `${chainId}` },
     message: { details: [{ contents: "hello" }] },
   });
-  approvals.approve(approval);
+  approvals.approve({ approvalId: approval.approvalId, type: approval.type });
   await pending;
   expect(signedDigest).toEqual(
     Hex.toBytes(
@@ -110,7 +111,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
   const [domainlessApproval] = approvals.list();
   assert(domainlessApproval?.type === "sign" && domainlessApproval.request.type === "typedData");
   expect(domainlessApproval.request.typedData.domain).toEqual({});
-  approvals.approve(domainlessApproval);
+  approvals.approve({ approvalId: domainlessApproval.approvalId, type: domainlessApproval.type });
   await domainless;
   expect(signedDigest).toEqual(
     Hex.toBytes(
@@ -135,7 +136,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     const [domainOnlyApproval] = approvals.list();
     assert(domainOnlyApproval?.type === "sign" && domainOnlyApproval.request.type === "typedData");
     expect(domainOnlyApproval.request.typedData).toEqual({ ...domainOnlyData, message: {} });
-    approvals.approve(domainOnlyApproval);
+    approvals.approve({ approvalId: domainOnlyApproval.approvalId, type: domainOnlyApproval.type });
     await domainOnly;
     expect(signedDigest).toEqual(domainOnlyDigest);
   }

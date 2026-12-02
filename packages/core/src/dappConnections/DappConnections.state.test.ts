@@ -53,12 +53,10 @@ describe("DappConnections active state", () => {
       {
         scope: firstScope,
         state: firstState,
-        changedFields: { chainRef: false, accounts: true },
       },
       {
         scope: secondScope,
         state: secondState,
-        changedFields: { chainRef: false, accounts: true },
       },
     ]);
 
@@ -83,7 +81,6 @@ describe("DappConnections active state", () => {
       {
         scope,
         state: { chainRef: "eip155:1", accounts: [] },
-        changedFields: { chainRef: false, accounts: true },
       },
     ]);
   });
@@ -116,7 +113,6 @@ describe("DappConnections active state", () => {
       {
         scope,
         state: selectedState,
-        changedFields: { chainRef: true, accounts: false },
       },
     ]);
   });

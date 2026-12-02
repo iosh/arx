@@ -49,8 +49,6 @@ describe("Accounts", () => {
       {
         type: "accountsChanged",
         accountGroupIds: [group.accountGroupId],
-        accountIds: [account.accountId],
-        namespaces: ["eip155"],
       },
     ]);
 

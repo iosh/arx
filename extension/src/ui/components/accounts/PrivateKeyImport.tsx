@@ -1,4 +1,4 @@
-import type { AccountPreview } from "@arx/core/accounts";
+import type { AccountPreview } from "@arx/core/wallet";
 import { cn } from "cn";
 import { Eye, EyeOff } from "lucide-react";
 import { type ComponentProps, useState } from "react";

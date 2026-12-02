@@ -1,10 +1,8 @@
-import { type KeySourceId, KeySourceNotFoundError } from "@arx/core/keyring";
-import { WalletLastKeySourceRemovalError } from "@arx/core/wallet";
+import { type KeySourceId, KeySourceNotFoundError, WalletLastKeySourceRemovalError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useAssetBalances } from "@/ui/wallet/assets/useAssetBalances";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -14,12 +12,8 @@ export function useKeySourceRemoval() {
   const { t } = useTranslation("wallet");
   const navigate = useNavigate();
   const reportError = useWalletError();
-  const removeBalances = useAssetBalances((state) => state.remove);
   const removal = useWalletMutation({
-    mutationFn: async (input: { keySourceId: KeySourceId }) => {
-      const removedAccountIds = await wallet.keySources.remove(input);
-      removeBalances({ accountIds: removedAccountIds });
-    },
+    mutationFn: (input: { keySourceId: KeySourceId }) => wallet.keySources.remove(input),
     gcTime: 0,
   });
 

@@ -1,4 +1,4 @@
-import type { ArxErrorDetails } from "@arx/core";
+import type { ArxErrorDetails } from "@arx/core/wallet";
 
 export type SerializedWalletApiError = Readonly<{
   code: string;

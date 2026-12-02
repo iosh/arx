@@ -36,7 +36,11 @@ const createHarness = (input: Parameters<typeof createDappConnections>[0] = {}) 
   const approveAccounts = () => {
     const approval = approvals.list().find((entry) => entry.type === "accountAccess");
     assert(approval?.origin === site.origin);
-    approvals.approve(approval, { accountIds: grant.accountIds });
+    approvals.approve({
+      approvalId: approval.approvalId,
+      type: approval.type,
+      input: { accountIds: grant.accountIds },
+    });
   };
   return { ...fixture, approvals, authorization, approveAccounts };
 };
@@ -56,10 +60,20 @@ describe("dapp account authorization", () => {
     dappConnections.openConnection(site);
     const retry = authorization.requestAccounts(site);
     await expect(first).rejects.toBeInstanceOf(ApprovalCancelledError);
-    approvals.approve(approval, { accountIds: otherGrant.accountIds });
+    approvals.approve({
+      approvalId: approval.approvalId,
+      type: approval.type,
+      input: { accountIds: otherGrant.accountIds },
+    });
     await second;
     expect(permissions.get(other)).toEqual(otherGrant);
-    expect(() => approvals.approve(approval, { accountIds: otherGrant.accountIds })).toThrow(ApprovalNotFoundError);
+    expect(() =>
+      approvals.approve({
+        approvalId: approval.approvalId,
+        type: approval.type,
+        input: { accountIds: otherGrant.accountIds },
+      }),
+    ).toThrow(ApprovalNotFoundError);
     approveAccounts();
     await expect(retry).resolves.toEqual([ADDRESS]);
   });
@@ -147,7 +161,7 @@ describe("dapp account authorization", () => {
     expect(harness.permissions.get(site)).toBeNull();
     const [approval] = harness.approvals.list();
     assert(approval?.type === "switchNetwork");
-    harness.approvals.approve(approval);
+    harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     await switching;
   });
 

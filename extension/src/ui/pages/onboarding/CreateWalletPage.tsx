@@ -1,4 +1,4 @@
-import type { KeySourceId } from "@arx/core/keyring";
+import type { KeySourceId } from "@arx/core/wallet";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

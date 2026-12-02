@@ -1,5 +1,11 @@
-import { chainIdFromChainRef, chainRefFromChainId, EIP155_NAMESPACE, MAX_EIP155_CHAIN_ID } from "@arx/core/namespaces";
-import { type CustomNetworkInput, NetworkAlreadyExistsError } from "@arx/core/networks";
+import {
+  type CustomNetworkInput,
+  chainIdFromChainRef,
+  chainRefFromChainId,
+  EIP155_NAMESPACE,
+  MAX_EIP155_CHAIN_ID,
+  NetworkAlreadyExistsError,
+} from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";

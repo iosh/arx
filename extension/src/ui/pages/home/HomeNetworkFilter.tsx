@@ -1,4 +1,4 @@
-import type { ChainRef, Network } from "@arx/core/networks";
+import type { ChainRef, Network } from "@arx/core/wallet";
 import { Portal } from "@radix-ui/react-dropdown-menu";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import { type AccountGroup, type AccountGroupId, type AccountId, AccountNotFoundError } from "@arx/core/accounts";
+import { type AccountGroup, type AccountGroupId, type AccountId, AccountNotFoundError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { Check, Copy, TriangleAlert } from "lucide-react";

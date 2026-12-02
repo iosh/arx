@@ -1,4 +1,4 @@
-import type { ChainRef, NetworkRpcConfiguration } from "@arx/core/networks";
+import type { ChainRef, NetworkRpcConfiguration } from "@arx/core/wallet";
 import { type QueryClient, type QueryFilters, skipToken, useQuery } from "@tanstack/react-query";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 

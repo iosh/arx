@@ -1,6 +1,4 @@
-import type { AccountId } from "@arx/core/accounts";
-import type { AssetBalance } from "@arx/core/assets";
-import type { ChainRef } from "@arx/core/networks";
+import type { AccountId, AssetBalance, ChainRef } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";

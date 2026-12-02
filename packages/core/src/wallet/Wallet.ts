@@ -15,6 +15,10 @@ export type WalletStatusChanged = Readonly<{
   status: WalletStatus;
 }>;
 
+export type AutoLockDurationChanged = Readonly<{
+  type: "autoLockDurationChanged";
+}>;
+
 export type KeySourceAdded = Readonly<{
   keySourceId: KeySourceId;
   accountGroupId: AccountGroupId;

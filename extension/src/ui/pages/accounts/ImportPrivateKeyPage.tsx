@@ -1,4 +1,4 @@
-import { EIP155_NAMESPACE } from "@arx/core/namespaces";
+import { EIP155_NAMESPACE } from "@arx/core/wallet";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
 import { useId } from "react";

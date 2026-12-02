@@ -1,4 +1,4 @@
-import type { Account, AccountGroup, AccountGroupId, AccountId } from "@arx/core/accounts";
+import type { Account, AccountGroup, AccountGroupId, AccountId } from "@arx/core/wallet";
 import { Link } from "@tanstack/react-router";
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";

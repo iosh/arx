@@ -1,4 +1,4 @@
-import type { KeySourceId } from "@arx/core/keyring";
+import type { KeySourceId } from "@arx/core/wallet";
 import { useWallet } from "../connection/WalletContext";
 import { useWalletMutation } from "../useWalletMutation";
 

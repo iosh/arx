@@ -157,7 +157,6 @@ describe("custom network removal", () => {
       {
         scope: selectedScope,
         state: { chainRef: ETHEREUM_CHAIN_REF, accounts: [ADDRESS] },
-        changedFields: { chainRef: true, accounts: false },
       },
     ]);
   });

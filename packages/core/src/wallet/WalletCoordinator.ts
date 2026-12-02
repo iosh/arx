@@ -28,6 +28,7 @@ import type {
   AddMnemonicAndMoveAccountInput,
   AddMnemonicSourceInput,
   AddMnemonicSourceResult,
+  AutoLockDurationChanged,
   CreateFromMnemonicInput,
   CreateFromPrivateKeyInput,
   HdAccountGroupCreationResult,
@@ -55,7 +56,7 @@ type WalletCoordinatorOptions = Readonly<{
   onWalletUnlocked(): void;
   dappConnections: Pick<DappConnections, "refreshAccountsForOpenConnections">;
   autoLock: AutoLockController;
-  publishStatusChanged(change: WalletStatusChanged): void;
+  publishChanged(change: WalletStatusChanged | AutoLockDurationChanged): void;
 }>;
 
 /** Commands that read or change vault material check the session when they begin in the shared queue. Admitted commands finish before expiry locks the session. */
@@ -71,7 +72,7 @@ export class WalletCoordinator {
   readonly #onWalletUnlocked: WalletCoordinatorOptions["onWalletUnlocked"];
   readonly #dappConnections: WalletCoordinatorOptions["dappConnections"];
   readonly #autoLock: AutoLockController;
-  readonly #publishStatusChanged: WalletCoordinatorOptions["publishStatusChanged"];
+  readonly #publishChanged: WalletCoordinatorOptions["publishChanged"];
 
   constructor(options: WalletCoordinatorOptions) {
     this.#mutations = options.mutations;
@@ -85,7 +86,7 @@ export class WalletCoordinator {
     this.#onWalletUnlocked = options.onWalletUnlocked;
     this.#dappConnections = options.dappConnections;
     this.#autoLock = options.autoLock;
-    this.#publishStatusChanged = options.publishStatusChanged;
+    this.#publishChanged = options.publishChanged;
   }
 
   getStatus(): WalletStatus {
@@ -158,6 +159,7 @@ export class WalletCoordinator {
           : settingWrites.put({ key: AUTO_LOCK_SETTING_KEY, durationMs });
       await commit([change]);
       this.#autoLock.applyDuration(durationMs);
+      this.#publishChanged({ type: "autoLockDurationChanged" });
     });
   }
 
@@ -237,7 +239,7 @@ export class WalletCoordinator {
     });
   }
 
-  async removeKeySource(params: { keySourceId: KeySourceId }): Promise<readonly AccountId[]> {
+  async removeKeySource(params: { keySourceId: KeySourceId }): Promise<void> {
     return this.#mutations.run(async (commit) => {
       this.assertUnlocked();
       if (!this.#keyring.getKeySource(params.keySourceId)) throw new KeySourceNotFoundError(params.keySourceId);
@@ -248,7 +250,6 @@ export class WalletCoordinator {
       await this.commitKeyringUpdate(commit, keyringUpdate, [removal.update, permissionUpdate]);
       this.cancelAccountApprovals(removal.removedAccountIds);
       this.#dappConnections.refreshAccountsForOpenConnections();
-      return removal.removedAccountIds;
     });
   }
 
@@ -371,7 +372,7 @@ export class WalletCoordinator {
     });
     this.#dappConnections.refreshAccountsForOpenConnections();
     this.#onWalletUnlocked();
-    this.#publishStatusChanged({ type: "walletStatusChanged", status: "unlocked" });
+    this.#publishChanged({ type: "walletStatusChanged", status: "unlocked" });
   }
 
   private deriveFirstGroupAccounts(mnemonic: string): AccountGroupRecord["accounts"] {
@@ -448,6 +449,6 @@ export class WalletCoordinator {
     this.#autoLock.stop();
     this.#keyring.lock();
     this.#dappConnections.refreshAccountsForOpenConnections();
-    this.#publishStatusChanged({ type: "walletStatusChanged", status: "locked" });
+    this.#publishChanged({ type: "walletStatusChanged", status: "locked" });
   }
 }

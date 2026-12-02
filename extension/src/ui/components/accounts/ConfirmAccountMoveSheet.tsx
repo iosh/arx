@@ -1,4 +1,4 @@
-import type { AccountGroup, AccountId } from "@arx/core/accounts";
+import type { AccountGroup, AccountId } from "@arx/core/wallet";
 import { KeyRound, X } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";

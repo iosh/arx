@@ -1,4 +1,4 @@
-import type { AccountGroupId } from "@arx/core/accounts";
+import type { AccountGroupId } from "@arx/core/wallet";
 import { Check, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";

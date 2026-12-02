@@ -191,7 +191,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     onWalletUnlocked: dappAuthorization.onWalletUnlocked,
     dappConnections,
     autoLock,
-    publishStatusChanged: publishWalletEvent,
+    publishChanged: publishWalletEvent,
   });
 
   const dappNamespaces = {
@@ -235,7 +235,6 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
       const scope = parseDappConnectionScope(input);
       return dappConnections.openConnection(scope);
     },
-    getConnectionState: (input) => dappConnections.getConnectionState(parseDappConnectionScope(input)),
     closeConnection: (input) => dappAuthorization.closeConnection(parseDappConnectionScope(input)),
     request: async ({ scope: inputScope, method, params }) => {
       const scope = parseDappConnectionScope(inputScope);

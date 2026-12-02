@@ -1,4 +1,4 @@
-import { type BackupStatus, KeyringInvalidMnemonicError } from "@arx/core/keyring";
+import { type BackupStatus, KeyringInvalidMnemonicError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useMutation } from "@tanstack/react-query";
 import { Navigate, useBlocker, useNavigate } from "@tanstack/react-router";

@@ -2,7 +2,7 @@ import {
   NetworkBlockExplorerExistsError,
   NetworkConfigurationChangedError,
   type NetworkUrlUpdate,
-} from "@arx/core/networks";
+} from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useId } from "react";
 import { useForm } from "react-hook-form";

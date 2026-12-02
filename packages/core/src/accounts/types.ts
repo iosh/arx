@@ -33,6 +33,4 @@ export type AccountAddress = Readonly<{
 export type AccountsChanged = Readonly<{
   type: "accountsChanged";
   accountGroupIds: readonly AccountGroupId[];
-  accountIds: readonly AccountId[];
-  namespaces: readonly Namespace[];
 }>;

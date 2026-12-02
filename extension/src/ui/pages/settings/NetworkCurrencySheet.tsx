@@ -1,4 +1,4 @@
-import type { CustomNetworkUpdate, Network } from "@arx/core/networks";
+import type { CustomNetworkUpdate, Network } from "@arx/core/wallet";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";

@@ -1,9 +1,7 @@
 import type { Accounts } from "../accounts/Accounts.js";
-import { AccountGroupNotFoundError } from "../accounts/errors.js";
 import type { Approvals } from "../approvals/Approvals.js";
 import type { Assets } from "../assets/Assets.js";
 import { generateBip39Mnemonic } from "../keyring/bip39.js";
-import { KeySourceNotFoundError } from "../keyring/errors.js";
 import type { Keyring } from "../keyring/Keyring.js";
 import type { Networks } from "../networks/Networks.js";
 import type { CustomNetworkRemoval } from "../networks/removeCustomNetwork.js";
@@ -57,11 +55,6 @@ export const createWalletApi = ({
 
   keySources: {
     generateMnemonic: async () => ({ mnemonic: generateBip39Mnemonic() }),
-    get: async (keySourceId) => {
-      const keySource = keyring.getKeySource(keySourceId);
-      if (!keySource) throw new KeySourceNotFoundError(keySourceId);
-      return keySource;
-    },
     list: async () => keyring.listKeySources(),
     addMnemonic: async (input) => coordinator.addMnemonic(input),
     addMnemonicAndMoveAccount: async (input) => coordinator.addMnemonicAndMoveAccount(input),
@@ -73,12 +66,6 @@ export const createWalletApi = ({
   },
 
   accounts: {
-    getGroup: async (accountGroupId) => {
-      const group = accounts.getGroup(accountGroupId);
-      if (!group) throw new AccountGroupNotFoundError(accountGroupId);
-      return group;
-    },
-    getSelectedGroup: async () => accounts.getSelectedGroup(),
     listGroups: async () => accounts.listGroups(),
     previewPrivateKeyAccount: async (input) => {
       const accountId = keyring.previewPrivateKeyAccount(input);
@@ -93,17 +80,15 @@ export const createWalletApi = ({
   },
 
   networks: {
-    get: async (chainRef) => networks.get(chainRef),
     list: async () => networks.list(),
-    listByNamespace: async (namespace) => networks.listByNamespace(namespace),
     getRpcConfiguration: async (chainRef) => networks.getRpcConfiguration(chainRef),
     queryChainRef: async (input) => networks.queryChainRef(input),
     addCustom: async (input) => networks.addCustom(input),
     updateCustom: async (input) => networks.updateCustom(input),
     updateBlockExplorers: async (input) => networks.updateBlockExplorers(input),
-    removeCustom: async (chainRef) => customNetworkRemoval.removeCustom(chainRef),
+    removeCustom: async ({ chainRef }) => customNetworkRemoval.removeCustom(chainRef),
     updateRpcEndpoints: async (input) => networks.updateRpcEndpoints(input),
-    clearRpcOverride: async (chainRef) => networks.clearRpcOverride(chainRef),
+    clearRpcOverride: async ({ chainRef }) => networks.clearRpcOverride(chainRef),
   },
 
   assets,
@@ -120,11 +105,11 @@ export const createWalletApi = ({
   approvals: {
     get: async (approvalId) => approvals.get(approvalId),
     list: async () => approvals.list(),
-    approve: async (...args) => {
+    approve: async (input) => {
       assertWalletUnlocked(coordinator.getStatus());
-      approvals.approve(...args);
+      approvals.approve(input);
     },
-    reject: async (approvalId) => {
+    reject: async ({ approvalId }) => {
       assertWalletUnlocked(coordinator.getStatus());
       approvals.reject(approvalId);
     },

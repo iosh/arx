@@ -1,5 +1,4 @@
-import { type KeySource, type KeySourceId, KeySourceNotFoundError } from "@arx/core/keyring";
-import { WalletLockedError } from "@arx/core/wallet";
+import { type KeySource, type KeySourceId, KeySourceNotFoundError, WalletLockedError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { Navigate } from "@tanstack/react-router";
 import { useId, useState } from "react";

@@ -4,7 +4,7 @@ import {
   type NetworkRpcConfiguration,
   NetworkRpcEndpointRequiredError,
   type NetworkUrlUpdate,
-} from "@arx/core/networks";
+} from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -47,7 +47,7 @@ export function NetworkRpcSection({
   });
   const restoring = useWalletMutation({
     mutationFn: async () => {
-      const result = await wallet.networks.clearRpcOverride(network.chainRef);
+      const result = await wallet.networks.clearRpcOverride({ chainRef: network.chainRef });
       await updateRpcCache(queryClient, network.chainRef, result);
     },
     gcTime: 0,

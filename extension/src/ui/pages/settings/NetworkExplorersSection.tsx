@@ -1,4 +1,4 @@
-import { type Network, NetworkConfigurationChangedError, type NetworkUrlUpdate } from "@arx/core/networks";
+import { type Network, NetworkConfigurationChangedError, type NetworkUrlUpdate } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";

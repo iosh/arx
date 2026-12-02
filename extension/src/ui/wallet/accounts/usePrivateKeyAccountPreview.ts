@@ -1,4 +1,4 @@
-import type { Namespace } from "@arx/core/namespaces";
+import type { Namespace } from "@arx/core/wallet";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 import { useWallet } from "../connection/WalletContext";

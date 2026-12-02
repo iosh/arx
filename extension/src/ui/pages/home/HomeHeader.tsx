@@ -1,4 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
+import type { AccountGroup } from "@arx/core/wallet";
 import { Portal } from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Lock, Settings } from "lucide-react";

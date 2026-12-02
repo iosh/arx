@@ -1,5 +1,4 @@
-import type { AccountId } from "@arx/core/accounts";
-import type { ChainRef, Network } from "@arx/core/networks";
+import type { AccountId, ChainRef, Network } from "@arx/core/wallet";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWallet } from "../connection/WalletContext";

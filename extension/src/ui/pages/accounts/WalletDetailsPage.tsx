@@ -1,5 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
-import type { KeySourceId } from "@arx/core/keyring";
+import type { AccountGroup, KeySourceId } from "@arx/core/wallet";
 import { useRouter } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";

@@ -1,4 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
+import type { AccountGroup } from "@arx/core/wallet";
 import type { TFunction } from "i18next";
 
 export function getAccountName(group: AccountGroup, t: TFunction<"wallet">): string {

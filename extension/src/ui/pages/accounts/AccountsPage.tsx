@@ -1,4 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
+import type { AccountGroup } from "@arx/core/wallet";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, EyeOff, KeyRound, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";

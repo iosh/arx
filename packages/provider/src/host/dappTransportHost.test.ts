@@ -1,12 +1,9 @@
+import type { DappConnectionState, DappConnectionsApi } from "@arx/core/dapp";
 import { PersistenceCommitError } from "@arx/core/persistence";
-import type { CoreRuntime } from "@arx/core/runtime";
 import type { DuplexChannel, MessageListener } from "@arx/message-channel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PageToWalletMessage, WalletToPageMessage } from "../protocol/messages.js";
 import { createDappTransportHost } from "./dappTransportHost.js";
-
-type DappConnectionsApi = CoreRuntime["dappConnections"];
-type DappConnectionState = ReturnType<DappConnectionsApi["getConnectionState"]>;
 
 const connectionState: DappConnectionState = {
   chainRef: "eip155:1",
@@ -18,7 +15,6 @@ const createDappConnections = () => {
   const request = vi.fn<DappConnectionsApi["request"]>(async (input) => input.method);
   const api = {
     openConnection: () => connectionState,
-    getConnectionState: () => connectionState,
     closeConnection,
     request,
     subscribeStateChanged: () => () => {},

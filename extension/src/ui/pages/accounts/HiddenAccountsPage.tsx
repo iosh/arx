@@ -1,5 +1,4 @@
-import type { AccountGroupId } from "@arx/core/accounts";
-import type { KeySourceId } from "@arx/core/keyring";
+import type { AccountGroupId, KeySourceId } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";

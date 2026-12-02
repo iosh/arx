@@ -1,4 +1,4 @@
-import { EIP155_NAMESPACE } from "@arx/core/namespaces";
+import { EIP155_NAMESPACE } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
 import { Navigate, useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";

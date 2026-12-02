@@ -1,5 +1,5 @@
-import { isArxBaseError } from "@arx/core";
 import type { WalletApi, WalletApiEvent } from "@arx/core/wallet";
+import { isArxBaseError } from "@arx/core/wallet";
 import type { DuplexChannel } from "@arx/message-channel";
 import type { SerializedWalletApiError } from "./errors.js";
 import {

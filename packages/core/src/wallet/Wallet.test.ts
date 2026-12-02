@@ -21,7 +21,7 @@ import { unlockVaultRecord } from "../vault/crypto.js";
 import type { EncryptedVaultRecord } from "../vault/persistence.js";
 import { AutoLockController, DEFAULT_AUTO_LOCK_DURATION_MS } from "./AutoLockController.js";
 import { createAccountKeys } from "./accountKeys.js";
-import type { WalletStatusChanged } from "./Wallet.js";
+import type { AutoLockDurationChanged, WalletStatusChanged } from "./Wallet.js";
 import { WalletCoordinator } from "./WalletCoordinator.js";
 import { getWalletStatus } from "./walletStatus.js";
 
@@ -58,7 +58,7 @@ const createHarness = (params: { rejectCommit?: Error; autoLockDurationMs?: numb
     });
     return { started: started.promise, release: () => released.resolve() };
   };
-  const events: WalletStatusChanged[] = [];
+  const events: (WalletStatusChanged | AutoLockDurationChanged)[] = [];
   const keyringChanges: KeyringChanged[] = [];
   const accountChanges: AccountsChanged[] = [];
   const mutations = createCoreMutationQueue({ commit });
@@ -112,7 +112,7 @@ const createHarness = (params: { rejectCommit?: Error; autoLockDurationMs?: numb
     onWalletUnlocked: () => {},
     dappConnections: { refreshAccountsForOpenConnections: () => undefined },
     autoLock,
-    publishStatusChanged: (event) => events.push(event),
+    publishChanged: (event) => events.push(event),
   });
   const grantPermission = async (permission: PermissionRecord): Promise<void> => {
     await mutations.run(async (commit) => {
@@ -246,8 +246,6 @@ describe("WalletCoordinator", () => {
       {
         type: "accountsChanged",
         accountGroupIds: [created.accountGroupId],
-        accountIds: [firstAccountId(accounts, created.accountGroupId)],
-        namespaces: ["eip155"],
       },
     ]);
   });
@@ -621,14 +619,7 @@ describe("WalletCoordinator", () => {
     }
 
     const removalCommitCount = commits.length;
-    const expectedRemoved = [
-      firstAccountId(accounts, second.accountGroupId),
-      another.accountGroup.accounts[0].accountId,
-      hidden.accountGroup.accounts[0].accountId,
-    ];
-    const removed = await wallet.removeKeySource({ keySourceId: second.keySourceId });
-
-    expect(new Set(removed)).toEqual(new Set(expectedRemoved));
+    await wallet.removeKeySource({ keySourceId: second.keySourceId });
     expect(commits).toHaveLength(removalCommitCount + 1);
     expect(keyring.getKeySource(second.keySourceId)).toBeNull();
     expect(keyring.listKeySources().map(({ keySourceId }) => keySourceId)).toEqual([first.keySourceId]);
@@ -709,12 +700,11 @@ describe("WalletCoordinator", () => {
     setCommitFailure(null);
     const commitCount = commits.length;
     const commit = holdNextCommit();
-    const removedAccountId = firstAccountId(accounts, imported.accountGroupId);
     const removing = wallet.removeKeySource({ keySourceId: imported.keySourceId });
     await commit.started;
     requestAccountSign(harness, firstAccountId(accounts, imported.accountGroupId));
     commit.release();
-    expect(await removing).toEqual([removedAccountId]);
+    await removing;
 
     expect(commits).toHaveLength(commitCount + 1);
     expect(keyring.getKeySource(imported.keySourceId)).toBeNull();
@@ -842,7 +832,11 @@ describe("WalletCoordinator", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(wallet.getStatus()).toBe("unlocked");
-    expect(events.map((event) => event.status)).toEqual(["unlocked", "locked", "unlocked"]);
+    expect(events).toEqual([
+      { type: "walletStatusChanged", status: "unlocked" },
+      { type: "walletStatusChanged", status: "locked" },
+      { type: "walletStatusChanged", status: "unlocked" },
+    ]);
   });
 
   it("finishes an admitted private-key export before the queued expiry lock", async () => {
@@ -1010,17 +1004,38 @@ describe("WalletCoordinator", () => {
 
   it("keeps the active deadline and auto-lock duration unchanged when persistence fails", async () => {
     const failure = new Error("commit failed");
-    const { autoLock, wallet, setCommitFailure } = createHarness();
+    const { autoLock, wallet, events, setCommitFailure } = createHarness();
     await initializeWallet(wallet);
+    events.length = 0;
     vi.setSystemTime(91_000);
     setCommitFailure(failure);
 
     await expect(wallet.setAutoLockDuration(60_000)).rejects.toBe(failure);
 
     expect(autoLock.getDuration()).toBe(DEFAULT_AUTO_LOCK_DURATION_MS);
+    expect(events).toEqual([]);
     expect(wallet.getStatus()).toBe("unlocked");
     vi.setSystemTime(1_000 + DEFAULT_AUTO_LOCK_DURATION_MS);
     expect(wallet.getStatus()).toBe("locked");
+  });
+
+  it("publishes a duration change only after commit and ignores the same duration", async () => {
+    const fixture = createHarness();
+    await initializeWallet(fixture.wallet);
+    fixture.events.length = 0;
+    const commit = fixture.holdNextCommit();
+    const change = fixture.wallet.setAutoLockDuration(60_000);
+    await commit.started;
+
+    expect(fixture.autoLock.getDuration()).toBe(DEFAULT_AUTO_LOCK_DURATION_MS);
+    expect(fixture.events).toEqual([]);
+    commit.release();
+    await change;
+    expect(fixture.autoLock.getDuration()).toBe(60_000);
+    expect(fixture.events).toEqual([{ type: "autoLockDurationChanged" }]);
+
+    await fixture.wallet.setAutoLockDuration(60_000);
+    expect(fixture.events).toEqual([{ type: "autoLockDurationChanged" }]);
   });
 
   it("locks immediately when a shorter duration puts the last input beyond the deadline", async () => {

@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { ACCOUNT_ID, createAccounts, createNetworks } from "../../namespaces/eip155/__tests__/fixtures.js";
 import type { Namespace } from "../../namespaces/types.js";
-import type { ChainRef } from "../../networks/index.js";
+import type { ChainRef } from "../../networks/chainRef.js";
 import { Permissions, type PermissionsChanged } from "../../permissions/Permissions.js";
 import type { PermissionRecord } from "../../permissions/persistence.js";
 import { createCoreMutationQueue } from "../../persistence/mutationQueue.js";

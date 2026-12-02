@@ -1,7 +1,7 @@
 import type { AccountGroupId } from "../accounts/accountGroupId.js";
 import type { AccountId } from "../accounts/accountId.js";
 import type { AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
-import type { Approval, ApprovalId, ApprovalsChanged, ApproveArgs } from "../approvals/types.js";
+import type { Approval, ApprovalId, ApprovalsChanged, ApproveInput } from "../approvals/types.js";
 import type { Assets } from "../assets/Assets.js";
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
@@ -31,6 +31,7 @@ import type {
   AddMnemonicAndMoveAccountInput,
   AddMnemonicSourceInput,
   AddMnemonicSourceResult,
+  AutoLockDurationChanged,
   CreateFromMnemonicInput,
   CreateFromPrivateKeyInput,
   HdAccountGroupCreationResult,
@@ -45,8 +46,13 @@ import type {
   WalletStatusChanged,
 } from "./Wallet.js";
 
+/**
+ * Local owner changes invalidate data to reread; wallet status carries the state for immediate lock cleanup.
+ * Events contain committed facts and no secrets. Independent reads do not promise one shared snapshot.
+ */
 export type WalletApiEvent =
   | WalletStatusChanged
+  | AutoLockDurationChanged
   | KeyringChanged
   | AccountsChanged
   | NetworksChanged
@@ -57,7 +63,6 @@ export type WalletApiEvent =
 
 export type WalletKeySourcesApi = Readonly<{
   generateMnemonic(): Promise<{ mnemonic: string }>;
-  get(keySourceId: KeySourceId): Promise<KeySource>;
   list(): Promise<readonly KeySource[]>;
   /** Saves the source and selects its first account group atomically; other outcomes leave state unchanged. */
   addMnemonic(input: AddMnemonicSourceInput): Promise<AddMnemonicSourceResult>;
@@ -72,13 +77,11 @@ export type WalletKeySourcesApi = Readonly<{
   confirmMnemonicBackup(input: { keySourceId: KeySourceId }): Promise<void>;
   /** Requires an unlocked wallet. Returns null if the password does not match. */
   exportMnemonic(input: { keySourceId: KeySourceId; password: string }): Promise<{ mnemonic: string } | null>;
-  /** Removes the source and its groups atomically, cancels their pending approvals, and returns removed account IDs. */
-  remove(input: { keySourceId: KeySourceId }): Promise<readonly AccountId[]>;
+  /** Removes the source and its groups atomically, then cancels their pending approvals. */
+  remove(input: { keySourceId: KeySourceId }): Promise<void>;
 }>;
 
 export type WalletAccountsApi = Readonly<{
-  getGroup(accountGroupId: AccountGroupId): Promise<AccountGroup>;
-  getSelectedGroup(): Promise<AccountGroup>;
   listGroups(): Promise<readonly AccountGroup[]>;
   /** Returns null if the private key is invalid for the requested namespace. */
   previewPrivateKeyAccount(input: { privateKey: string; namespace: Namespace }): Promise<AccountPreview | null>;
@@ -97,18 +100,16 @@ export type WalletAccountsApi = Readonly<{
 
 /** Metadata, explorer, and RPC edits return their committed state. */
 export type WalletNetworksApi = Readonly<{
-  get(chainRef: ChainRef): Promise<Network | null>;
   list(): Promise<readonly Network[]>;
-  listByNamespace(namespace: Namespace): Promise<readonly Network[]>;
   getRpcConfiguration(chainRef: ChainRef): Promise<NetworkRpcConfiguration>;
   /** Reads the chain reference reported by this endpoint using the given namespace's RPC protocol. */
   queryChainRef(input: { namespace: Namespace; endpoint: RpcEndpoint }): Promise<ChainRef>;
   addCustom(input: CustomNetworkInput): Promise<void>;
   updateCustom(input: CustomNetworkUpdate): Promise<Network>;
   updateBlockExplorers(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<Network>;
-  removeCustom(chainRef: ChainRef): Promise<void>;
+  removeCustom(input: { chainRef: ChainRef }): Promise<void>;
   updateRpcEndpoints(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<NetworkRpcConfiguration>;
-  clearRpcOverride(chainRef: ChainRef): Promise<NetworkRpcConfiguration>;
+  clearRpcOverride(input: { chainRef: ChainRef }): Promise<NetworkRpcConfiguration>;
 }>;
 
 export type WalletPermissionsApi = Readonly<{
@@ -121,10 +122,10 @@ export type WalletPermissionsApi = Readonly<{
 }>;
 
 export type WalletApprovalsApi = Readonly<{
-  get(approvalId: ApprovalId): Promise<Approval>;
+  get(approvalId: ApprovalId): Promise<Approval | null>;
   list(): Promise<readonly Approval[]>;
-  approve(...args: ApproveArgs): Promise<void>;
-  reject(approvalId: ApprovalId): Promise<void>;
+  approve(input: ApproveInput): Promise<void>;
+  reject(input: { approvalId: ApprovalId }): Promise<void>;
 }>;
 
 export type WalletTransactionsApi = Readonly<{
@@ -138,7 +139,12 @@ export type WalletTransactionsApi = Readonly<{
   list(query: TransactionQuery): Promise<TransactionPage>;
 }>;
 
+/**
+ * First-party wallet operations. Remote arguments, results, events, and error details use JSON-compatible values.
+ * Transports may omit optional undefined fields; void responses omit the result. Subscriptions remain local to the client.
+ */
 export type WalletApi = Readonly<{
+  /** Synchronous local changes are published before their command response on the same connected channel. */
   subscribe(listener: (event: WalletApiEvent) => void): () => void;
 
   getStatus(): Promise<WalletStatus>;

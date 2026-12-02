@@ -7,7 +7,7 @@ import type {
   ApprovalRequest,
   ApprovalRequestWithInput,
   ApprovalsChanged,
-  ApproveArgs,
+  ApproveInput,
   ConfirmationRequest,
 } from "./types.js";
 
@@ -33,8 +33,8 @@ export class Approvals {
     this.#publishChanged = options.publishChanged;
   }
 
-  get(approvalId: ApprovalId): Approval {
-    return this.#getPending(approvalId).approval;
+  get(approvalId: ApprovalId): Approval | null {
+    return this.#pending.get(approvalId)?.approval ?? null;
   }
 
   list(): readonly Approval[] {
@@ -55,11 +55,10 @@ export class Approvals {
     });
   }
 
-  approve(...args: ApproveArgs): void {
-    const [{ approvalId }, input] = args;
-    const pending = this.#getPending(approvalId);
-    this.#remove([approvalId]);
-    pending.resolve(input);
+  approve(response: ApproveInput): void {
+    const pending = this.#getPending(response.approvalId);
+    this.#remove([response.approvalId]);
+    pending.resolve(response.type === "accountAccess" ? response.input : undefined);
   }
 
   reject(approvalId: ApprovalId): void {

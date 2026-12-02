@@ -1,14 +1,14 @@
 import "fake-indexeddb/auto";
 
-import type { ChainRef } from "@arx/core/networks";
+import type { ChainRef } from "@arx/core/persistence";
 import {
   type AccountGroupRecord,
   type CustomNetworkRecord,
   type DappNetworkSelectionRecord,
   type KeySource,
   type NetworkRpcOverrideRecord,
+  type PersistenceChange,
   PersistenceCommitError,
-  persistenceTypes,
   type TransactionRecord,
 } from "@arx/core/persistence";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
@@ -111,8 +111,8 @@ describe("Dexie persistence boundary", () => {
     );
 
     const writing = createPersistenceWriter(context).commit([
-      persistenceTypes.keySource.put(source),
-      persistenceTypes.accountGroup.put(group),
+      { persistenceType: "keySource", operation: "put", value: source },
+      { persistenceType: "accountGroup", operation: "put", value: group },
     ]);
     await expect(writing).rejects.toBeInstanceOf(PersistenceCommitError);
     const reader = createAccountsReader(context);
@@ -137,11 +137,11 @@ describe("Dexie persistence boundary", () => {
     };
 
     await persistence.writer.commit([
-      persistenceTypes.customNetwork.put(customNetwork),
-      persistenceTypes.networkRpcOverride.put(rpcOverride),
+      { persistenceType: "customNetwork", operation: "put", value: customNetwork },
+      { persistenceType: "networkRpcOverride", operation: "put", value: rpcOverride },
     ]);
     const updated = { ...customNetwork, definition: { ...customNetwork.definition, name: "Renamed local EVM" } };
-    await persistence.writer.commit([persistenceTypes.customNetwork.put(updated)]);
+    await persistence.writer.commit([{ persistenceType: "customNetwork", operation: "put", value: updated }]);
     expect(await persistence.readers.customNetworks.listAll()).toEqual([updated]);
     expect(await persistence.readers.networkRpcOverrides.listAll()).toEqual([rpcOverride]);
   });
@@ -155,10 +155,20 @@ describe("Dexie persistence boundary", () => {
     };
     const second = { ...first, origin: "https://second.example", chainRef: "eip155:1" } as const;
 
-    await persistence.writer.commit([first, second].map(persistenceTypes.dappNetworkSelection.put));
+    await persistence.writer.commit(
+      [first, second].map(
+        (value): PersistenceChange => ({ persistenceType: "dappNetworkSelection", operation: "put", value }),
+      ),
+    );
     expect(await persistence.readers.dappNetworkSelections.listAll()).toEqual(expect.arrayContaining([first, second]));
 
-    await persistence.writer.commit([persistenceTypes.dappNetworkSelection.remove(first)]);
+    await persistence.writer.commit([
+      {
+        persistenceType: "dappNetworkSelection",
+        operation: "remove",
+        key: { origin: first.origin, namespace: first.namespace },
+      },
+    ]);
     expect(await persistence.readers.dappNetworkSelections.listAll()).toEqual([second]);
   });
 });
@@ -171,7 +181,9 @@ describe("Dexie transaction history", () => {
       transaction("b", 100, { status: "confirmed" }),
       transaction("c", 200, { status: "confirmed" }),
     ];
-    await persistence.writer.commit(records.map(persistenceTypes.transaction.put));
+    await persistence.writer.commit(
+      records.map((value): PersistenceChange => ({ persistenceType: "transaction", operation: "put", value })),
+    );
 
     const firstPage = await persistence.readers.transactions.list({ limit: 2 });
     expect(firstPage.transactions.map((record) => record.transactionId)).toEqual(["c", "b"]);
@@ -189,7 +201,9 @@ describe("Dexie transaction history", () => {
       transaction("other-account", 100, { accountId: ACCOUNT_B }),
       transaction("confirmed", 100, { status: "confirmed" }),
     ];
-    await persistence.writer.commit(records.map(persistenceTypes.transaction.put));
+    await persistence.writer.commit(
+      records.map((value): PersistenceChange => ({ persistenceType: "transaction", operation: "put", value })),
+    );
 
     const page = await persistence.readers.transactions.list({
       accountId: ACCOUNT_A,
@@ -215,7 +229,11 @@ describe("Dexie transaction history", () => {
       createdAt: 101,
       updatedAt: 101,
     } satisfies TransactionRecord;
-    await persistence.writer.commit([original, replacement].map(persistenceTypes.transaction.put));
+    await persistence.writer.commit(
+      [original, replacement].map(
+        (value): PersistenceChange => ({ persistenceType: "transaction", operation: "put", value }),
+      ),
+    );
 
     const { recovery: _originalRecovery, ...publicOriginal } = original;
     const { recovery: _replacementRecovery, ...publicReplacement } = replacement;

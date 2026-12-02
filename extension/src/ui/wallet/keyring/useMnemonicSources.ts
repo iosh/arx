@@ -1,5 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
-import type { KeySource, KeySourceId } from "@arx/core/keyring";
+import type { AccountGroup, KeySource, KeySourceId } from "@arx/core/wallet";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 

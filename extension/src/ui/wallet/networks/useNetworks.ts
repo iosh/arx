@@ -1,4 +1,5 @@
-import type { ChainRef, Network } from "@arx/core/networks";
+import type { ChainRef, Network } from "@arx/core/wallet";
+import type { WalletClient } from "@arx/wallet-api/client";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
@@ -25,12 +26,16 @@ export async function removeNetworkCache(queryClient: QueryClient, chainRef: Cha
   void queryClient.invalidateQueries({ queryKey: networksKey, exact: true });
 }
 
-function useNetworksOptions() {
-  const { client: wallet } = useWallet();
+export function networksQueryOptions(wallet: WalletClient) {
   return queryOptions({
     queryKey: networksKey,
     queryFn: () => wallet.networks.list(),
   });
+}
+
+function useNetworksOptions() {
+  const { client: wallet } = useWallet();
+  return networksQueryOptions(wallet);
 }
 
 export function useNetworks() {

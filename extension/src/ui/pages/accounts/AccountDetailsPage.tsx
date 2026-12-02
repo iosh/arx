@@ -1,4 +1,4 @@
-import { type AccountGroupId, findAccountHideReplacement, LastVisibleAccountHiddenError } from "@arx/core/accounts";
+import { type AccountGroupId, findAccountHideReplacement, LastVisibleAccountHiddenError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";

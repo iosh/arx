@@ -28,9 +28,8 @@ export type ApprovalRequest = ConfirmationRequest | ApprovalRequestWithInput;
 
 export type Approval = ApprovalRequest & Readonly<{ approvalId: ApprovalId; createdAt: number }>;
 
-export type ApproveArgs =
-  | [approval: Approval & ConfirmationRequest]
-  | [approval: Approval & ApprovalRequestWithInput, input: ApprovalInput];
+export type ApproveInput = Readonly<{ approvalId: ApprovalId }> &
+  (Readonly<{ type: ConfirmationRequest["type"] }> | Readonly<{ type: "accountAccess"; input: ApprovalInput }>);
 
 export type ApprovalsChanged = Readonly<{
   type: "approvalsChanged";

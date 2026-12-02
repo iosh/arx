@@ -1,5 +1,4 @@
-import type { AccountGroup, AccountId } from "@arx/core/accounts";
-import type { AddMnemonicSourceInput } from "@arx/core/wallet";
+import type { AccountGroup, AccountId, AddMnemonicSourceInput } from "@arx/core/wallet";
 import { useBlocker } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";

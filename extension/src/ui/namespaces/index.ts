@@ -1,4 +1,4 @@
-import type { Namespace } from "@arx/core/namespaces";
+import type { Namespace } from "@arx/core/wallet";
 import { eip155Ui } from "./eip155";
 
 export function getNamespaceUi(namespace: Namespace) {

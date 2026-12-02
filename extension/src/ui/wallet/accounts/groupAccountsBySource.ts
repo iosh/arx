@@ -1,5 +1,4 @@
-import type { AccountGroup } from "@arx/core/accounts";
-import type { KeySource, KeySourceId } from "@arx/core/keyring";
+import type { AccountGroup, KeySource, KeySourceId } from "@arx/core/wallet";
 
 type MnemonicSource = Extract<KeySource, { type: "bip39" }>;
 

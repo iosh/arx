@@ -1,3 +1,4 @@
+import type { JsonRpcParams } from "../chainJsonRpc/types.js";
 import type { DappConnectionState, DappConnectionStateChanged } from "./DappConnections.js";
 
 export type DappConnectionScopeInput = Readonly<{
@@ -9,8 +10,10 @@ export type DappConnectionScopeInput = Readonly<{
 export type DappConnectionsApi = Readonly<{
   /** Opens or reuses the namespace's connection state without granting account access. */
   openConnection(scope: DappConnectionScopeInput): DappConnectionState;
-  getConnectionState(scope: DappConnectionScopeInput): DappConnectionState;
   closeConnection(scope: DappConnectionScopeInput): void;
-  request(input: Readonly<{ scope: DappConnectionScopeInput; method: string; params?: unknown }>): Promise<unknown>;
+  request(
+    input: Readonly<{ scope: DappConnectionScopeInput; method: string; params?: JsonRpcParams }>,
+  ): Promise<unknown>;
+  /** Publishes complete visible state only after a real change; no secret material is included. */
   subscribeStateChanged(listener: (change: DappConnectionStateChanged) => void): () => void;
 }>;

@@ -20,10 +20,6 @@ export type DappConnectionState = Readonly<{
 export type DappConnectionStateChanged = Readonly<{
   scope: DappScope;
   state: DappConnectionState;
-  changedFields: Readonly<{
-    chainRef: boolean;
-    accounts: boolean;
-  }>;
 }>;
 
 export type DappConnectionsOptions = Readonly<{
@@ -212,18 +208,14 @@ export class DappConnections {
     if (!active) return null;
 
     const state = this.#createConnectionState(active.scope, chainRef);
-    const changedFields = {
-      chainRef: active.state.chainRef !== state.chainRef,
-      accounts: !accountsEqual(active.state.accounts, state.accounts),
-    };
-    if (!changedFields.chainRef && !changedFields.accounts) return null;
+    if (active.state.chainRef === state.chainRef && accountsEqual(active.state.accounts, state.accounts)) return null;
 
     this.#activeConnections.set(key, {
       ...active,
       state,
     });
 
-    return { scope: active.scope, state, changedFields };
+    return { scope: active.scope, state };
   }
 
   #publishStateChanges(changes: readonly DappConnectionStateChanged[]): void {

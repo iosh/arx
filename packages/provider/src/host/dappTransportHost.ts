@@ -1,6 +1,12 @@
-import { isArxBaseError } from "@arx/core";
-import { PermissionRequestPendingError } from "@arx/core/permissions";
+import type {
+  DappConnectionScopeInput,
+  DappConnectionState,
+  DappConnectionStateChanged,
+  DappConnectionsApi,
+} from "@arx/core/dapp";
 import {
+  isArxBaseError,
+  PermissionRequestPendingError,
   RpcChainUnavailableError,
   RpcInvalidParamsError,
   RpcJsonRpcResponseError,
@@ -9,8 +15,7 @@ import {
   RpcUnrecognizedChainError,
   RpcUnsupportedMethodError,
   RpcUserRejectedRequestError,
-} from "@arx/core/rpc";
-import type { CoreRuntime } from "@arx/core/runtime";
+} from "@arx/core/dapp";
 import type { DuplexChannel } from "@arx/message-channel";
 import type {
   DappErrorKind,
@@ -21,11 +26,6 @@ import type {
 } from "../protocol/messages.js";
 import { parsePageToWalletMessage } from "../protocol/parse.js";
 
-type DappConnectionsApi = CoreRuntime["dappConnections"];
-type DappConnectionScope = Parameters<DappConnectionsApi["openConnection"]>[0];
-type DappConnectionState = ReturnType<DappConnectionsApi["getConnectionState"]>;
-type DappConnectionStateChanged = Parameters<Parameters<DappConnectionsApi["subscribeStateChanged"]>[0]>[0];
-
 type AttachedChannel = Readonly<{
   origin: string;
   namespaces: Set<string>;
@@ -34,7 +34,7 @@ type AttachedChannel = Readonly<{
 }>;
 
 type OpenScope = Readonly<{
-  scope: DappConnectionScope;
+  scope: DappConnectionScopeInput;
   channels: Set<DuplexChannel>;
 }>;
 
@@ -67,7 +67,7 @@ const DAPP_ERROR_KINDS_BY_CORE_CODE: Readonly<Record<string, Exclude<DappErrorKi
   [RpcOutcomeUnknownError.code]: "outcome_unknown",
 };
 
-const scopeKey = (scope: DappConnectionScope): string => JSON.stringify([scope.origin, scope.namespace]);
+const scopeKey = (scope: DappConnectionScopeInput): string => JSON.stringify([scope.origin, scope.namespace]);
 
 const toProviderConnection = (state: DappConnectionState): ProviderConnection => ({
   chainRef: state.chainRef,
@@ -147,9 +147,7 @@ class DappTransportHostState implements DappTransportHost {
     let openScope = this.#openScopes.get(key);
 
     try {
-      const connection = openScope
-        ? this.#dappConnections.getConnectionState(scope)
-        : this.#dappConnections.openConnection(scope);
+      const connection = this.#dappConnections.openConnection(scope);
 
       if (!attached.namespaces.has(namespace)) {
         if (!openScope) {

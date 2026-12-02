@@ -1,5 +1,6 @@
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { Approvals } from "../../approvals/Approvals.js";
+import type { JsonRpcParams } from "../../chainJsonRpc/types.js";
 import { createDappConnections } from "../../dappConnections/__tests__/DappConnections.testSupport.js";
 import { systemTime } from "../../runtime/time.js";
 import { createEip155DappNetworkHandlers } from "./dappNetworks.js";
@@ -22,7 +23,7 @@ const createHarness = () => {
   });
   dappConnections.openConnection(scope);
   const chain = () => dappConnections.getConnectionState(scope).chainRef;
-  const request = (method: "wallet_switchEthereumChain" | "wallet_addEthereumChain", params: unknown) =>
+  const request = (method: "wallet_switchEthereumChain" | "wallet_addEthereumChain", params: JsonRpcParams) =>
     handlers[method === "wallet_switchEthereumChain" ? "switchEthereumChain" : "addEthereumChain"]({
       origin: scope.origin,
       chainRef: chain(),
@@ -62,7 +63,7 @@ describe("EIP-155 dapp networks", () => {
       currentNetwork: harness.networks.get("eip155:1"),
       targetNetwork: harness.networks.get("eip155:10"),
     });
-    harness.approvals.approve(approval);
+    harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     await expect(pending).resolves.toBeNull();
     expect(harness.chain()).toBe("eip155:10");
   });
@@ -85,7 +86,7 @@ describe("EIP-155 dapp networks", () => {
       currentNetwork: harness.networks.get("eip155:1"),
       targetNetwork: harness.networks.get("eip155:10"),
     });
-    harness.approvals.approve(approval);
+    harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     await expect(pending).resolves.toBeNull();
     expect(harness.chain()).toBe("eip155:10");
   });
@@ -103,8 +104,8 @@ describe("EIP-155 dapp networks", () => {
     ]);
     const [baseApproval, otherApproval] = approvals.list();
     assert(baseApproval?.type === "addNetwork" && otherApproval?.type === "addNetwork");
-    approvals.approve(otherApproval);
-    approvals.approve(baseApproval);
+    approvals.approve({ approvalId: otherApproval.approvalId, type: otherApproval.type });
+    approvals.approve({ approvalId: baseApproval.approvalId, type: baseApproval.type });
     try {
       await expect(first).resolves.toBeNull();
     } finally {

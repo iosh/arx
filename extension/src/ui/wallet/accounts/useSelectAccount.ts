@@ -1,4 +1,4 @@
-import type { AccountGroupId } from "@arx/core/accounts";
+import type { AccountGroupId } from "@arx/core/wallet";
 import { useWallet } from "../connection/WalletContext";
 import { useWalletMutation } from "../useWalletMutation";
 

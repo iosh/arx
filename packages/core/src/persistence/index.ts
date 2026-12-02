@@ -1,3 +1,5 @@
+export type { AccountGroupId } from "../accounts/accountGroupId.js";
+export type { AccountId } from "../accounts/accountId.js";
 export type {
   AccountGroupRecord,
   AccountGroupSource,
@@ -15,6 +17,8 @@ export type {
   KeySourcesReader,
 } from "../keyring/persistence.js";
 export type { KeySource } from "../keyring/types.js";
+export type { Namespace } from "../namespaces/types.js";
+export type { ChainRef } from "../networks/chainRef.js";
 export type {
   CustomNetworkRecord,
   CustomNetworksReader,
@@ -29,10 +33,6 @@ export type {
   SettingRecord,
   SettingRecordFor,
   SettingsReader,
-} from "../settings/persistence.js";
-export {
-  AUTO_LOCK_SETTING_KEY,
-  settingWrites,
 } from "../settings/persistence.js";
 export type {
   PendingTransactionRecord,
@@ -49,12 +49,6 @@ export type {
   TransactionStatus,
 } from "../transactions/types.js";
 export type { EncryptedVaultReader, EncryptedVaultRecord } from "../vault/persistence.js";
-export type { PersistenceChangeOf } from "./change.js";
 export type { CorePersistence, CorePersistenceReaders, PersistenceWriter } from "./corePersistence.js";
-export type { KeyedPersistenceType, SingletonPersistenceType } from "./definition.js";
-export { defineKeyedPersistenceType, defineSingletonPersistenceType } from "./definition.js";
 export { PersistenceCommitError, PersistenceReadError } from "./errors.js";
-export type { CoreMutationQueue } from "./mutationQueue.js";
-export { createCoreMutationQueue } from "./mutationQueue.js";
-export type { PersistenceChange, PersistenceType, PersistenceTypes } from "./persistenceTypes.js";
-export { persistenceTypes } from "./persistenceTypes.js";
+export type { PersistenceChange } from "./persistenceTypes.js";

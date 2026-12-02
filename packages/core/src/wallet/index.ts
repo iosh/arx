@@ -1,16 +1,114 @@
+export type { AccountGroupId } from "../accounts/accountGroupId.js";
+export type { AccountId } from "../accounts/accountId.js";
+export { findAccountHideReplacement } from "../accounts/accountVisibility.js";
+export {
+  AccountGroupNotFoundError,
+  AccountHiddenSelectionError,
+  AccountNamespaceMismatchError,
+  AccountNotFoundError,
+  LastVisibleAccountHiddenError,
+} from "../accounts/errors.js";
+export type { Account, AccountAddress, AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
+export { ApprovalCancelledError, ApprovalNotFoundError, ApprovalRejectedError } from "../approvals/errors.js";
+export type {
+  Approval,
+  ApprovalId,
+  ApprovalInput,
+  ApprovalRequest,
+  ApprovalRequestWithInput,
+  ApprovalsChanged,
+  ApproveInput,
+  ConfirmationRequest,
+} from "../approvals/types.js";
+export type { Assets } from "../assets/Assets.js";
+export type { AssetId } from "../assets/assetId.js";
+export type { AssetBalance } from "../assets/types.js";
+export { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
+export type { ArxErrorDetails, JsonObject, JsonValue } from "../errors.js";
+export { ArxBaseError, isArxBaseError } from "../errors.js";
+export {
+  KeyringInvalidMnemonicError,
+  KeyringInvalidPrivateKeyError,
+  KeySourceNotFoundError,
+} from "../keyring/errors.js";
+export type { BackupStatus, KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
+export {
+  chainIdFromChainRef,
+  chainRefFromChainId,
+  type Eip155ChainRef,
+  MAX_EIP155_CHAIN_ID,
+} from "../namespaces/eip155/chainId.js";
+export { EIP155_NAMESPACE } from "../namespaces/eip155/constants.js";
+export { Eip155InvalidChainIdError } from "../namespaces/eip155/errors.js";
+export type {
+  Eip155PersonalMessage,
+  Eip155SignRequest,
+  Eip155TypedData,
+  Eip155TypedDataField,
+  Eip155TypedDataValue,
+} from "../namespaces/eip155/signingRequest.js";
+export { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
+export type { ChainRef, ParsedChainRef } from "../networks/chainRef.js";
+export { parseChainRef } from "../networks/chainRef.js";
+export {
+  ChainNamespaceMismatchError,
+  NetworkAlreadyExistsError,
+  NetworkBlockExplorerExistsError,
+  NetworkConfigurationChangedError,
+  NetworkHasPendingTransactionsError,
+  NetworkNotFoundError,
+  NetworkRpcEndpointInvalidError,
+  NetworkRpcEndpointMismatchError,
+  NetworkRpcEndpointReadError,
+  NetworkRpcEndpointRequiredError,
+} from "../networks/errors.js";
+export type {
+  BlockExplorer,
+  ChainDefinition,
+  CustomNetworkInput,
+  CustomNetworkUpdate,
+  NativeCurrency,
+  Network,
+  NetworkRpcConfiguration,
+  NetworksChanged,
+  NetworkUrlUpdate,
+  NonEmptyRpcEndpoints,
+  RpcEndpoint,
+} from "../networks/types.js";
+export type { UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
+export { PermissionAccountAccessUnavailableError, PermissionRequestPendingError } from "../permissions/errors.js";
+export type {
+  AccountAccessRequest,
+  AccountSelection,
+  Permission,
+  PermissionsChanged,
+} from "../permissions/Permissions.js";
+export type { DappScope } from "../permissions/scope.js";
+export { TransactionNotFoundError, TransactionReplacementUnavailableError } from "../transactions/errors.js";
+export type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
+export type { TransactionsChanged } from "../transactions/Transactions.js";
+export type {
+  Transaction,
+  TransactionCursor,
+  TransactionId,
+  TransactionInitiator,
+  TransactionPage,
+  TransactionQuery,
+  TransactionReplacementType,
+  TransactionStatus,
+} from "../transactions/types.js";
 export { getVaultPasswordLength, VAULT_PASSWORD_MIN_LENGTH } from "../vault/passwordPolicy.js";
 export {
   DEFAULT_AUTO_LOCK_DURATION_MS,
   MAX_AUTO_LOCK_DURATION_MS,
   MIN_AUTO_LOCK_DURATION_MS,
 } from "./AutoLockController.js";
-export type { WalletBootstrap } from "./bootstrap.js";
-export { loadWalletBootstrap } from "./bootstrap.js";
-export * from "./errors.js";
+export { WalletAccountMoveConflictError, WalletLastKeySourceRemovalError, WalletLockedError } from "./errors.js";
 export type {
   AddMnemonicAndMoveAccountInput,
   AddMnemonicSourceInput,
   AddMnemonicSourceResult,
+  AutoLockDurationChanged,
   CreateFromMnemonicInput,
   CreateFromPrivateKeyInput,
   HdAccountGroupCreationResult,

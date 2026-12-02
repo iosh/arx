@@ -1,9 +1,9 @@
-import { chainIdFromChainRef } from "@arx/core/namespaces";
 import {
+  chainIdFromChainRef,
   NetworkRpcEndpointInvalidError,
   NetworkRpcEndpointMismatchError,
   NetworkRpcEndpointReadError,
-} from "@arx/core/networks";
+} from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import type { TFunction } from "i18next";
 

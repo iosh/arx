@@ -1,14 +1,13 @@
-import { ArxBaseError } from "@arx/core";
-import type { AccountGroup } from "@arx/core/accounts";
-import type { WalletApi, WalletApiEvent } from "@arx/core/wallet";
+import type { ChainRef, NetworkRpcConfiguration, WalletApi, WalletApiEvent } from "@arx/core/wallet";
+import { ArxBaseError } from "@arx/core/wallet";
 import { createInMemoryChannelPair, type InMemoryChannelPair } from "@arx/message-channel/testing";
 import { assert, describe, expect, it, vi } from "vitest";
 import { createWalletClient, WalletApiError, WalletChannelDisconnectedError } from "./client.js";
 import { createWalletHost } from "./host.js";
 
-type GetGroup = WalletApi["accounts"]["getGroup"];
+type GetRpcConfiguration = WalletApi["networks"]["getRpcConfiguration"];
 type ApiStub = Readonly<{
-  accounts: Pick<WalletApi["accounts"], "getGroup">;
+  networks: Pick<WalletApi["networks"], "getRpcConfiguration">;
   subscribe?: WalletApi["subscribe"];
 }>;
 
@@ -18,29 +17,12 @@ const createTestWalletApi = (overrides: ApiStub): WalletApi =>
     ...overrides,
   }) as WalletApi;
 
-const group = (accountGroupId: string, addressSuffix: number): AccountGroup => {
-  const keySourceId = `source-${accountGroupId}`;
-  return {
-    accountGroupId,
-    source: { type: "private-key", keySourceId },
-    hidden: false,
-    createdAt: 1,
-    selected: false,
-    accounts: [
-      {
-        accountId: `eip155:${addressSuffix.toString(16).padStart(40, "0")}`,
-        accountGroupId,
-        namespace: "eip155",
-        defaultAddress: `0x${addressSuffix.toString(16).padStart(40, "0")}`,
-        hidden: false,
-      },
-    ],
-  };
-};
-
-const firstGroup = group("group-first", 1);
-const laterGroup = group("group-later", 2);
-const secondGroup = group("group-second", 3);
+const firstChainRef = "eip155:1";
+const laterChainRef = "eip155:10";
+const secondChainRef = "eip155:8453";
+const firstConfiguration = { source: "default", endpoints: ["https://first.example"] } as const;
+const laterConfiguration = { source: "default", endpoints: ["https://later.example"] } as const;
+const secondConfiguration = { source: "default", endpoints: ["https://second.example"] } as const;
 
 const connect = (api: WalletApi): { client: WalletApi; pair: InMemoryChannelPair } => {
   const pair = createInMemoryChannelPair();
@@ -55,7 +37,7 @@ class TestDomainError extends ArxBaseError {
   constructor() {
     super("The domain operation failed.", {
       code: TestDomainError.code,
-      details: { field: "accountGroupId" },
+      details: { field: "chainRef" },
       cause: new Error("private cause"),
     });
   }
@@ -63,15 +45,18 @@ class TestDomainError extends ArxBaseError {
 
 describe("WalletClient and WalletHost", () => {
   it("routes nested methods and matches out-of-order responses independently per channel", async () => {
-    const firstResult = Promise.withResolvers<AccountGroup>();
-    const results = new Map([laterGroup, secondGroup].map((result) => [result.accountGroupId, result]));
-    const getGroup = vi.fn<GetGroup>(async (accountGroupId) => {
-      if (accountGroupId === firstGroup.accountGroupId) return firstResult.promise;
-      const result = results.get(accountGroupId);
+    const firstResult = Promise.withResolvers<NetworkRpcConfiguration>();
+    const results = new Map<ChainRef, NetworkRpcConfiguration>([
+      [laterChainRef, laterConfiguration],
+      [secondChainRef, secondConfiguration],
+    ]);
+    const getRpcConfiguration = vi.fn<GetRpcConfiguration>(async (chainRef) => {
+      if (chainRef === firstChainRef) return firstResult.promise;
+      const result = results.get(chainRef);
       assert(result !== undefined);
       return result;
     });
-    const api = createTestWalletApi({ accounts: { getGroup } });
+    const api = createTestWalletApi({ networks: { getRpcConfiguration } });
     const host = createWalletHost({ api });
     const firstPair = createInMemoryChannelPair();
     const secondPair = createInMemoryChannelPair();
@@ -81,40 +66,40 @@ describe("WalletClient and WalletHost", () => {
     const second = createWalletClient({ channel: secondPair.left });
 
     expect((first as unknown as { then?: unknown }).then).toBeUndefined();
-    const pendingFirst = first.accounts.getGroup(firstGroup.accountGroupId);
+    const pendingFirst = first.networks.getRpcConfiguration(firstChainRef);
     await expect(
       Promise.all([
-        first.accounts.getGroup(laterGroup.accountGroupId),
-        second.accounts.getGroup(secondGroup.accountGroupId),
+        first.networks.getRpcConfiguration(laterChainRef),
+        second.networks.getRpcConfiguration(secondChainRef),
       ]),
-    ).resolves.toEqual([laterGroup, secondGroup]);
-    firstResult.resolve(firstGroup);
-    await expect(pendingFirst).resolves.toEqual(firstGroup);
+    ).resolves.toEqual([laterConfiguration, secondConfiguration]);
+    firstResult.resolve(firstConfiguration);
+    await expect(pendingFirst).resolves.toEqual(firstConfiguration);
 
     firstPair.disconnect();
     secondPair.disconnect();
   });
 
   it("serializes domain errors and hides unexpected error details", async () => {
-    const getGroup = vi.fn<GetGroup>(async (accountGroupId) => {
-      if (accountGroupId === "domain") {
+    const getRpcConfiguration = vi.fn<GetRpcConfiguration>(async (chainRef) => {
+      if (chainRef === firstChainRef) {
         throw new TestDomainError();
       }
 
       throw new Error("private unexpected detail");
     });
-    const { client, pair } = connect(createTestWalletApi({ accounts: { getGroup } }));
+    const { client, pair } = connect(createTestWalletApi({ networks: { getRpcConfiguration } }));
     const sent = vi.spyOn(pair.right, "send");
 
-    const domainFailure = await client.accounts.getGroup("domain").catch((error: unknown) => error);
+    const domainFailure = await client.networks.getRpcConfiguration(firstChainRef).catch((error: unknown) => error);
     expect(domainFailure).toBeInstanceOf(WalletApiError);
     expect(domainFailure).toMatchObject({
       code: TestDomainError.code,
       message: "The domain operation failed.",
-      details: { field: "accountGroupId" },
+      details: { field: "chainRef" },
     });
 
-    const unexpectedFailure = await client.accounts.getGroup("unexpected").catch((error: unknown) => error);
+    const unexpectedFailure = await client.networks.getRpcConfiguration(laterChainRef).catch((error: unknown) => error);
     expect(unexpectedFailure).toMatchObject({
       code: "wallet_api.internal_error",
       message: "Wallet operation failed.",
@@ -127,7 +112,7 @@ describe("WalletClient and WalletHost", () => {
           error: {
             code: TestDomainError.code,
             message: "The domain operation failed.",
-            details: { field: "accountGroupId" },
+            details: { field: "chainRef" },
           },
         },
       ],
@@ -152,7 +137,7 @@ describe("WalletClient and WalletHost", () => {
       publishEvent = listener;
       return () => undefined;
     });
-    const api = createTestWalletApi({ subscribe, accounts: { getGroup: vi.fn<GetGroup>() } });
+    const api = createTestWalletApi({ subscribe, networks: { getRpcConfiguration: vi.fn<GetRpcConfiguration>() } });
     const host = createWalletHost({ api });
     const firstPair = createInMemoryChannelPair();
     const secondPair = createInMemoryChannelPair();
@@ -185,43 +170,43 @@ describe("WalletClient and WalletHost", () => {
   });
 
   it("rejects pending and future calls on disconnect and drops late results", async () => {
-    const command = Promise.withResolvers<AccountGroup>();
-    const getGroup = vi.fn<GetGroup>(() => command.promise);
-    const { client, pair } = connect(createTestWalletApi({ accounts: { getGroup } }));
+    const command = Promise.withResolvers<NetworkRpcConfiguration>();
+    const getRpcConfiguration = vi.fn<GetRpcConfiguration>(() => command.promise);
+    const { client, pair } = connect(createTestWalletApi({ networks: { getRpcConfiguration } }));
     const sent = vi.spyOn(pair.right, "send");
 
-    const pending = client.accounts.getGroup(firstGroup.accountGroupId);
+    const pending = client.networks.getRpcConfiguration(firstChainRef);
 
     pair.disconnect();
     await expect(pending).rejects.toBeInstanceOf(WalletChannelDisconnectedError);
-    await expect(client.accounts.getGroup(laterGroup.accountGroupId)).rejects.toBeInstanceOf(
+    await expect(client.networks.getRpcConfiguration(laterChainRef)).rejects.toBeInstanceOf(
       WalletChannelDisconnectedError,
     );
 
-    command.resolve(firstGroup);
+    command.resolve(firstConfiguration);
     await command.promise;
     expect(sent).not.toHaveBeenCalled();
   });
 
   it("rejects a failed send before the port disconnect notification rejects other pending requests", async () => {
-    const firstResult = Promise.withResolvers<AccountGroup>();
-    const getGroup = vi.fn<GetGroup>(() => firstResult.promise);
-    const { client, pair } = connect(createTestWalletApi({ accounts: { getGroup } }));
-    const first = client.accounts.getGroup(firstGroup.accountGroupId);
+    const firstResult = Promise.withResolvers<NetworkRpcConfiguration>();
+    const getRpcConfiguration = vi.fn<GetRpcConfiguration>(() => firstResult.promise);
+    const { client, pair } = connect(createTestWalletApi({ networks: { getRpcConfiguration } }));
+    const first = client.networks.getRpcConfiguration(firstChainRef);
     const cancelledFirst = expect(first).rejects.toBeInstanceOf(WalletChannelDisconnectedError);
     const sendError = new Error("Attempting to use a disconnected port");
     vi.spyOn(pair.left, "send").mockImplementationOnce(() => {
       throw sendError;
     });
 
-    await expect(client.accounts.getGroup(laterGroup.accountGroupId)).rejects.toBe(sendError);
+    await expect(client.networks.getRpcConfiguration(laterChainRef)).rejects.toBe(sendError);
     pair.disconnect();
     await cancelledFirst;
-    await expect(client.accounts.getGroup(secondGroup.accountGroupId)).rejects.toBeInstanceOf(
+    await expect(client.networks.getRpcConfiguration(secondChainRef)).rejects.toBeInstanceOf(
       WalletChannelDisconnectedError,
     );
-    firstResult.resolve(firstGroup);
+    firstResult.resolve(firstConfiguration);
     await firstResult.promise;
-    expect(getGroup).toHaveBeenCalledOnce();
+    expect(getRpcConfiguration).toHaveBeenCalledOnce();
   });
 });

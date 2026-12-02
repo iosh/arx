@@ -79,7 +79,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     assert(approval?.type === "addNetwork");
     expect(fetch).not.toHaveBeenCalled();
 
-    await runtime.wallet.approvals.approve(approval);
+    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     await expect(request).resolves.toBeNull();
     await expect(runtime.dappConnections.request({ scope, method: "eth_chainId" })).resolves.toBe("0x2105");
     expect(runtime.dappConnections.openConnection(otherScope).chainRef).toBe("eip155:1");
@@ -98,7 +98,9 @@ describe("CoreRuntime EIP-155 RPC", () => {
     fetch.mockClear();
     const { runtime: restored, persistence: restoredPersistence } = await open(databaseName);
     expect(fetch).not.toHaveBeenCalled();
-    await expect(restored.wallet.networks.get(chainRef)).resolves.toMatchObject({ name: "Base Mainnet" });
+    expect((await restored.wallet.networks.list()).find((network) => network.chainRef === chainRef)).toMatchObject({
+      name: "Base Mainnet",
+    });
     await expect(restored.wallet.networks.getRpcConfiguration(chainRef)).resolves.toEqual({
       source: "override",
       endpoints: [overrideEndpoint],
@@ -108,7 +110,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(restored.dappConnections.request({ scope, method: "eth_blockNumber" })).resolves.toBe("0x1234");
     expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([overrideEndpoint]);
 
-    await restored.wallet.networks.removeCustom(chainRef);
+    await restored.wallet.networks.removeCustom({ chainRef });
     const { customNetworks, networkRpcOverrides, dappNetworkSelections } = restoredPersistence.readers;
     await expect(customNetworks.listAll()).resolves.toEqual([]);
     await expect(networkRpcOverrides.listAll()).resolves.toEqual([]);
@@ -119,7 +121,9 @@ describe("CoreRuntime EIP-155 RPC", () => {
     const { wallet, dappConnections } = (await open()).runtime;
     const created = await initializeWallet(wallet);
     assert(created.status === "initialized");
-    const [account] = (await wallet.accounts.getGroup(created.accountGroupId)).accounts;
+    const group = (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === created.accountGroupId);
+    assert(group);
+    const [account] = group.accounts;
     const address = "0xfcad0b19bb29d4674531d6f115237e16afce377c";
     const scope = { origin: "https://signing.example", namespace: "eip155" } as const;
     dappConnections.openConnection(scope);
@@ -135,7 +139,11 @@ describe("CoreRuntime EIP-155 RPC", () => {
     });
     const [selection] = await wallet.approvals.list();
     assert(selection?.type === "accountAccess");
-    await wallet.approvals.approve(selection, { accountIds: [account.accountId] });
+    await wallet.approvals.approve({
+      approvalId: selection.approvalId,
+      type: selection.type,
+      input: { accountIds: [account.accountId] },
+    });
     await expect(reauthorization).resolves.toMatchObject([{ parentCapability: "eth_accounts" }]);
 
     await expect(sign("0xa")).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
@@ -149,12 +157,16 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(wallet.getStatus()).resolves.toBe("locked");
     await expect(wallet.listUnlockRequests()).resolves.toEqual([scope]);
     await expect(wallet.approvals.list()).resolves.toEqual([approval]);
-    await expect(wallet.approvals.approve(approval)).rejects.toMatchObject({ code: "wallet.locked" });
-    await expect(wallet.approvals.reject(approval.approvalId)).rejects.toMatchObject({ code: "wallet.locked" });
+    await expect(
+      wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type }),
+    ).rejects.toMatchObject({ code: "wallet.locked" });
+    await expect(wallet.approvals.reject({ approvalId: approval.approvalId })).rejects.toMatchObject({
+      code: "wallet.locked",
+    });
 
     await expect(wallet.unlock({ password: "password" })).resolves.toBe(true);
     await expect(accounts).resolves.toEqual([address]);
-    await wallet.approvals.approve(approval);
+    await wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     // EIP-191 empty-byte signature for the public private-key fixture.
     await expect(dappSignature).resolves.toBe(
       "0xe69e62383070377b9c305f0a39dc0c6ed003afe3cded630af4b144ed3899147768106a3b2a064099d98a59d1e0ed06ec4bb6fb2d6c3306daa0db0cd9255cfc0d1b",

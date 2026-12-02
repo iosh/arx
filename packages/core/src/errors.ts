@@ -1,6 +1,6 @@
 export type JsonPrimitive = string | number | boolean | null;
-export type JsonObject = { [k: string]: JsonValue };
-export type JsonValue = JsonPrimitive | JsonValue[] | JsonObject;
+export type JsonObject = { readonly [k: string]: JsonValue };
+export type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject;
 
 export type ArxErrorDetails = JsonObject;
 

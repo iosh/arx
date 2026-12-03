@@ -64,6 +64,109 @@ describe("CoreRuntime EIP-155 RPC", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it("signs and broadcasts a site's transaction after approval, then persists its receipt", async () => {
+    const address = "0xfcad0b19bb29d4674531d6f115237e16afce377c";
+    const recipient = "0x0000000000000000000000000000000000000001";
+    // Legacy transaction for the public private-key fixture, chain 1 and nonce 0.
+    const transactionHash = "0x80a35ff618fb6d388577701c8809956990349c6446ce2d40f7179908e80d165e";
+    const broadcasts: string[] = [];
+    const receipt = {
+      transactionHash,
+      transactionIndex: "0x0",
+      blockHash: `0x${"11".repeat(32)}`,
+      blockNumber: "0x1",
+      from: address,
+      to: recipient,
+      cumulativeGasUsed: "0x5208",
+      gasUsed: "0x5208",
+      effectiveGasPrice: "0x2",
+      contractAddress: null,
+      logs: [],
+      logsBloom: `0x${"00".repeat(256)}`,
+      status: "0x1",
+      type: "0x0",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (_endpoint, init) => {
+        const { id, method, params } = JSON.parse(String(init?.body)) as {
+          id: number;
+          method: string;
+          params?: string[];
+        };
+        let result: unknown;
+        switch (method) {
+          case "eth_getTransactionCount":
+            result = "0x0";
+            break;
+          case "eth_sendRawTransaction":
+            assert(params?.[0]);
+            broadcasts.push(params[0]);
+            result = transactionHash;
+            break;
+          case "eth_blockNumber":
+            result = "0x1";
+            break;
+          case "eth_getTransactionReceipt":
+            result = broadcasts.length > 0 && params?.[0] === transactionHash ? receipt : null;
+            break;
+          default:
+            throw new Error(`Unexpected RPC method ${method}`);
+        }
+        return Response.json({ jsonrpc: "2.0", id, result });
+      }),
+    );
+    const { runtime } = await open();
+    const created = await initializeWallet(runtime.wallet);
+    assert(created.status === "initialized");
+    const group = (await runtime.wallet.accounts.listGroups()).find(
+      (group) => group.accountGroupId === created.accountGroupId,
+    );
+    assert(group);
+    const [account] = group.accounts;
+    const scope = { origin: "https://sending.example", namespace: "eip155" } as const;
+    runtime.dappConnections.openConnection(scope);
+    await runtime.wallet.permissions.setAccounts({ ...scope, accountIds: [account.accountId] });
+
+    const sending = runtime.dappConnections.request({
+      scope,
+      method: "eth_sendTransaction",
+      params: [
+        { from: address, to: recipient, value: "0x1", gas: "0x5208", gasPrice: "0x2", nonce: "0x99", type: "0x0" },
+      ],
+    });
+    await vi.waitFor(async () => expect(await runtime.wallet.approvals.list()).toHaveLength(1));
+    const [approval] = await runtime.wallet.approvals.list();
+    assert(approval?.type === "sendTransaction");
+    expect(broadcasts).toEqual([]);
+    expect((await runtime.wallet.transactions.list({ limit: 10 })).transactions).toEqual([]);
+
+    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
+    await expect(sending).resolves.toBe(transactionHash);
+    expect(broadcasts).toHaveLength(1);
+    await vi.waitFor(async () => {
+      const { transactions } = await runtime.wallet.transactions.list({ limit: 10 });
+      expect(transactions).toHaveLength(1);
+      expect(transactions[0]).toMatchObject({
+        hash: transactionHash,
+        chainRef: "eip155:1",
+        accountId: account.accountId,
+        initiator: { type: "dapp", origin: scope.origin },
+        transaction: { from: address, to: recipient, nonce: "0x0" },
+        state: {
+          status: "confirmed",
+          confirmation: {
+            blockHash: receipt.blockHash,
+            blockNumber: receipt.blockNumber,
+            transactionIndex: receipt.transactionIndex,
+            gasUsed: receipt.gasUsed,
+            effectiveGasPrice: receipt.effectiveGasPrice,
+          },
+        },
+      });
+    });
+  });
+
   it("adds an approved dapp network, restores its RPC override, and removes its saved references", async () => {
     const chainRef = "eip155:8453";
     const defaultEndpoint = "https://base.example";
@@ -135,7 +238,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(dappNetworkSelections.listAll()).resolves.toEqual([]);
   });
 
-  it("resumes an authorized site's account request on unlock and signs only after approval", async () => {
+  it("resumes an authorized site's account request on unlock and revokes its signing access", async () => {
     const { wallet, dappConnections } = (await open()).runtime;
     const created = await initializeWallet(wallet);
     assert(created.status === "initialized");
@@ -163,6 +266,18 @@ describe("CoreRuntime EIP-155 RPC", () => {
       input: { accountIds: [account.accountId] },
     });
     await expect(reauthorization).resolves.toMatchObject([{ parentCapability: "eth_accounts" }]);
+    await expect(dappConnections.request({ scope, method: "eth_accounts" })).resolves.toEqual([address]);
+    await expect(dappConnections.request({ scope, method: "wallet_getPermissions" })).resolves.toEqual([
+      {
+        invoker: scope.origin,
+        parentCapability: "eth_accounts",
+        caveats: [{ type: "restrictReturnedAccounts", value: [address] }],
+      },
+    ]);
+    const otherScope = { origin: "https://unconnected.example", namespace: "eip155" } as const;
+    dappConnections.openConnection(otherScope);
+    await expect(dappConnections.request({ scope: otherScope, method: "eth_accounts" })).resolves.toEqual([]);
+    await expect(dappConnections.request({ scope: otherScope, method: "wallet_getPermissions" })).resolves.toEqual([]);
 
     await expect(sign("0xa")).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
     const dappSignature = sign("0x");
@@ -189,5 +304,16 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(dappSignature).resolves.toBe(
       "0xe69e62383070377b9c305f0a39dc0c6ed003afe3cded630af4b144ed3899147768106a3b2a064099d98a59d1e0ed06ec4bb6fb2d6c3306daa0db0cd9255cfc0d1b",
     );
+    await expect(
+      dappConnections.request({
+        scope,
+        method: "wallet_revokePermissions",
+        params: [{ eth_accounts: {} }],
+      }),
+    ).resolves.toBeNull();
+    await expect(wallet.permissions.get(scope)).resolves.toBeNull();
+    await expect(dappConnections.request({ scope, method: "eth_accounts" })).resolves.toEqual([]);
+    await expect(dappConnections.request({ scope, method: "wallet_getPermissions" })).resolves.toEqual([]);
+    await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
   }, 15_000);
 });

@@ -18,13 +18,13 @@ import {
 import type { Eip155AccountSigning } from "../namespaces/eip155/accountSigning.js";
 import { createEip155RawTransactionBroadcaster } from "../namespaces/eip155/broadcastRawTransaction.js";
 import { signEip155Digest } from "../namespaces/eip155/keyring.js";
+import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
+import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import type { PersistenceWriter } from "../persistence/corePersistence.js";
 import { PersistenceCommitError } from "../persistence/errors.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
-import type { CoreTime } from "../runtime/time.js";
+import type { CoreTime } from "../time.js";
 import { WalletLockedError } from "../wallet/errors.js";
-import { createEip155TransactionsAdapter } from "./eip155/adapter.js";
-import { TransactionMonitor } from "./eip155/TransactionMonitor.js";
 import {
   type PendingTransactionRecord,
   type TransactionsReader,

@@ -1,4 +1,4 @@
-import type { CoreTime } from "../runtime/time.js";
+import type { CoreTime } from "../time.js";
 import { ApprovalCancelledError, ApprovalNotFoundError, ApprovalRejectedError } from "./errors.js";
 import type {
   Approval,

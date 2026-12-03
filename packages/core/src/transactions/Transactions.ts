@@ -3,7 +3,7 @@ import { AccountNotFoundError } from "../accounts/errors.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
 import type { NetworksReader } from "../networks/types.js";
 import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
-import type { CoreTime } from "../runtime/time.js";
+import type { CoreTime } from "../time.js";
 import { TransactionNotFoundError, TransactionReplacementUnavailableError } from "./errors.js";
 import type { TransactionsNamespaceAdapters } from "./namespaceAdapter.js";
 import {

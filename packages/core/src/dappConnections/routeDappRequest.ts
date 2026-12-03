@@ -3,7 +3,6 @@ import type { ChainJsonRpc } from "../chainJsonRpc/ChainJsonRpc.js";
 import { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
 import type { Namespace } from "../namespaces/types.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
-import type { DappRequest, DappRequestMethod } from "./defineDappMethod.js";
 import {
   RpcChainUnavailableError,
   RpcJsonRpcResponseError,
@@ -11,12 +10,7 @@ import {
   RpcUserRejectedRequestError,
 } from "./errors.js";
 
-export type DappNamespace = Readonly<{
-  namespaceMethods: ReadonlyMap<string, DappRequestMethod>;
-  nodeReadMethods: ReadonlySet<string>;
-}>;
-
-export type DappNamespaces = Readonly<Record<Namespace, DappNamespace>>;
+import type { DappNamespace, DappRequest } from "./requestTypes.js";
 
 export const routeDappRequest = async ({
   namespace,

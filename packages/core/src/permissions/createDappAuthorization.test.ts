@@ -7,7 +7,7 @@ import {
   EIP155_ACCOUNT_B,
 } from "../dappConnections/__tests__/DappConnections.testSupport.js";
 import { ADDRESS } from "../namespaces/eip155/__tests__/fixtures.js";
-import { systemTime } from "../runtime/time.js";
+import { systemTime } from "../time.js";
 import { WalletLockedError } from "../wallet/errors.js";
 import { createDappAuthorization } from "./createDappAuthorization.js";
 import type { DappScope } from "./scope.js";

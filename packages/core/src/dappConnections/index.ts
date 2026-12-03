@@ -5,8 +5,8 @@ export type { Namespace } from "../namespaces/types.js";
 export type { ChainRef } from "../networks/chainRef.js";
 export { PermissionRequestPendingError } from "../permissions/errors.js";
 export type { DappScope } from "../permissions/scope.js";
+export type { DappConnectionScopeInput, DappConnectionsApi } from "../runtime/DappConnectionsApi.js";
 export type { DappConnectionState, DappConnectionStateChanged } from "./DappConnections.js";
-export type { DappConnectionScopeInput, DappConnectionsApi } from "./DappConnectionsApi.js";
 export {
   RpcChainUnavailableError,
   type RpcErrorInput,

@@ -8,9 +8,9 @@ import type { CustomNetworkRemoval } from "../networks/removeCustomNetwork.js";
 import type { DappAuthorization } from "../permissions/createDappAuthorization.js";
 import type { Transactions } from "../transactions/Transactions.js";
 import type { AutoLockController } from "../wallet/AutoLockController.js";
-import type { WalletApi } from "../wallet/WalletApi.js";
 import type { WalletCoordinator } from "../wallet/WalletCoordinator.js";
 import { assertWalletUnlocked } from "../wallet/walletStatus.js";
+import type { WalletApi } from "./WalletApi.js";
 
 type CreateWalletApiOptions = Readonly<{
   subscribe: WalletApi["subscribe"];

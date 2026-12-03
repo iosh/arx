@@ -1,4 +1,4 @@
-import type { CoreTime } from "../runtime/time.js";
+import type { CoreTime } from "../time.js";
 
 export const DEFAULT_AUTO_LOCK_DURATION_MS = 15 * 60_000;
 export const MIN_AUTO_LOCK_DURATION_MS = 60_000;

@@ -15,8 +15,8 @@ import type { Permissions } from "../permissions/Permissions.js";
 import type { PersistenceWriter } from "../persistence/corePersistence.js";
 import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
 import { commitUpdates, type PreparedUpdate } from "../persistence/preparedUpdate.js";
-import type { CoreTime } from "../runtime/time.js";
 import { AUTO_LOCK_SETTING_KEY, settingWrites } from "../settings/persistence.js";
+import type { CoreTime } from "../time.js";
 import {
   type AutoLockController,
   assertAutoLockDuration,

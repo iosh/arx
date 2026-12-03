@@ -1,17 +1,8 @@
 import { ZodError } from "zod";
 import { toDotPath } from "zod/v4/core";
-import type { JsonRpcParams } from "../chainJsonRpc/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
 import { RpcInvalidParamsError } from "./errors.js";
-
-export type DappRequest = Readonly<{
-  origin: string;
-  chainRef: ChainRef;
-  method: string;
-  params?: JsonRpcParams;
-}>;
-
-export type DappRequestMethod = (input: DappRequest) => Promise<unknown>;
+import type { DappRequestMethod } from "./requestTypes.js";
 
 export const invalidDappParams = (method: string, reason: string): RpcInvalidParamsError =>
   new RpcInvalidParamsError({ message: `${method}: ${reason}` });

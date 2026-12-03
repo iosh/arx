@@ -1,6 +1,6 @@
+import { pendingTransactionHash } from "../namespaces/eip155/transactions/transactionHash.js";
+import type * as Eip155 from "../namespaces/eip155/transactions/types.js";
 import { defineKeyedPersistenceType, type KeyedPersistenceType } from "../persistence/definition.js";
-import { pendingTransactionHash } from "./eip155/transactionHash.js";
-import type * as Eip155 from "./eip155/types.js";
 import type { Transaction, TransactionId, TransactionPage, TransactionQuery } from "./types.js";
 
 export type {

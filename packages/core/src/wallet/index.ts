@@ -84,6 +84,16 @@ export type {
   PermissionsChanged,
 } from "../permissions/Permissions.js";
 export type { DappScope } from "../permissions/scope.js";
+export type {
+  WalletAccountsApi,
+  WalletApi,
+  WalletApiEvent,
+  WalletApprovalsApi,
+  WalletKeySourcesApi,
+  WalletNetworksApi,
+  WalletPermissionsApi,
+  WalletTransactionsApi,
+} from "../runtime/WalletApi.js";
 export { TransactionNotFoundError, TransactionReplacementUnavailableError } from "../transactions/errors.js";
 export type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
 export type { TransactionsChanged } from "../transactions/Transactions.js";
@@ -122,13 +132,3 @@ export type {
   WalletStatus,
   WalletStatusChanged,
 } from "./Wallet.js";
-export type {
-  WalletAccountsApi,
-  WalletApi,
-  WalletApiEvent,
-  WalletApprovalsApi,
-  WalletKeySourcesApi,
-  WalletNetworksApi,
-  WalletPermissionsApi,
-  WalletTransactionsApi,
-} from "./WalletApi.js";

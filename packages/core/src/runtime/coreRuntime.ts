@@ -1,6 +1,6 @@
-import type { DappConnectionsApi } from "../dappConnections/DappConnectionsApi.js";
 import type { CorePersistence } from "../persistence/corePersistence.js";
-import type { WalletApi } from "../wallet/WalletApi.js";
+import type { DappConnectionsApi } from "./DappConnectionsApi.js";
+import type { WalletApi } from "./WalletApi.js";
 
 export type CreateCoreRuntimeInput = Readonly<{
   persistence: CorePersistence;

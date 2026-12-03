@@ -15,7 +15,7 @@ import type { PermissionRecord } from "../permissions/persistence.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
 import type { PersistenceChange } from "../persistence/persistenceTypes.js";
 import { commitUpdates } from "../persistence/preparedUpdate.js";
-import { systemTime } from "../runtime/time.js";
+import { systemTime } from "../time.js";
 import * as VaultCrypto from "../vault/crypto.js";
 import { unlockVaultRecord } from "../vault/crypto.js";
 import type { EncryptedVaultRecord } from "../vault/persistence.js";

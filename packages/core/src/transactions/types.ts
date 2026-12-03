@@ -1,6 +1,6 @@
 import type { AccountId } from "../accounts/accountId.js";
+import type * as Eip155 from "../namespaces/eip155/transactions/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
-import type * as Eip155 from "./eip155/types.js";
 
 export type TransactionId = string;
 

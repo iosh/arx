@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { systemTime } from "../runtime/time.js";
+import { systemTime } from "../time.js";
 import { AutoLockController } from "./AutoLockController.js";
 
 beforeEach(() => {

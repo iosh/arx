@@ -5,9 +5,9 @@ import { createAssets } from "../assets/Assets.js";
 import { createChainJsonRpc } from "../chainJsonRpc/ChainJsonRpc.js";
 import { createJsonRpcHttpTransport } from "../chainJsonRpc/JsonRpcHttpTransport.js";
 import { type DappConnectionStateChanged, DappConnections } from "../dappConnections/DappConnections.js";
-import type { DappConnectionScopeInput, DappConnectionsApi } from "../dappConnections/DappConnectionsApi.js";
 import { RpcUnsupportedMethodError } from "../dappConnections/errors.js";
-import { type DappNamespaces, routeDappRequest } from "../dappConnections/routeDappRequest.js";
+import type { DappNamespaces } from "../dappConnections/requestTypes.js";
+import { routeDappRequest } from "../dappConnections/routeDappRequest.js";
 import { Keyring } from "../keyring/Keyring.js";
 import type { KeyringNamespaceAdapters } from "../keyring/namespaceAdapter.js";
 import { createEip155AccountSigning } from "../namespaces/eip155/accountSigning.js";
@@ -15,9 +15,11 @@ import { eip155AccountsAdapter } from "../namespaces/eip155/accounts.js";
 import { createEip155AssetsAdapter } from "../namespaces/eip155/assets.js";
 import { createEip155RawTransactionBroadcaster } from "../namespaces/eip155/broadcastRawTransaction.js";
 import { EIP155_DEFAULT_CHAIN_REF, EIP155_NAMESPACE } from "../namespaces/eip155/constants.js";
-import { createEip155DappNamespace } from "../namespaces/eip155/dappRequests.js";
+import { createEip155DappNamespace } from "../namespaces/eip155/dapp/namespace.js";
 import { eip155KeyringAdapter } from "../namespaces/eip155/keyring.js";
 import { createEip155NetworksAdapter } from "../namespaces/eip155/networks.js";
+import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
+import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
 import { Networks } from "../networks/Networks.js";
@@ -27,19 +29,18 @@ import { createDappAuthorization } from "../permissions/createDappAuthorization.
 import { Permissions } from "../permissions/Permissions.js";
 import type { DappScope } from "../permissions/scope.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
-import { createEip155TransactionsAdapter } from "../transactions/eip155/adapter.js";
-import { TransactionMonitor } from "../transactions/eip155/TransactionMonitor.js";
+import { systemTime } from "../time.js";
 import type { TransactionsNamespaceAdapters } from "../transactions/namespaceAdapter.js";
 import { createTransactions } from "../transactions/Transactions.js";
 import { AutoLockController } from "../wallet/AutoLockController.js";
 import { createAccountKeys } from "../wallet/accountKeys.js";
-import type { WalletApiEvent } from "../wallet/WalletApi.js";
 import { WalletCoordinator } from "../wallet/WalletCoordinator.js";
 import { getWalletStatus } from "../wallet/walletStatus.js";
 import type { CoreRuntime, CreateCoreRuntimeInput } from "./coreRuntime.js";
 import { createWalletApi } from "./createWalletApi.js";
+import type { DappConnectionScopeInput, DappConnectionsApi } from "./DappConnectionsApi.js";
 import { loadCoreBootstrap } from "./loadCoreBootstrap.js";
-import { systemTime } from "./time.js";
+import type { WalletApiEvent } from "./WalletApi.js";
 
 const accountAdapters = {
   [EIP155_NAMESPACE]: eip155AccountsAdapter,

@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { RenameSheet } from "@/ui/components/RenameSheet";
-import { useHomeNetworkFilter } from "@/ui/pages/home/useHomeNetworkFilter";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworkRpcConfiguration } from "@/ui/wallet/networks/useNetworkRpcConfiguration";
 import { removeNetworkCache, updateNetworkCache, useNetwork } from "@/ui/wallet/networks/useNetworks";
@@ -24,14 +23,12 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const reportError = useWalletError();
-  const clearNetworkFilter = useHomeNetworkFilter((state) => state.clear);
   const [deletionOpen, setDeletionOpen] = useState(false);
   const { data: network } = useNetwork(chainRef);
   const { data: rpc } = useNetworkRpcConfiguration(network?.chainRef);
   const deletion = useWalletMutation({
     mutationFn: async (chainRef: ChainRef) => {
       await wallet.networks.removeCustom({ chainRef });
-      clearNetworkFilter(chainRef);
       await removeNetworkCache(queryClient, chainRef);
     },
     gcTime: 0,

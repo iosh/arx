@@ -1,4 +1,5 @@
 import { accountGroupWrites, accountSelectionWrites } from "../accounts/persistence.js";
+import { tokenWrites } from "../assets/persistence.js";
 import { dappNetworkSelectionWrites } from "../dappConnections/persistence.js";
 import { keySourceWrites } from "../keyring/persistence.js";
 import { customNetworkWrites, networkRpcOverrideWrites } from "../networks/persistence.js";
@@ -17,6 +18,7 @@ export type PersistenceTypes = Readonly<{
   permission: typeof permissionWrites;
   customNetwork: typeof customNetworkWrites;
   networkRpcOverride: typeof networkRpcOverrideWrites;
+  token: typeof tokenWrites;
   dappNetworkSelection: typeof dappNetworkSelectionWrites;
   transaction: typeof transactionWrites;
 }>;
@@ -30,6 +32,7 @@ export const persistenceTypes: PersistenceTypes = {
   permission: permissionWrites,
   customNetwork: customNetworkWrites,
   networkRpcOverride: networkRpcOverrideWrites,
+  token: tokenWrites,
   dappNetworkSelection: dappNetworkSelectionWrites,
   transaction: transactionWrites,
 };

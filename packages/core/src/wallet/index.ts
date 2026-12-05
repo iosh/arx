@@ -20,9 +20,9 @@ export type {
   ApproveInput,
   ConfirmationRequest,
 } from "../approvals/types.js";
-export type { Assets } from "../assets/Assets.js";
-export type { AssetId } from "../assets/assetId.js";
-export type { AssetBalance } from "../assets/types.js";
+export { type AssetId, formatNativeAssetId, isNativeAssetId } from "../assets/assetId.js";
+export { TokenAlreadyAddedError, TokenNotFoundError } from "../assets/errors.js";
+export type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
 export { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
 export type { ArxErrorDetails, JsonObject, JsonValue } from "../errors.js";
 export { ArxBaseError, isArxBaseError } from "../errors.js";
@@ -32,6 +32,10 @@ export {
   KeySourceNotFoundError,
 } from "../keyring/errors.js";
 export type { BackupStatus, KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
+export {
+  Eip155TokenAddressInvalidError,
+  Eip155TokenMetadataUnavailableError,
+} from "../namespaces/eip155/assetErrors.js";
 export {
   chainIdFromChainRef,
   chainRefFromChainId,
@@ -89,6 +93,7 @@ export type {
   WalletApi,
   WalletApiEvent,
   WalletApprovalsApi,
+  WalletAssetsApi,
   WalletKeySourcesApi,
   WalletNetworksApi,
   WalletPermissionsApi,

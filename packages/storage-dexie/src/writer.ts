@@ -69,6 +69,14 @@ const applyChange = async (context: DexiePersistenceContext, change: Persistence
       }
       return;
 
+    case "token":
+      if (change.operation === "put") {
+        await context.db.tokens.put(change.value);
+      } else {
+        await context.db.tokens.delete(change.key);
+      }
+      return;
+
     case "dappNetworkSelection":
       if (change.operation === "put") {
         await context.db.dappNetworkSelections.put(change.value);
@@ -104,6 +112,7 @@ export const createPersistenceWriter = (context: DexiePersistenceContext): Persi
           context.db.permissions,
           context.db.customNetworks,
           context.db.networkRpcOverrides,
+          context.db.tokens,
           context.db.dappNetworkSelections,
           context.db.transactions,
         ],

@@ -10,6 +10,7 @@ import type {
   NetworkRpcOverrideRow,
   PermissionRow,
   SettingsRow,
+  TokenRow,
   TransactionRow,
 } from "./rows.js";
 
@@ -27,6 +28,7 @@ export class ArxPersistenceDatabase extends Dexie {
   permissions!: Table<PermissionRow, [string, string]>;
   customNetworks!: Table<CustomNetworkRow, string>;
   networkRpcOverrides!: Table<NetworkRpcOverrideRow, string>;
+  tokens!: Table<TokenRow, string>;
   dappNetworkSelections!: Table<DappNetworkSelectionRow, [string, string]>;
   transactions!: Table<TransactionRow, string>;
 
@@ -41,6 +43,7 @@ export class ArxPersistenceDatabase extends Dexie {
       permissions: "[origin+namespace]",
       customNetworks: "&definition.chainRef",
       networkRpcOverrides: "&chainRef",
+      tokens: "&assetId",
       dappNetworkSelections: "[origin+namespace]",
       transactions: TRANSACTIONS_SCHEMA,
     });

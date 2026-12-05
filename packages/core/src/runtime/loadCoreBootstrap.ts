@@ -1,4 +1,5 @@
 import { type AccountsBootstrap, loadAccountsBootstrap } from "../accounts/bootstrap.js";
+import type { TokenRecord } from "../assets/persistence.js";
 import { type DappConnectionsBootstrap, loadDappConnectionsBootstrap } from "../dappConnections/bootstrap.js";
 import { type KeyringBootstrap, loadKeyringBootstrap } from "../keyring/bootstrap.js";
 import { loadNetworksBootstrap, type NetworksBootstrap } from "../networks/bootstrap.js";
@@ -12,17 +13,19 @@ type CoreBootstrap = Readonly<{
   keyring: KeyringBootstrap;
   accounts: AccountsBootstrap;
   networks: NetworksBootstrap;
+  tokens: readonly TokenRecord[];
   dappConnections: DappConnectionsBootstrap;
   permissions: PermissionsBootstrap;
   transactions: TransactionsBootstrap;
 }>;
 
 export const loadCoreBootstrap = async (readers: CorePersistenceReaders): Promise<CoreBootstrap> => {
-  const [wallet, keyring, accounts, networks, dappConnections, permissions, transactions] = await Promise.all([
+  const [wallet, keyring, accounts, networks, tokens, dappConnections, permissions, transactions] = await Promise.all([
     loadWalletBootstrap(readers),
     loadKeyringBootstrap(readers),
     loadAccountsBootstrap(readers),
     loadNetworksBootstrap(readers),
+    readers.tokens.listAll(),
     loadDappConnectionsBootstrap(readers),
     loadPermissionsBootstrap(readers),
     loadTransactionsBootstrap(readers),
@@ -33,6 +36,7 @@ export const loadCoreBootstrap = async (readers: CorePersistenceReaders): Promis
     keyring,
     accounts,
     networks,
+    tokens,
     dappConnections,
     permissions,
     transactions,

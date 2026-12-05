@@ -2,7 +2,7 @@ import type { WalletClient } from "@arx/wallet-api/client";
 import { Fragment, type ReactNode, use, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { useHomeNetworkFilter } from "@/ui/pages/home/useHomeNetworkFilter";
+import { useHomeNetworkFilter } from "@/ui/hooks/useHomeNetworkFilter";
 import type { WalletConnectionResult } from "./connectWallet";
 import { useWalletActivity } from "./useWalletActivity";
 import { useWalletDataSync } from "./useWalletDataSync";

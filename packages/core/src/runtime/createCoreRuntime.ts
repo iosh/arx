@@ -143,6 +143,9 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     accounts,
     networks,
     adapters: { [EIP155_NAMESPACE]: createEip155AssetsAdapter({ chainJsonRpc }) },
+    tokens: bootstrap.tokens,
+    mutations,
+    publishChanged: publishWalletEvent,
   });
   const transactionAdapters = {
     [EIP155_NAMESPACE]: createEip155TransactionsAdapter({
@@ -210,6 +213,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
   const customNetworkRemoval = createCustomNetworkRemoval({
     mutations,
     networks,
+    assets,
     transactions: input.persistence.readers.transactions,
     dappConnections,
   });

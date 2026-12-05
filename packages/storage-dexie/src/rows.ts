@@ -8,6 +8,7 @@ import type {
   NetworkRpcOverrideRecord,
   PermissionRecord,
   SettingRecord,
+  TokenRecord,
   TransactionRecord,
 } from "@arx/core/persistence";
 
@@ -29,5 +30,6 @@ export type PermissionRow = PermissionRecord;
 export type CustomNetworkRow = CustomNetworkRecord;
 export type NetworkRpcOverrideRow = NetworkRpcOverrideRecord;
 
+export type TokenRow = TokenRecord;
 export type DappNetworkSelectionRow = DappNetworkSelectionRecord;
 export type TransactionRow = TransactionRecord;

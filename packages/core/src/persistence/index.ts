@@ -7,6 +7,7 @@ export type {
   AccountSelectionRecord,
   AccountsReader,
 } from "../accounts/persistence.js";
+export type { TokenRecord, TokensReader } from "../assets/persistence.js";
 export type {
   DappNetworkSelectionRecord,
   DappNetworkSelectionsReader,

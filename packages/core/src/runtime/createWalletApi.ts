@@ -91,7 +91,17 @@ export const createWalletApi = ({
     clearRpcOverride: async ({ chainRef }) => networks.clearRpcOverride(chainRef),
   },
 
-  assets,
+  assets: {
+    listTokens: async () => assets.listTokens(),
+
+    previewToken: async (input) => assets.previewToken(input),
+
+    addToken: async (input) => assets.addToken(input),
+
+    removeToken: async (input) => assets.removeToken(input),
+
+    getBalances: async (input) => assets.getBalances(input),
+  },
 
   permissions: {
     get: async (scope) => permissions.get(scope),

@@ -2,7 +2,8 @@ import type { AccountGroupId } from "../accounts/accountGroupId.js";
 import type { AccountId } from "../accounts/accountId.js";
 import type { AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
 import type { Approval, ApprovalId, ApprovalsChanged, ApproveInput } from "../approvals/types.js";
-import type { Assets } from "../assets/Assets.js";
+import type { AssetId } from "../assets/assetId.js";
+import type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
@@ -56,6 +57,7 @@ export type WalletApiEvent =
   | KeyringChanged
   | AccountsChanged
   | NetworksChanged
+  | AssetsChanged
   | PermissionsChanged
   | ApprovalsChanged
   | UnlockRequestsChanged
@@ -110,6 +112,21 @@ export type WalletNetworksApi = Readonly<{
   removeCustom(input: { chainRef: ChainRef }): Promise<void>;
   updateRpcEndpoints(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<NetworkRpcConfiguration>;
   clearRpcOverride(input: { chainRef: ChainRef }): Promise<NetworkRpcConfiguration>;
+}>;
+
+export type WalletAssetsApi = Readonly<{
+  /** The token catalog is shared by all accounts; native currencies come from network configuration. */
+  listTokens(): Promise<readonly Token[]>;
+
+  /** Reads on-chain metadata without changing the catalog. */
+  previewToken(input: TokenInput): Promise<Token>;
+
+  /** Reads metadata again and commits only if the network still exists and the token is not already added. */
+  addToken(input: TokenInput): Promise<Token>;
+
+  removeToken(input: { assetId: AssetId }): Promise<void>;
+
+  getBalances(input: { accountId: AccountId; chainRef: ChainRef }): Promise<readonly AssetBalance[]>;
 }>;
 
 export type WalletPermissionsApi = Readonly<{
@@ -169,7 +186,7 @@ export type WalletApi = Readonly<{
   keySources: WalletKeySourcesApi;
   accounts: WalletAccountsApi;
   networks: WalletNetworksApi;
-  assets: Assets;
+  assets: WalletAssetsApi;
   permissions: WalletPermissionsApi;
   approvals: WalletApprovalsApi;
   transactions: WalletTransactionsApi;

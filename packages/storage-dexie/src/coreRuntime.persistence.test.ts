@@ -32,6 +32,41 @@ afterEach(async () => {
 });
 
 describe("CoreRuntime persistence", () => {
+  it("persists tokens, restores them across reopen without RPC, and removes them cleanly", async () => {
+    const databaseName = `arx-token-runtime-${nextDatabaseId++}`;
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_endpoint, input) => {
+      const request = JSON.parse(input?.body as string) as { id: number; params: [{ data: string }] };
+      const result =
+        request.params[0].data === "0x313ce567"
+          ? `0x${"6".padStart(64, "0")}`
+          : `0x${"20".padStart(64, "0")}${"3".padStart(64, "0")}${"544b4e".padEnd(64, "0")}`;
+      return Response.json({ jsonrpc: "2.0", id: request.id, result });
+    });
+
+    const first = await openRuntime(databaseName);
+    expect(first.runtime.wallet.assets).not.toHaveProperty("prepareRemoveNetworkTokens");
+
+    const token = await first.runtime.wallet.assets.addToken({
+      namespace: "eip155",
+      chainRef: "eip155:1",
+      address: "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    });
+    expect(await first.persistence.readers.tokens.listAll()).toEqual([
+      { assetId: token.assetId, name: "TKN", symbol: "TKN", decimals: 6 },
+    ]);
+
+    await first.persistence.close();
+    fetch.mockClear();
+    fetch.mockRejectedValue(new TypeError("Offline"));
+
+    const reopened = await openRuntime(databaseName);
+    expect(await reopened.runtime.wallet.assets.listTokens()).toEqual([token]);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await reopened.runtime.wallet.assets.removeToken({ assetId: token.assetId });
+    expect(await reopened.persistence.readers.tokens.listAll()).toEqual([]);
+  });
+
   it("restores a moved group's identity, key and account grant after reopening", async () => {
     const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
     const { runtime, persistence } = await openRuntime(databaseName);

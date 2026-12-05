@@ -1,36 +1,31 @@
-import type { AccountId, Network } from "@arx/core/wallet";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/components/ui/button";
-import { assetBalanceKey, useAssetBalances } from "@/ui/wallet/assets/useAssetBalances";
-import { useWallet } from "@/ui/wallet/connection/WalletContext";
+
+import type { HomeBalanceStatus } from "./useHomeAssets";
 
 export function BalanceStatus({
-  accountId,
-  networks,
+  status,
   networkName,
+  onRefresh,
 }: {
-  accountId: AccountId | undefined;
-  networks: readonly Network[];
+  status: HomeBalanceStatus;
   networkName?: string;
+  onRefresh(): Promise<void>;
 }) {
   const { t, i18n } = useTranslation("wallet");
-  const { client: wallet } = useWallet();
-  const records = useAssetBalances((state) => state.records);
-  const refresh = useAssetBalances((state) => state.refresh);
-  const visible = accountId ? networks.map(({ chainRef }) => records[assetBalanceKey({ accountId, chainRef })]) : [];
-  const isUpdating = visible.some((record) => record?.pending !== undefined);
-  const failedCount = visible.filter((record) => record?.failed).length;
-  const readTimes = visible.flatMap((record) => (record?.snapshot ? [record.snapshot.updatedAt] : []));
+  const { updating, failedNetworkCount, updatedAt, canRefresh } = status;
   const parts: string[] = [];
 
   if (networkName) parts.push(t("filteredNetwork", { network: networkName }));
-  if (isUpdating) {
+
+  if (updating) {
     parts.push(t("updatingBalances"));
   } else {
-    if (failedCount > 0) parts.push(t("balanceUpdateFailed", { count: failedCount }));
-    if (readTimes.length > 0) {
-      const time = new Date(Math.min(...readTimes)).toLocaleString(i18n.language, {
+    if (failedNetworkCount > 0) parts.push(t("balanceUpdateFailed", { count: failedNetworkCount }));
+
+    if (updatedAt !== undefined) {
+      const time = new Date(updatedAt).toLocaleString(i18n.language, {
         dateStyle: "short",
         timeStyle: "short",
       });
@@ -38,15 +33,16 @@ export function BalanceStatus({
     }
   }
 
-  const status = parts.join(" · ");
+  const label = parts.join(" · ");
+
   return (
     <div className="flex h-8 items-center justify-between gap-3">
       <p
         role="status"
-        className={`min-w-0 truncate text-xs ${failedCount > 0 && !isUpdating ? "text-warning-foreground" : "text-muted-foreground"}`}
-        title={status}
+        className={`min-w-0 truncate text-xs ${failedNetworkCount > 0 && !updating ? "text-warning-foreground" : "text-muted-foreground"}`}
+        title={label}
       >
-        {status}
+        {label}
       </p>
       <Button
         type="button"
@@ -54,19 +50,13 @@ export function BalanceStatus({
         size="icon-sm"
         className="size-8 shrink-0 text-foreground"
         aria-label={t("refreshBalances")}
-        aria-busy={isUpdating}
-        disabled={!accountId || networks.length === 0}
-        onClick={() => {
-          if (accountId)
-            void refresh(
-              wallet,
-              networks.map(({ chainRef }) => ({ accountId, chainRef })),
-            );
-        }}
+        aria-busy={updating}
+        disabled={!canRefresh}
+        onClick={() => void onRefresh()}
       >
         <RefreshCw
           aria-hidden="true"
-          className={`size-4 ${isUpdating ? "animate-spin motion-reduce:animate-none" : ""}`}
+          className={`size-4 ${updating ? "animate-spin motion-reduce:animate-none" : ""}`}
         />
       </Button>
     </div>

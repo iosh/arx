@@ -1,4 +1,5 @@
 import type { AccountsReader } from "../accounts/persistence.js";
+import type { TokensReader } from "../assets/persistence.js";
 import type { DappNetworkSelectionsReader } from "../dappConnections/persistence.js";
 import type { KeySourcesReader } from "../keyring/persistence.js";
 import type { CustomNetworksReader, NetworkRpcOverridesReader } from "../networks/persistence.js";
@@ -21,6 +22,7 @@ export interface CorePersistenceReaders {
   permissions: PermissionRecordsReader;
   customNetworks: CustomNetworksReader;
   networkRpcOverrides: NetworkRpcOverridesReader;
+  tokens: TokensReader;
   dappNetworkSelections: DappNetworkSelectionsReader;
   transactions: TransactionsReader;
 }

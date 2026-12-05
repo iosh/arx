@@ -6,6 +6,7 @@ import { createKeySourcesReader } from "./readers/keyrings.js";
 import { createCustomNetworksReader, createNetworkRpcOverridesReader } from "./readers/network.js";
 import { createPermissionsReader } from "./readers/permissions.js";
 import { createSettingsReader } from "./readers/settings.js";
+import { createTokensReader } from "./readers/tokens.js";
 import { createTransactionsReader } from "./readers/transactions.js";
 import { createEncryptedVaultReader } from "./readers/vault.js";
 import { createPersistenceWriter } from "./writer.js";
@@ -30,6 +31,7 @@ export const createDexiePersistence = (options: CreateDexiePersistenceOptions): 
       permissions: createPermissionsReader(context),
       customNetworks: createCustomNetworksReader(context),
       networkRpcOverrides: createNetworkRpcOverridesReader(context),
+      tokens: createTokensReader(context),
       dappNetworkSelections: createDappNetworkSelectionsReader(context),
       transactions: createTransactionsReader(context),
     },

@@ -1,51 +1,48 @@
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "./ui/button";
 
 export function PageHeader({
   title,
-  backTo,
+  showBack = true,
   onBack,
   backLabel,
-  backDisabled = false,
   icon,
   subtitle,
   subtitleSpace = false,
   action,
-}: Readonly<
-  {
-    title: string;
-    backLabel: string;
-    backDisabled?: boolean;
-    icon?: ReactNode;
-    subtitle?: string;
-    subtitleSpace?: boolean;
-    action?: ReactNode;
-  } & ({ backTo: NonNullable<LinkProps["to"]>; onBack?: never } | { onBack(): void; backTo?: never })
->) {
+}: Readonly<{
+  title: string;
+  showBack?: boolean;
+  onBack?: () => void;
+  backLabel?: string;
+  icon?: ReactNode;
+  subtitle?: string;
+  subtitleSpace?: boolean;
+  action?: ReactNode;
+}>) {
+  const router = useRouter();
+  const { t } = useTranslation("common");
+  const handleBack = onBack ?? (() => router.history.back());
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-2.5 px-1.5">
-      <Button
-        asChild={!onBack}
-        type={onBack ? "button" : undefined}
-        onClick={onBack}
-        aria-label={backLabel}
-        variant="ghost"
-        size="icon-sm"
-        disabled={backDisabled}
-        className="size-7.5 rounded-md text-muted-foreground aria-disabled:pointer-events-none aria-disabled:opacity-45"
-      >
-        {onBack ? (
+      {showBack && (
+        <Button
+          type="button"
+          onClick={handleBack}
+          aria-label={backLabel ?? t("back")}
+          variant="ghost"
+          size="icon-sm"
+          className="size-7.5 rounded-md text-muted-foreground"
+        >
           <ArrowLeft aria-hidden="true" className="size-4.5" />
-        ) : (
-          <Link to={backTo}>
-            <ArrowLeft aria-hidden="true" className="size-4.5" />
-          </Link>
-        )}
-      </Button>
+        </Button>
+      )}
 
       {icon}
 

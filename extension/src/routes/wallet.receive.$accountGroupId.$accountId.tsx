@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { ReceivePage } from "@/ui/pages/receive/ReceivePage";
 
 export const Route = createFileRoute("/wallet/receive/$accountGroupId/$accountId")({
+  validateSearch: z.object({ chainRef: z.string().optional() }),
   component: ReceiveRoute,
-  remountDeps: ({ params }) => [params.accountGroupId, params.accountId],
+  remountDeps: ({ params, search }) => [params.accountGroupId, params.accountId, search.chainRef],
 });
 
 function ReceiveRoute() {
   const { accountGroupId, accountId } = Route.useParams();
-  return <ReceivePage accountGroupId={accountGroupId} accountId={accountId} from="home" />;
+  const { chainRef } = Route.useSearch();
+  return <ReceivePage accountGroupId={accountGroupId} accountId={accountId} chainRef={chainRef} />;
 }

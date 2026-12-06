@@ -45,14 +45,7 @@ export function WalletDetailsPage({ keySourceId }: { keySourceId: KeySourceId })
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${name} · ARX`}</title>
-      <PageHeader
-        title={name}
-        backTo="/wallet/accounts"
-        backLabel={t("backToAccounts")}
-        backDisabled={removal.isPending}
-        subtitle={mnemonicWallet ? subtitle : undefined}
-        subtitleSpace
-      />
+      <PageHeader title={name} subtitle={mnemonicWallet ? subtitle : undefined} subtitleSpace />
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
         {mnemonicWallet === null ? (
           <div className="flex min-h-14 items-center px-4 text-sm text-muted-foreground">{t("walletUnavailable")}</div>

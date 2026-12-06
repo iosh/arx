@@ -28,7 +28,7 @@ export function AccountsPage() {
       <title>{`${t("accounts")} · ARX`}</title>
       <PageHeader
         title={t("accounts")}
-        backTo="/wallet"
+        onBack={() => void navigate({ to: "/wallet", replace: true })}
         backLabel={t("backToWallet")}
         action={
           <Button

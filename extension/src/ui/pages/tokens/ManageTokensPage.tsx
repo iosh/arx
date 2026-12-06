@@ -1,46 +1,30 @@
-import { type AssetId, TokenNotFoundError } from "@arx/core/wallet";
-import { isWalletApiError } from "@arx/wallet-api/client";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import type { AssetId } from "@arx/core/wallet";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
+import { TokenRemovalSheet } from "@/ui/components/assets/TokenRemovalSheet";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
-import { removeTokenCache, useTokens } from "@/ui/wallet/assets/useTokens";
-import { useWallet } from "@/ui/wallet/connection/WalletContext";
+import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
-import { useWalletError } from "@/ui/wallet/useWalletError";
-import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-
-import { TokenManagementSheet } from "./TokenManagementSheet";
 
 export function ManageTokensPage({ query, added }: { query: string; added?: string }) {
   const { t } = useTranslation("wallet");
-  const { client: wallet } = useWallet();
   const catalog = useTokens();
   const networks = useNetworks();
-
-  const queryClient = useQueryClient();
-  const reportError = useWalletError();
   const navigate = useNavigate();
-  const toasterId = useId();
 
   const [selectedId, setSelectedId] = useState<AssetId>();
   const addedRow = useRef<HTMLButtonElement | null>(null);
   const tokenList = useRef<HTMLUListElement | null>(null);
   const addTokenLink = useRef<HTMLAnchorElement | null>(null);
   const focusOrigin = useRef<{ element: HTMLButtonElement; index: number } | null>(null);
-
-  const removing = useWalletMutation({
-    mutationFn: wallet.assets.removeToken,
-    gcTime: 0,
-  });
 
   const networksByChain = new Map(networks.data?.map((network) => [network.chainRef, network]));
   const entries = (catalog.data ?? []).flatMap((token) => {
@@ -58,9 +42,6 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
 
   const listReady = catalog.isSuccess && networks.isSuccess && !catalog.isFetching && !networks.isFetching;
   const empty = catalog.data?.length === 0;
-  const pending = removing.isPending;
-
-  useBlocker({ shouldBlockFn: () => pending, enableBeforeUnload: false });
 
   useEffect(() => {
     if (selectedId && catalog.data && networks.data && !selected) setSelectedId(undefined);
@@ -92,12 +73,12 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
   function restoreFocus() {
     const origin = focusOrigin.current;
 
-    if (origin?.element.isConnected && !origin.element.disabled) {
+    if (origin?.element.isConnected) {
       origin.element.focus({ preventScroll: true });
       return;
     }
 
-    const buttons = tokenList.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    const buttons = tokenList.current?.querySelectorAll<HTMLButtonElement>("button");
     const neighbor = buttons?.item(Math.min(origin?.index ?? 0, buttons.length - 1));
     const target = neighbor ?? addTokenLink.current;
 
@@ -109,17 +90,15 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
       <title>{`${t("manageTokens")} · ARX`}</title>
       <PageHeader
         title={t("manageTokens")}
-        backTo="/wallet"
+        onBack={() => void navigate({ to: "/wallet", replace: true })}
         backLabel={t("backToHome")}
-        backDisabled={pending}
         action={
           !empty && (
             <Button
               asChild
               variant="ghost"
               size="icon-sm"
-              className="size-7.5 rounded-md text-muted-foreground aria-disabled:pointer-events-none aria-disabled:opacity-45"
-              disabled={pending}
+              className="size-7.5 rounded-md text-muted-foreground"
             >
               <Link ref={addTokenLink} to="/wallet/tokens/add" aria-label={t("addToken")}>
                 <Plus aria-hidden="true" className="size-4.5" />
@@ -148,7 +127,6 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
               aria-label={t("searchTokens")}
               placeholder={t("searchTokens")}
               value={query}
-              readOnly={pending}
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
             {query && (
@@ -159,7 +137,6 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
                   size="icon-sm"
                   className="size-7 rounded-md"
                   aria-label={t("clearTokenSearch")}
-                  disabled={pending}
                   onClick={() => setQuery("")}
                 >
                   <X aria-hidden="true" className="size-4" />
@@ -181,13 +158,12 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
                     <button
                       ref={token.assetId === added ? addedRow : undefined}
                       type="button"
-                      disabled={pending}
                       onClick={(event) => {
                         toast.dismiss();
                         focusOrigin.current = { element: event.currentTarget, index };
                         setSelectedId(token.assetId);
                       }}
-                      className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-45"
+                      className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <AssetAvatar name={name} />
                       <span className="min-w-0 flex-1">
@@ -233,37 +209,12 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
       )}
 
       {selected && (
-        <TokenManagementSheet
+        <TokenRemovalSheet
           key={selected.token.assetId}
           token={selected.token}
           network={selected.network}
-          pending={pending}
-          toasterId={toasterId}
           onRestoreFocus={restoreFocus}
-          onClose={() => {
-            if (!pending) setSelectedId(undefined);
-          }}
-          onRemove={() => {
-            const { assetId } = selected.token;
-            removing.mutate(
-              { assetId },
-              {
-                onSuccess: async () => {
-                  await removeTokenCache(queryClient, assetId);
-                  setSelectedId(undefined);
-                },
-                onError: async (error) => {
-                  if (isWalletApiError(error, TokenNotFoundError)) {
-                    await removeTokenCache(queryClient, assetId);
-                    setSelectedId(undefined);
-                    return;
-                  }
-
-                  reportError(error, toasterId);
-                },
-              },
-            );
-          }}
+          onClose={() => setSelectedId(undefined)}
         />
       )}
     </main>

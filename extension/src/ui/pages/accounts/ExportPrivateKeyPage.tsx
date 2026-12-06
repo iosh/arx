@@ -1,6 +1,6 @@
 import { type AccountGroup, type AccountGroupId, type AccountId, AccountNotFoundError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -30,6 +30,7 @@ export function ExportPrivateKeyPage({
   accountId: string;
 }) {
   const { t } = useTranslation("wallet");
+  const navigate = useNavigate();
   const { data: accountGroups } = useVisibleAccounts();
   const accountGroup = accountGroups?.find((candidate) => candidate.accountGroupId === accountGroupId);
 
@@ -37,14 +38,14 @@ export function ExportPrivateKeyPage({
   const target: ExportTarget | undefined =
     accountGroup && account ? { accountGroup, accountId: account.accountId } : undefined;
 
-  if (!accountGroups || target) return <ExportPrivateKeyFlow target={target} accountGroupId={accountGroupId} />;
+  if (!accountGroups || target) return <ExportPrivateKeyFlow target={target} />;
 
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${t("exportPrivateKey")} · ARX`}</title>
       <PageHeader
         title={t("exportPrivateKey")}
-        backTo="/wallet/accounts"
+        onBack={() => void navigate({ to: "/wallet/accounts", replace: true })}
         backLabel={t("backToAccounts")}
         subtitleSpace
       />
@@ -53,16 +54,10 @@ export function ExportPrivateKeyPage({
   );
 }
 
-function ExportPrivateKeyFlow({
-  target,
-  accountGroupId,
-}: {
-  target: ExportTarget | undefined;
-  accountGroupId: AccountGroupId;
-}) {
+function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation(["wallet", "onboarding"]);
-  const navigate = useNavigate();
+  const router = useRouter();
   const reportError = useWalletError();
   const id = useId();
   const [privateKey, setPrivateKey] = useState<string | null>(null);
@@ -79,8 +74,6 @@ function ExportPrivateKeyFlow({
     gcTime: 0,
   });
   const pending = reveal.isPending;
-
-  useBlocker({ shouldBlockFn: () => pending, enableBeforeUnload: false });
 
   function submit({ password }: { password: string }, accountId: AccountId) {
     reveal.mutate(
@@ -106,11 +99,7 @@ function ExportPrivateKeyFlow({
 
   function complete() {
     setPrivateKey(null);
-    void navigate({
-      to: "/wallet/accounts/$accountGroupId",
-      params: { accountGroupId },
-      replace: true,
-    });
+    router.history.back();
   }
 
   return (
@@ -120,9 +109,6 @@ function ExportPrivateKeyFlow({
         title={t("exportPrivateKey")}
         subtitle={target ? getAccountName(target.accountGroup, t) : undefined}
         subtitleSpace
-        backTo="/wallet/accounts/$accountGroupId"
-        backLabel={t("backToAccountDetails")}
-        backDisabled={pending}
       />
       <form
         onSubmit={

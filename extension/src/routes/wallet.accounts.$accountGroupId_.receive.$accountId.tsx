@@ -8,5 +8,5 @@ export const Route = createFileRoute("/wallet/accounts/$accountGroupId_/receive/
 
 function ReceiveRoute() {
   const { accountGroupId, accountId } = Route.useParams();
-  return <ReceivePage accountGroupId={accountGroupId} accountId={accountId} from="account" />;
+  return <ReceivePage accountGroupId={accountGroupId} accountId={accountId} />;
 }

@@ -22,12 +22,7 @@ export function AddEvmNetworkPage() {
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${t("addNetwork")} · ARX`}</title>
-      <PageHeader
-        title={t("addNetwork")}
-        backTo="/wallet/settings/networks"
-        backLabel={t("backToNetworks")}
-        backDisabled={network.saving}
-      />
+      <PageHeader title={t("addNetwork")} />
       <form noValidate aria-busy={pending} className="flex min-h-0 flex-1 flex-col" onSubmit={network.submit}>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3.5 pt-1 pb-3.5">
           <fieldset className="flex min-w-0 flex-col gap-3">

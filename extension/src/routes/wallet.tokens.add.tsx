@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { AddTokenPage } from "@/ui/pages/tokens/AddTokenPage";
 
 export const Route = createFileRoute("/wallet/tokens/add")({
-  validateSearch: (search: Record<string, unknown>): { chainRef?: string } => ({
-    chainRef: typeof search.chainRef === "string" && search.chainRef ? search.chainRef : undefined,
-  }),
+  validateSearch: z.object({ chainRef: z.string().optional() }),
 
   component: AddTokenRoute,
 });

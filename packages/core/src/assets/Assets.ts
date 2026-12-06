@@ -7,7 +7,7 @@ import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
 import { commitUpdates, type PreparedUpdate } from "../persistence/preparedUpdate.js";
 
 import { type AssetId, splitAssetId } from "./assetId.js";
-import { TokenAlreadyAddedError, TokenNotFoundError } from "./errors.js";
+import { TokenAlreadyAddedError } from "./errors.js";
 import type { AssetsNamespaceAdapters } from "./namespaceAdapter.js";
 import { type TokenRecord, tokenWrites } from "./persistence.js";
 import type { AssetBalance, AssetsChanged, Token, TokenInput } from "./types.js";
@@ -134,7 +134,7 @@ export const createAssets = ({
     async removeToken({ assetId }) {
       await mutations.run(async (commit) => {
         const token = tokens.get(assetId);
-        if (!token) throw new TokenNotFoundError(assetId);
+        if (!token) return;
 
         await commitUpdates(commit, [prepareRemoval([token])]);
       });

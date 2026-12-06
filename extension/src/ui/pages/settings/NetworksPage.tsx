@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
@@ -8,6 +8,7 @@ import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 
 export function NetworksPage() {
   const { t } = useTranslation("wallet");
+  const navigate = useNavigate();
   const { data: networks } = useNetworks();
 
   return (
@@ -15,7 +16,7 @@ export function NetworksPage() {
       <title>{`${t("networks")} · ARX`}</title>
       <PageHeader
         title={t("networks")}
-        backTo="/wallet/settings"
+        onBack={() => void navigate({ to: "/wallet/settings", replace: true })}
         backLabel={t("backToSettings")}
         action={
           <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">

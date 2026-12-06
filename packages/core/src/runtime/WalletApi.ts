@@ -124,6 +124,7 @@ export type WalletAssetsApi = Readonly<{
   /** Reads metadata again and commits only if the network still exists and the token is not already added. */
   addToken(input: TokenInput): Promise<Token>;
 
+  /** Ensures the token is absent; missing tokens succeed without a write or event. */
   removeToken(input: { assetId: AssetId }): Promise<void>;
 
   getBalances(input: { accountId: AccountId; chainRef: ChainRef }): Promise<readonly AssetBalance[]>;

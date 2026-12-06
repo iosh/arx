@@ -71,9 +71,6 @@ export function AccountDetailsPage({ accountGroupId }: { accountGroupId: Account
       <title>{`${name} · ARX`}</title>
       <PageHeader
         title={name}
-        backTo="/wallet/accounts"
-        backLabel={t("backToAccounts")}
-        backDisabled={hiding.isPending || removal.isPending}
         icon={
           <span className="size-7 shrink-0">{group && <AccountIdenticon seed={group.accountGroupId} size={28} />}</span>
         }

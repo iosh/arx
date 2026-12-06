@@ -7,7 +7,7 @@ import {
   NetworkAlreadyExistsError,
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -69,7 +69,6 @@ export function useAddEvmNetworkForm() {
   const loading = useWalletMutation({ mutationFn: loadNetwork });
   const pending = loading.isPending || saving.isPending;
   const metadataReadOnly = pending || !confirmedChainId || chainId !== confirmedChainId;
-  useBlocker({ shouldBlockFn: () => saving.isPending, enableBeforeUnload: false });
 
   let metadataMessage: string | undefined;
   if (loading.isPending) metadataMessage = t("loadingNetworkMetadata");
@@ -173,7 +172,7 @@ export function useAddEvmNetworkForm() {
     saving.mutate(input, {
       onSuccess: () => {
         toast.success(t("networkAdded", { networkName: input.definition.name }));
-        void navigate({ to: "/wallet/settings/networks", replace: true, ignoreBlocker: true });
+        void navigate({ to: "/wallet/settings/networks", replace: true });
       },
       onError: (error) => {
         if (isWalletApiError(error, NetworkAlreadyExistsError)) {

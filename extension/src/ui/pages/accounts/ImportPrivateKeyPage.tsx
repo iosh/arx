@@ -1,5 +1,5 @@
 import { EIP155_NAMESPACE } from "@arx/core/wallet";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
 import { useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -38,14 +38,12 @@ export function ImportPrivateKeyPage() {
   if (duplicateGroup) fieldError = t("privateKeyAlreadyImported", { accountName: getAccountName(duplicateGroup, t) });
   else if (invalid) fieldError = t("onboarding:privateKeyIncorrect");
 
-  useBlocker({ shouldBlockFn: () => pending, enableBeforeUnload: false });
-
   async function importAccount(preview: NonNullable<typeof account>) {
     const result = await importPrivateKey(
       { privateKey, namespace: preview.namespace },
       {
         onSuccess: (result) => {
-          if (result.status === "added") void navigate({ to: "/wallet/accounts", replace: true, ignoreBlocker: true });
+          if (result.status === "added") void navigate({ to: "/wallet/accounts", replace: true });
         },
       },
     ).catch(() => undefined);
@@ -55,12 +53,7 @@ export function ImportPrivateKeyPage() {
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${t("onboarding:importPrivateKey")} · ARX`}</title>
-      <PageHeader
-        title={t("onboarding:importPrivateKey")}
-        backTo="/wallet/accounts/add"
-        backLabel={t("backToAdd")}
-        backDisabled={pending}
-      />
+      <PageHeader title={t("onboarding:importPrivateKey")} />
       <form
         onSubmit={account && !duplicateGroup ? handleSubmit(() => importAccount(account)) : undefined}
         autoComplete="off"

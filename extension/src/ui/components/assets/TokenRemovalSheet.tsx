@@ -1,5 +1,7 @@
 import type { Network, Token } from "@arx/core/wallet";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, X } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
@@ -9,28 +11,48 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@
 import { Toaster } from "@/ui/components/ui/sonner";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { removeTokenCache } from "@/ui/wallet/assets/useTokens";
+import { useWallet } from "@/ui/wallet/connection/WalletContext";
+import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
-export function TokenManagementSheet({
+export function TokenRemovalSheet({
   token,
   network,
-  pending,
-  toasterId,
   onClose,
-  onRemove,
+  onRemoved,
   onRestoreFocus,
 }: {
   token: Token;
   network: Network;
-  pending: boolean;
-  toasterId: string;
   onClose(): void;
-  onRemove(): void;
+  onRemoved?(): void;
   onRestoreFocus(): void;
 }) {
   const { t } = useTranslation(["wallet", "common"]);
+  const { client: wallet } = useWallet();
+  const queryClient = useQueryClient();
+  const toasterId = useId();
+  const removing = useWalletMutation({
+    mutationFn: async () => {
+      await wallet.assets.removeToken({ assetId: token.assetId });
+      await removeTokenCache(queryClient, token.assetId);
+    },
+    gcTime: 0,
+    toasterId,
+  });
   const clipboard = useCopyToClipboard();
   const name = token.name.trim() || token.symbol;
   const { GroupedAddress } = getNamespaceUi(token.namespace);
+  const pending = removing.isPending;
+
+  function removeToken() {
+    removing.mutate(undefined, {
+      onSuccess: () => {
+        onClose();
+        onRemoved?.();
+      },
+    });
+  }
 
   return (
     <Sheet
@@ -85,7 +107,7 @@ export function TokenManagementSheet({
               size="icon-sm"
               aria-label={t("copyTokenContract")}
               title={t(clipboard.copied ? "tokenContractCopied" : "copyTokenContract")}
-              disabled={pending || clipboard.isCopying}
+              disabled={clipboard.isCopying}
               onClick={() => clipboard.copy(token.displayAddress)}
             >
               {clipboard.copied ? (
@@ -113,7 +135,7 @@ export function TokenManagementSheet({
             className="h-11 flex-1"
             disabled={pending}
             loading={pending}
-            onClick={onRemove}
+            onClick={removeToken}
           >
             {t("removeToken")}
           </Button>

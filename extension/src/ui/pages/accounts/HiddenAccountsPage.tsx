@@ -33,13 +33,7 @@ export function HiddenAccountsPage({ keySourceId }: { keySourceId: KeySourceId }
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${t("hiddenAccounts")} · ARX`}</title>
-      <PageHeader
-        title={t("hiddenAccounts")}
-        subtitle={mnemonicWallet?.name}
-        subtitleSpace
-        backTo="/wallet/accounts"
-        backLabel={t("backToAccounts")}
-      />
+      <PageHeader title={t("hiddenAccounts")} subtitle={mnemonicWallet?.name} subtitleSpace />
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
         {mnemonicWallet === null ? (
           <div className="flex min-h-14 items-center px-4 text-sm text-muted-foreground">{t("walletUnavailable")}</div>

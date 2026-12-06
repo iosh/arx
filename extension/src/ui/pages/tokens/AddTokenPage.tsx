@@ -8,7 +8,7 @@ import {
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Address } from "ox";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -65,8 +65,6 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
   const preview = useQuery(tokenPreviewQueryOptions(wallet, target));
   const saving = useWalletMutation({ mutationFn: wallet.assets.addToken, gcTime: 0 });
   const pending = saving.isPending;
-
-  useBlocker({ shouldBlockFn: () => pending, enableBeforeUnload: false });
 
   useEffect(() => {
     if (chainRef && networkQuery.isSuccess && !network && !pending) {
@@ -136,7 +134,6 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
             to: "/wallet/tokens",
             search: { added: saved.assetId },
             replace: true,
-            ignoreBlocker: true,
           });
         },
         onError: (error) => {
@@ -168,8 +165,6 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
           if (router.history.canGoBack()) router.history.back();
           else void navigate({ to: "/wallet", replace: true });
         }}
-        backLabel={t("common:back")}
-        backDisabled={pending}
       />
 
       <form

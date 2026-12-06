@@ -21,7 +21,7 @@ export type {
   ConfirmationRequest,
 } from "../approvals/types.js";
 export { type AssetId, formatNativeAssetId, isNativeAssetId } from "../assets/assetId.js";
-export { TokenAlreadyAddedError, TokenNotFoundError } from "../assets/errors.js";
+export { TokenAlreadyAddedError } from "../assets/errors.js";
 export type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
 export { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
 export type { ArxErrorDetails, JsonObject, JsonValue } from "../errors.js";

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useHomeNetworkFilter } from "@/ui/hooks/useHomeNetworkFilter";
 
 import { accountsQueryOptions, refreshAccounts } from "../accounts/useAccounts";
-import { useAssetBalances } from "../assets/useAssetBalances";
+import { invalidateAssetBalances, removeAssetBalances } from "../assets/assetBalanceQueries";
 import { refreshTokenPreviews, refreshTokens } from "../assets/useTokens";
 import { refreshMnemonicSources } from "../keyring/useMnemonicSources";
 import { refreshNetworkRpcConfigurations } from "../networks/useNetworkRpcConfiguration";
@@ -15,8 +15,6 @@ import { useWalletEvents } from "./useWalletEvents";
 /** Synchronizes UI data once for the document's wallet connection. */
 export function useWalletDataSync(wallet: WalletClient) {
   const queryClient = useQueryClient();
-  const invalidateBalances = useAssetBalances((state) => state.invalidate);
-  const removeBalances = useAssetBalances((state) => state.remove);
 
   const accounts = useQuery(accountsQueryOptions(wallet));
   const networks = useQuery(networksQueryOptions(wallet));
@@ -25,12 +23,8 @@ export function useWalletDataSync(wallet: WalletClient) {
     if (!accounts.isSuccess) return;
 
     const accountIds = new Set(accounts.data.flatMap((group) => group.accounts.map((account) => account.accountId)));
-    const removed = Object.values(useAssetBalances.getState().records)
-      .filter(({ target }) => !accountIds.has(target.accountId))
-      .map(({ target }) => target.accountId);
-
-    removeBalances({ accountIds: removed });
-  }, [accounts.data, accounts.isSuccess, removeBalances]);
+    removeAssetBalances(queryClient, (target) => !accountIds.has(target.accountId));
+  }, [accounts.data, accounts.isSuccess, queryClient]);
 
   useEffect(() => {
     if (!networks.isSuccess) return;
@@ -40,12 +34,8 @@ export function useWalletDataSync(wallet: WalletClient) {
 
     if (filter.chainRef && !chainRefs.has(filter.chainRef)) filter.clear(filter.chainRef);
 
-    const removed = Object.values(useAssetBalances.getState().records)
-      .filter(({ target }) => !chainRefs.has(target.chainRef))
-      .map(({ target }) => target.chainRef);
-
-    removeBalances({ chainRefs: removed });
-  }, [networks.data, networks.isSuccess, removeBalances]);
+    removeAssetBalances(queryClient, (target) => !chainRefs.has(target.chainRef));
+  }, [networks.data, networks.isSuccess, queryClient]);
 
   useWalletEvents(wallet, ["accountsChanged", "keyringChanged", "networksChanged", "assetsChanged"], (event) => {
     switch (event.type) {
@@ -58,14 +48,14 @@ export function useWalletDataSync(wallet: WalletClient) {
         break;
 
       case "networksChanged":
-        invalidateBalances({ chainRefs: event.chainRefs });
+        void invalidateAssetBalances(queryClient, event.chainRefs);
         refreshNetworks(queryClient);
         refreshNetworkRpcConfigurations(queryClient, event.chainRefs);
         refreshTokenPreviews(queryClient, event.chainRefs);
         break;
 
       case "assetsChanged":
-        invalidateBalances({ chainRefs: event.chainRefs });
+        void invalidateAssetBalances(queryClient, event.chainRefs);
         refreshTokens(queryClient);
         break;
     }

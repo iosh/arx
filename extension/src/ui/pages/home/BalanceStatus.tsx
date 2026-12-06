@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/components/ui/button";
+import { formatDateTime } from "@/ui/utils/date";
 
 import type { HomeBalanceStatus } from "./useHomeAssets";
 
@@ -25,10 +26,7 @@ export function BalanceStatus({
     if (failedNetworkCount > 0) parts.push(t("balanceUpdateFailed", { count: failedNetworkCount }));
 
     if (updatedAt !== undefined) {
-      const time = new Date(updatedAt).toLocaleString(i18n.language, {
-        dateStyle: "short",
-        timeStyle: "short",
-      });
+      const time = formatDateTime(updatedAt, i18n.language);
       parts.push(t("balancesUpdatedAt", { time }));
     }
   }

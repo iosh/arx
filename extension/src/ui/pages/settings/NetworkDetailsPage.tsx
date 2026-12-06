@@ -63,8 +63,6 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
       <title>{`${network?.name ?? t("networkDetails")} · ARX`}</title>
       <PageHeader
         title={network?.name ?? t("networkDetails")}
-        backTo="/wallet/settings/networks"
-        backLabel={t("backToNetworks")}
         subtitle={network?.isTestnet ? t("testnet") : undefined}
         subtitleSpace
       />

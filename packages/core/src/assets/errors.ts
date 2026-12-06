@@ -12,14 +12,3 @@ export class TokenAlreadyAddedError extends ArxBaseError {
     });
   }
 }
-
-export class TokenNotFoundError extends ArxBaseError {
-  static readonly code = "assets.token_not_found";
-
-  constructor(assetId: AssetId) {
-    super("This token is not in the token list.", {
-      code: TokenNotFoundError.code,
-      details: { assetId },
-    });
-  }
-}

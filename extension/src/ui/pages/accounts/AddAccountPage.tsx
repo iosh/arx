@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronRight, Download, ExternalLink, Key, Plus, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
@@ -11,20 +11,17 @@ import { useAccountCreation } from "./useAccountCreation";
 
 export function AddAccountPage() {
   const { t } = useTranslation(["wallet", "onboarding"]);
-  const navigate = useNavigate();
   const router = useRouter();
   const createPath = router.buildLocation({ to: "/onboarding/add-wallet/create" }).href;
   const importPath = router.buildLocation({ to: "/onboarding/add-wallet/import" }).href;
   const { data: targets } = useMnemonicSources();
-  const creation = useAccountCreation(() => {
-    void navigate({ to: "/wallet/accounts", replace: true });
-  });
+  const creation = useAccountCreation(() => router.history.back());
   const { candidate } = creation;
 
   return (
     <main className="flex h-full flex-col font-sans">
       <title>{`${t("add")} · ARX`}</title>
-      <PageHeader title={t("add")} backTo="/wallet/accounts" backLabel={t("backToAccounts")} />
+      <PageHeader title={t("add")} />
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
         <section className="min-h-17 shrink-0 rounded-2xl bg-card py-1 text-card-foreground">
           {targets?.length === 0 ? (

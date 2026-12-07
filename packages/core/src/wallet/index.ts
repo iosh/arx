@@ -111,6 +111,7 @@ export type {
   TransactionQuery,
   TransactionReplacementType,
   TransactionStatus,
+  TransactionSubmission,
 } from "../transactions/types.js";
 export { getVaultPasswordLength, VAULT_PASSWORD_MIN_LENGTH } from "../vault/passwordPolicy.js";
 export {

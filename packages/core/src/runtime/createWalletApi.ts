@@ -131,7 +131,7 @@ export const createWalletApi = ({
         ...input,
         initiator: { type: "wallet" },
       }),
-    submit: async (prepared) => (await transactions.submit(prepared)).transaction,
+    submit: (prepared) => transactions.submit(prepared),
     prepareReplacement: async (input) => transactions.prepareReplacement(input),
     get: async (transactionId) => transactions.get(transactionId),
     list: async (query) => transactions.list(query),

@@ -27,6 +27,7 @@ import type {
   TransactionPage,
   TransactionQuery,
   TransactionReplacementType,
+  TransactionSubmission,
 } from "../transactions/types.js";
 import type {
   AddMnemonicAndMoveAccountInput,
@@ -148,7 +149,7 @@ export type WalletApprovalsApi = Readonly<{
 
 export type WalletTransactionsApi = Readonly<{
   prepare(input: WalletPrepareTransactionInput): Promise<PreparedTransaction>;
-  submit(prepared: PreparedTransaction): Promise<Transaction>;
+  submit(prepared: PreparedTransaction): Promise<TransactionSubmission>;
   prepareReplacement(input: {
     transactionId: TransactionId;
     type: TransactionReplacementType;

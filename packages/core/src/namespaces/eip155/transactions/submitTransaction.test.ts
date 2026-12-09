@@ -25,6 +25,7 @@ const ACCESS_LIST = [
 ] as const;
 
 const signedTransaction = (rawTransaction: `0x${string}` = "0xdeadbeef"): Eip155.SignedTransaction => ({
+  namespace: "eip155",
   chainRef: CHAIN_REF,
   hash: Hash.keccak256(rawTransaction),
   transaction: {
@@ -167,9 +168,10 @@ describe("EIP-155 transaction submission", () => {
     });
 
     const hash = Hash.keccak256(signed.recovery.rawTransaction);
-    request.mockResolvedValueOnce(hash);
+    request.mockResolvedValueOnce(`0x${hash.slice(2).toUpperCase()}`);
     await expect(submitter.broadcast(signed)).resolves.toEqual({
-      status: "pending",
+      status: "accepted",
+      transactionHash: hash,
     });
 
     const transactionEnvelope = TxEnvelopeEip1559.deserialize(
@@ -196,26 +198,41 @@ describe("EIP-155 transaction submission", () => {
     });
   });
 
-  it("maps an explicit raw broadcast rejection to a transaction failure", async () => {
+  it.each([
+    [-32000, "already known", "accepted"],
+    [-32603, "already known", "accepted"],
+    [1000, "Transaction already in the pool", "accepted"],
+    [-32000, "exceeds block gas limit", "rejected"],
+    [-32000, "oversized data: transaction size 131073, limit 131072", "rejected"],
+    [-32003, "insufficient funds for transfer", "rejected"],
+    [-32003, "insufficient funds for gas * price + value: have 10 want 20", "rejected"],
+    [
+      -32000,
+      "insufficient funds for gas * price + value: balance 10, queued cost 2, tx cost 20, overshot 12",
+      "rejected",
+    ],
+    [-32000, "insufficient funds for gas * price + value: balance check timed out", "unknown"],
+    [-32000, "nonce too low: next nonce 2, tx nonce 1", "unknown"],
+    [-32603, "invalid sender", "unknown"],
+  ] as const)("classifies node error %i (%s) as %s", async (rpcCode, message, status) => {
     const { broadcastRawTransaction, request } = createRpc();
-    request.mockRejectedValueOnce(
-      new ChainJsonRpcResponseError({
-        rpcCode: -32_000,
-        message: "insufficient funds",
-        data: { available: "0x0" },
-      }),
-    );
+    request.mockRejectedValueOnce(new ChainJsonRpcResponseError({ rpcCode, message }));
     const { signing } = createSigning();
     const submitter = createEip155TransactionSubmitter({ broadcastRawTransaction, signing });
+    const signed = signedTransaction();
+    await expect(submitter.broadcast(signed)).resolves.toMatchObject(
+      status === "accepted" ? { status, transactionHash: signed.hash } : { status },
+    );
+  });
 
-    await expect(submitter.broadcast(signedTransaction())).resolves.toEqual({
-      status: "rejected",
-      failure: {
-        type: "broadcast",
-        code: -32_000,
-        message: "insufficient funds",
-        data: { available: "0x0" },
-      },
-    });
+  it("reports an unknown broadcast when the node returns a different hash or no hash", async () => {
+    const { broadcastRawTransaction, request } = createRpc();
+    const { signing } = createSigning();
+    const submitter = createEip155TransactionSubmitter({ broadcastRawTransaction, signing });
+    const signed = signedTransaction();
+    for (const reply of [Hash.keccak256("0x00"), null]) {
+      request.mockResolvedValueOnce(reply);
+      await expect(submitter.broadcast(signed)).resolves.toEqual({ status: "unknown" });
+    }
   });
 });

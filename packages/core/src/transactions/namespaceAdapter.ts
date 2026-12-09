@@ -1,4 +1,3 @@
-import type { Hex } from "ox/Hex";
 import type { Namespace } from "../namespaces/types.js";
 import type { PreparedTransaction, PrepareTransactionInput } from "./preparedTransaction.js";
 import type {
@@ -28,7 +27,7 @@ export type TransactionsNamespaceAdapter = Readonly<{
   createSubmission(input: {
     transaction: Transaction;
     broadcast: TransactionBroadcastOutcome;
-    transactionHash: Hex;
+    signed: SignedTransaction;
   }): TransactionSubmission;
 }>;
 

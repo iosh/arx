@@ -460,20 +460,21 @@ describe("TransactionMonitor", () => {
     const response = Promise.withResolvers<ReturnType<typeof receipt>>();
     const { monitor, commits, rpcParams } = createHarness(({ method, params }) => {
       if (method === "eth_getTransactionReceipt" && Array.isArray(params)) {
-        if (params[0] === pendingRecord.hash) return response.promise;
-        if (params[0] === nextTransaction.hash) return { ...receipt(nextTransaction.hash), transactionIndex: "0x1" };
+        if (params[0] === pendingRecord.hash) return receipt(pendingRecord.hash);
+        if (params[0] === nextTransaction.hash) return response.promise;
       }
       throw new Error(`Unexpected RPC method: ${method}`);
     });
     monitor.track(pendingRecord);
     monitor.track(nextTransaction);
     await vi.advanceTimersByTimeAsync(0);
-    expect(rpcParams("eth_getTransactionReceipt")).toEqual([[pendingRecord.hash]]);
+    expect(rpcParams("eth_getTransactionReceipt")).toEqual([[pendingRecord.hash], [nextTransaction.hash]]);
+    expect(commits).toMatchObject([[{ transactionId: pendingRecord.transactionId, state: { status: "confirmed" } }]]);
 
     monitor.track(nextReplacement);
-    response.resolve(receipt(pendingRecord.hash));
+    response.resolve({ ...receipt(nextTransaction.hash), transactionIndex: "0x1" });
     await vi.advanceTimersByTimeAsync(0);
-    expect(commits).toMatchObject([[{ transactionId: pendingRecord.transactionId, state: { status: "confirmed" } }]]);
+    expect(commits).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
     expect(commits[1]).toMatchObject([

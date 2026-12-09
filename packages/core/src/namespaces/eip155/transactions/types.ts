@@ -86,6 +86,7 @@ export type SigningInput = Readonly<{
 }>;
 
 export type SignedTransaction = Readonly<{
+  namespace: "eip155";
   chainRef: ChainRef;
   hash: Hex;
   transaction: SignableTransaction;
@@ -156,20 +157,11 @@ export type Transaction = Readonly<{
 }>;
 
 export type BroadcastOutcome =
-  | Readonly<{ status: "pending" }>
+  | Readonly<{ status: "accepted"; transactionHash: Hex }>
+  | Readonly<{ status: "unknown" }>
   | Readonly<{
       status: "rejected";
       failure: TransactionBroadcastFailure;
     }>;
 
-export type Submission =
-  | Readonly<{
-      status: "pending";
-      transaction: Transaction;
-      transactionHash: Hex;
-    }>
-  | Readonly<{
-      status: "failed";
-      transaction: Transaction;
-      failure: TransactionBroadcastFailure;
-    }>;
+export type Submission = BroadcastOutcome & Readonly<{ namespace: "eip155"; transactionId: TransactionId }>;

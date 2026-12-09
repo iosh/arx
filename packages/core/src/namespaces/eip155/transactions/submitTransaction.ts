@@ -7,6 +7,8 @@ import { isArxBaseError } from "../../../errors.js";
 import { isAccountSigningUnavailableError } from "../../../wallet/accountKeys.js";
 import type { Eip155AccountSigning } from "../accountSigning.js";
 import type { BroadcastEip155RawTransaction } from "../broadcastRawTransaction.js";
+import { EIP155_NAMESPACE } from "../constants.js";
+import { broadcastOutcomeFromRpcError } from "./broadcastError.js";
 import { Eip155TransactionSigningError, Eip155TransactionSigningUnavailableError } from "./errors.js";
 import { createEip155TransactionEnvelope } from "./transactionEnvelope.js";
 import type * as Eip155 from "./types.js";
@@ -32,6 +34,7 @@ const signEip155Transaction = async (
     });
 
     return {
+      namespace: EIP155_NAMESPACE,
       chainRef: input.chainRef,
       hash: Hash.keccak256(rawTransaction),
       transaction,
@@ -54,30 +57,17 @@ export const createEip155TransactionSubmitter = (params: {
 
   async broadcast(signed) {
     try {
-      await params.broadcastRawTransaction({
+      const hash = await params.broadcastRawTransaction({
         chainRef: signed.chainRef,
         rawTransaction: signed.recovery.rawTransaction,
       });
 
-      return { status: "pending" };
+      return typeof hash === "string" && hash.toLowerCase() === signed.hash.toLowerCase()
+        ? { status: "accepted", transactionHash: signed.hash }
+        : { status: "unknown" };
     } catch (error) {
-      if (error instanceof ChainJsonRpcHttpTransportError) {
-        return { status: "pending" };
-      }
-      if (error instanceof ChainJsonRpcResponseError) {
-        if (error.rpcCode === -32000 && error.message.toLowerCase().trim() === "already known") {
-          return { status: "pending" };
-        }
-        return {
-          status: "rejected",
-          failure: {
-            type: "broadcast",
-            code: error.rpcCode,
-            message: error.message,
-            ...(error.rpcData === undefined ? {} : { data: error.rpcData }),
-          },
-        };
-      }
+      if (error instanceof ChainJsonRpcHttpTransportError) return { status: "unknown" };
+      if (error instanceof ChainJsonRpcResponseError) return broadcastOutcomeFromRpcError(error, signed.hash);
       throw error;
     }
   },

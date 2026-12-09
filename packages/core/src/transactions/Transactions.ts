@@ -101,7 +101,7 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
             type: prepared.replacementType,
           };
 
-    const { transactionId, signed } = await adapter.withSigningInput(
+    const { record, signed } = await adapter.withSigningInput(
       prepared,
       (signingInput) =>
         params.mutations.run(async (commit) => {
@@ -114,18 +114,14 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
           const signed = await adapter.sign(signingInput);
           const now = params.time.now();
           const record: PendingTransactionRecord = {
+            ...signed,
             transactionId: globalThis.crypto.randomUUID(),
-            namespace: prepared.namespace,
-            chainRef: prepared.chainRef,
             accountId: prepared.accountId,
             initiator: prepared.initiator,
             ...(replacement
               ? { replacesTransactionId: replacement.target.transactionId, replacementType: replacement.type }
               : {}),
-            hash: signed.hash,
-            transaction: signed.transaction,
             state: { status: "pending" },
-            recovery: signed.recovery,
             createdAt: now,
             updatedAt: now,
           };
@@ -134,17 +130,18 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
 
           params.monitor.track(record);
           params.publishChanged({ type: "transactionsChanged", transactionIds: [record.transactionId] });
-          return { transactionId: record.transactionId, signed };
+          return { record, signed };
         }),
       replacement,
     );
 
     const broadcast = await adapter.broadcast(signed);
-    let transaction: Transaction;
-    if (broadcast.status === "rejected") {
+    let transaction: Transaction = record;
+    if (broadcast.status !== "accepted") {
+      const { transactionId } = record;
       transaction = await params.mutations.run(async (commit) => {
         const current = await readTransaction(params.readers.transactions, transactionId);
-        if (current.state.status !== "pending") return current;
+        if (broadcast.status !== "rejected" || current.state.status !== "pending") return current;
 
         const failed: TransactionRecord = {
           ...current,
@@ -158,10 +155,8 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
         params.publishChanged({ type: "transactionsChanged", transactionIds: [transactionId] });
         return failed;
       });
-    } else {
-      transaction = await readTransaction(params.readers.transactions, transactionId);
     }
-    return adapter.createSubmission({ transaction, broadcast, transactionHash: signed.hash });
+    return adapter.createSubmission({ transaction, broadcast, signed });
   },
 
   get: (transactionId) => params.readers.transactions.get(transactionId),

@@ -42,15 +42,9 @@ const createHarness = () => {
   });
   const prepare = vi.fn<Transactions["prepare"]>(async () => PREPARED);
   const submit = vi.fn<Transactions["submit"]>(async () => ({
-    status: "pending",
-    transaction: {
-      ...PREPARED,
-      transaction: { ...PREPARED.transaction, nonce: "0x0" },
-      transactionId: "transaction-1",
-      state: { status: "pending" },
-      createdAt: 1,
-      updatedAt: 1,
-    },
+    namespace: "eip155",
+    transactionId: "transaction-1",
+    status: "accepted",
     transactionHash: TRANSACTION_HASH,
   }));
   const { sendTransaction } = createEip155DappTransactionHandlers({

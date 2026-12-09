@@ -94,14 +94,18 @@ export const createEip155DappTransactionHandlers = (
         throw error;
       }
 
-      if (submission.status === "failed") {
-        throw new RpcJsonRpcResponseError({
-          rpcCode: submission.failure.code,
-          message: submission.failure.message,
-          data: submission.failure.data,
-        });
+      switch (submission.status) {
+        case "accepted":
+          return submission.transactionHash;
+        case "rejected":
+          throw new RpcJsonRpcResponseError({
+            rpcCode: submission.failure.code,
+            message: submission.failure.message,
+            data: submission.failure.data,
+          });
+        case "unknown":
+          throw new RpcOutcomeUnknownError({ message: "Transaction broadcast outcome is unknown." });
       }
-      return submission.transactionHash;
     },
   }),
 });

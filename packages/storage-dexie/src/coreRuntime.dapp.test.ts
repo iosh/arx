@@ -64,12 +64,18 @@ describe("CoreRuntime EIP-155 RPC", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it("signs and broadcasts a site's transaction after approval, then persists its receipt", async () => {
+  it.each([
+    "accepted",
+    "unknown",
+    "rejected",
+  ] as const)("reports %s to the site after approval and persists the transaction state", async (status) => {
     const address = "0xfcad0b19bb29d4674531d6f115237e16afce377c";
     const recipient = "0x0000000000000000000000000000000000000001";
     // Legacy transaction for the public private-key fixture, chain 1 and nonce 0.
     const transactionHash = "0x80a35ff618fb6d388577701c8809956990349c6446ce2d40f7179908e80d165e";
     const broadcasts: string[] = [];
+    const mined = Promise.withResolvers<void>();
+    const rejection = { code: 809, message: "Insufficient funds", data: { balance: "0x0" } };
     const receipt = {
       transactionHash,
       transactionIndex: "0x0",
@@ -78,7 +84,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
       from: address,
       to: recipient,
       cumulativeGasUsed: "0x5208",
-      gasUsed: "0x5208",
+      gasUsed: "0x05208",
       effectiveGasPrice: "0x2",
       contractAddress: null,
       logs: [],
@@ -102,13 +108,16 @@ describe("CoreRuntime EIP-155 RPC", () => {
           case "eth_sendRawTransaction":
             assert(params?.[0]);
             broadcasts.push(params[0]);
+            if (status === "unknown") throw new TypeError("Connection lost after broadcast");
+            if (status === "rejected") return Response.json({ jsonrpc: "2.0", id, error: rejection });
             result = transactionHash;
             break;
           case "eth_blockNumber":
-            result = "0x1";
+            result = "0x01";
             break;
           case "eth_getTransactionReceipt":
-            result = broadcasts.length > 0 && params?.[0] === transactionHash ? receipt : null;
+            await mined.promise;
+            result = status !== "rejected" && broadcasts.length > 0 && params?.[0] === transactionHash ? receipt : null;
             break;
           default:
             throw new Error(`Unexpected RPC method ${method}`);
@@ -141,8 +150,25 @@ describe("CoreRuntime EIP-155 RPC", () => {
     expect(broadcasts).toEqual([]);
     expect((await runtime.wallet.transactions.list({ limit: 10 })).transactions).toEqual([]);
 
-    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    await expect(sending).resolves.toBe(transactionHash);
+    const siteError =
+      status === "rejected"
+        ? {
+            code: "global.rpc.json_rpc_response",
+            rpcCode: rejection.code,
+            message: rejection.message,
+            rpcData: rejection.data,
+          }
+        : { code: "global.rpc.outcome_unknown" };
+    const feedback =
+      status === "accepted"
+        ? expect(sending).resolves.toBe(transactionHash)
+        : expect(sending).rejects.toMatchObject(siteError);
+    try {
+      await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
+      await feedback;
+    } finally {
+      mined.resolve();
+    }
     expect(broadcasts).toHaveLength(1);
     await vi.waitFor(async () => {
       const { transactions } = await runtime.wallet.transactions.list({ limit: 10 });
@@ -153,16 +179,19 @@ describe("CoreRuntime EIP-155 RPC", () => {
         accountId: account.accountId,
         initiator: { type: "dapp", origin: scope.origin },
         transaction: { from: address, to: recipient, nonce: "0x0" },
-        state: {
-          status: "confirmed",
-          confirmation: {
-            blockHash: receipt.blockHash,
-            blockNumber: receipt.blockNumber,
-            transactionIndex: receipt.transactionIndex,
-            gasUsed: receipt.gasUsed,
-            effectiveGasPrice: receipt.effectiveGasPrice,
-          },
-        },
+        state:
+          status === "rejected"
+            ? { status: "failed", failure: { type: "broadcast", ...rejection } }
+            : {
+                status: "confirmed",
+                confirmation: {
+                  blockHash: receipt.blockHash,
+                  blockNumber: receipt.blockNumber,
+                  transactionIndex: receipt.transactionIndex,
+                  gasUsed: "0x5208",
+                  effectiveGasPrice: receipt.effectiveGasPrice,
+                },
+              },
       });
     });
   });

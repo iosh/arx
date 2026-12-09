@@ -206,16 +206,24 @@ describe("Transactions.submit", () => {
     const record = committedRecord(fixture.commit);
     assert(record.recovery);
 
-    expect(submission).toMatchObject({
-      status: "pending",
+    expect(submission).toEqual({
+      namespace: "eip155",
+      transactionId: record.transactionId,
+      status: "accepted",
       transactionHash: record.hash,
-      transaction: { chainRef: CHAIN_REF, accountId: ACCOUNT_ID, hash: record.hash, state: { status: "pending" } },
     });
-    expect(submission.transaction).not.toHaveProperty("recovery");
+    const transaction = await fixture.transactions.get(submission.transactionId);
+    expect(transaction).toMatchObject({
+      chainRef: CHAIN_REF,
+      accountId: ACCOUNT_ID,
+      hash: record.hash,
+      state: { status: "pending" },
+    });
+    expect(transaction).not.toHaveProperty("recovery");
     expect(fixture.broadcast).toHaveBeenCalledWith(record.recovery.rawTransaction);
     expect(fixture.publishChanged).toHaveBeenCalledWith({
       type: "transactionsChanged",
-      transactionIds: [submission.transaction.transactionId],
+      transactionIds: [submission.transactionId],
     });
   });
 
@@ -230,7 +238,14 @@ describe("Transactions.submit", () => {
     expect(fixture.schedule).not.toHaveBeenCalled();
   });
 
-  it("persists a chain receipt while broadcast is pending and preserves it after a late rejection", async () => {
+  it.each([
+    [
+      "0x1",
+      "confirmed",
+      new ChainJsonRpcResponseError({ rpcCode: -32003, message: "insufficient funds for transfer" }),
+    ],
+    ["0x0", "failed", new ChainJsonRpcHttpTransportError("RPC connection lost.")],
+  ] as const)("returns accepted for a %s receipt even when broadcast later errors", async (receiptStatus, status, error) => {
     const fixture = createFixture();
     const broadcast = Promise.withResolvers<Hex.Hex>();
     fixture.broadcast.mockReturnValueOnce(broadcast.promise);
@@ -248,7 +263,7 @@ describe("Transactions.submit", () => {
               transactionIndex: "0x0",
               gasUsed: "0x5208",
               contractAddress: null,
-              status: "0x1",
+              status: receiptStatus,
             }
           : null,
       );
@@ -257,19 +272,16 @@ describe("Transactions.submit", () => {
       inspect();
       await vi.waitFor(async () => {
         await expect(fixture.transactions.get(transactionId)).resolves.toMatchObject({
-          state: { status: "confirmed" },
+          state: { status },
         });
       });
     } finally {
-      broadcast.reject(new ChainJsonRpcResponseError({ rpcCode: -32000, message: "nonce too low" }));
+      broadcast.reject(error);
     }
 
     const submission = await submitting;
-    expect(submission).toMatchObject({
-      transactionHash: hash,
-      transaction: { state: { status: "confirmed" } },
-    });
-    await expect(fixture.transactions.get(transactionId)).resolves.toEqual(submission.transaction);
+    expect(submission).toEqual({ namespace: "eip155", transactionId, status: "accepted", transactionHash: hash });
+    await expect(fixture.transactions.get(transactionId)).resolves.toMatchObject({ hash, state: { status } });
   });
 
   it("keeps a rejected cancellation as a separate failed record with its hash and replacement details", async () => {
@@ -305,39 +317,43 @@ describe("Transactions.submit", () => {
     const failed = committedRecord(fixture.commit, 1);
 
     expect(pending.transactionId).not.toBe(replacementTarget.transactionId);
-    expect(submission).toMatchObject({
-      status: "failed",
-      transaction: {
-        transactionId: pending.transactionId,
-        hash: pending.hash,
-        replacesTransactionId: replacementTarget.transactionId,
-        replacementType: "cancel",
-        transaction: { nonce: replacementTarget.transaction.nonce },
-        state: {
-          status: "failed",
-          failure: { type: "broadcast", code: -32_000, message: "insufficient funds", data: { available: "0x0" } },
-        },
-      },
+    const failure = { type: "broadcast", code: -32_000, message: "insufficient funds", data: { available: "0x0" } };
+    expect(submission).toEqual({
+      namespace: "eip155",
+      transactionId: pending.transactionId,
+      status: "rejected",
+      failure,
+    });
+    expect(failed).toMatchObject({
+      transactionId: pending.transactionId,
+      hash: pending.hash,
+      replacesTransactionId: replacementTarget.transactionId,
+      replacementType: "cancel",
+      transaction: { nonce: replacementTarget.transaction.nonce },
+      state: { status: "failed", failure },
     });
     expect(fixture.commit).toHaveBeenCalledTimes(2);
     expect(failed).not.toHaveProperty("recovery");
-    expect(failed).toEqual(submission.transaction);
-    await expect(fixture.transactions.get(pending.transactionId)).resolves.toEqual(submission.transaction);
+    await expect(fixture.transactions.get(submission.transactionId)).resolves.toEqual(failed);
   });
 
-  it("retains the pending recovery artifact and monitoring when the broadcast outcome is unknown", async () => {
+  it.each([
+    ["a lost connection", new ChainJsonRpcHttpTransportError("RPC connection lost.")],
+    ["a nonce-too-low reply", new ChainJsonRpcResponseError({ rpcCode: -32003, message: "nonce too low" })],
+  ])("keeps tracking the transaction after %s", async (_description, error) => {
     const fixture = createFixture();
-    fixture.broadcast.mockRejectedValueOnce(new ChainJsonRpcHttpTransportError("RPC connection lost."));
+    fixture.broadcast.mockRejectedValueOnce(error);
     const endpoints = fixture.networks.getRpcEndpoints(CHAIN_REF);
     expect(endpoints.length).toBeGreaterThan(1);
 
     const submission = await fixture.transactions.submit(prepared());
 
     const record = committedRecord(fixture.commit);
-    expect(submission).toMatchObject({
-      status: "pending",
-      transactionHash: record.hash,
-      transaction: { hash: record.hash, state: { status: "pending" } },
+    expect(submission).toEqual({ namespace: "eip155", transactionId: record.transactionId, status: "unknown" });
+    expect(record.recovery).toBeDefined();
+    await expect(fixture.transactions.get(submission.transactionId)).resolves.toMatchObject({
+      hash: record.hash,
+      state: { status: "pending" },
     });
     expect(fixture.commit).toHaveBeenCalledOnce();
     const broadcastEndpoints = fixture.request.mock.calls
@@ -345,6 +361,11 @@ describe("Transactions.submit", () => {
       .filter(({ method }) => method === "eth_sendRawTransaction")
       .map(({ endpoint }) => endpoint);
     expect(broadcastEndpoints).toEqual([endpoints[0]]);
+
+    const inspect = fixture.schedule.mock.lastCall?.[1];
+    assert(inspect);
+    inspect();
+    await vi.waitFor(() => expect(fixture.receipt).toHaveBeenCalledWith(record.hash));
   });
 
   it("rechecks the member after nonce RPC completes and before signing", async () => {

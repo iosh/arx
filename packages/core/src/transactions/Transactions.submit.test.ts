@@ -18,6 +18,7 @@ import {
 import type { Eip155AccountSigning } from "../namespaces/eip155/accountSigning.js";
 import { createEip155RawTransactionBroadcaster } from "../namespaces/eip155/broadcastRawTransaction.js";
 import { signEip155Digest } from "../namespaces/eip155/keyring.js";
+import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
 import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import type { PersistenceWriter } from "../persistence/corePersistence.js";
@@ -104,7 +105,7 @@ const createFixture = (target: Transaction | null = null) => {
     throw new Error(`Unexpected RPC method: ${method}`);
   });
   const rpcOptions = { endpoints: networks, transport: { request: request as JsonRpcHttpTransport["request"] } };
-  const chainJsonRpc = createChainJsonRpc(rpcOptions);
+  const eip155Rpc = createEip155Rpc({ chainJsonRpc: createChainJsonRpc(rpcOptions) });
   const records = new Map<TransactionId, Transaction>();
   if (target) records.set(target.transactionId, target);
   const listPending = vi.fn<TransactionsReader["listPending"]>(async () => []);
@@ -122,7 +123,7 @@ const createFixture = (target: Transaction | null = null) => {
     }
   });
   const adapter = createEip155TransactionsAdapter({
-    chainJsonRpc,
+    eip155Rpc,
     broadcastRawTransaction: createEip155RawTransactionBroadcaster(rpcOptions),
     pendingTransactionsReader: reader,
     signing: { signDigest },
@@ -139,7 +140,7 @@ const createFixture = (target: Transaction | null = null) => {
   const mutations = createCoreMutationQueue({ commit });
   const adapters = { eip155: adapter };
   const monitor = new TransactionMonitor({
-    chainJsonRpc,
+    eip155Rpc,
     transactions: reader,
     broadcast: adapter.broadcast,
     mutations,
@@ -301,7 +302,7 @@ describe("Transactions.submit", () => {
     expect(fixture.request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: "eth_estimateGas",
-        params: [expect.objectContaining({ to: ADDRESS, value: "0x0", data: "0x", nonce: "0x1" })],
+        params: [{ from: ADDRESS, to: ADDRESS, value: "0x0", data: "0x", nonce: "0x1", gasPrice: "0x30" }],
       }),
     );
     fixture.broadcast.mockRejectedValueOnce(

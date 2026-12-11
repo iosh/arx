@@ -1,6 +1,4 @@
 import type { Address } from "ox/Address";
-import type { Hex } from "ox/Hex";
-import type { ChainJsonRpc } from "../../../chainJsonRpc/ChainJsonRpc.js";
 import { TransactionReplacementUnavailableError } from "../../../transactions/errors.js";
 import type { TransactionsNamespaceAdapter } from "../../../transactions/namespaceAdapter.js";
 import type { TransactionsReader } from "../../../transactions/persistence.js";
@@ -8,6 +6,7 @@ import type { Transaction, TransactionReplacementType } from "../../../transacti
 import type { Eip155AccountSigning } from "../accountSigning.js";
 import type { BroadcastEip155RawTransaction } from "../broadcastRawTransaction.js";
 import { EIP155_NAMESPACE } from "../constants.js";
+import type { Eip155Rpc } from "../rpc.js";
 import { Eip155CancellationUnavailableError } from "./errors.js";
 import { createEip155NonceCoordinator } from "./nonceCoordinator.js";
 import { createEip155TransactionPreparer } from "./prepareTransaction.js";
@@ -15,18 +14,19 @@ import { createEip155ReplacementRequest } from "./replacementTransaction.js";
 import { createEip155TransactionSubmitter } from "./submitTransaction.js";
 
 export const createEip155TransactionsAdapter = (params: {
-  chainJsonRpc: ChainJsonRpc;
+  eip155Rpc: Eip155Rpc;
   broadcastRawTransaction: BroadcastEip155RawTransaction;
   signing: Eip155AccountSigning;
   pendingTransactionsReader: Pick<TransactionsReader, "listPending">;
 }): TransactionsNamespaceAdapter => {
-  const prepareTransaction = createEip155TransactionPreparer({ chainJsonRpc: params.chainJsonRpc });
+  const { eip155Rpc } = params;
+  const prepareTransaction = createEip155TransactionPreparer({ eip155Rpc });
   const submitTransaction = createEip155TransactionSubmitter({
     broadcastRawTransaction: params.broadcastRawTransaction,
     signing: params.signing,
   });
   const nonceCoordinator = createEip155NonceCoordinator({
-    chainJsonRpc: params.chainJsonRpc,
+    eip155Rpc,
     listPending: () => params.pendingTransactionsReader.listPending(),
   });
 
@@ -35,15 +35,8 @@ export const createEip155TransactionsAdapter = (params: {
     const { from } = transaction;
     const targetNonce = BigInt(transaction.nonce);
     const isCancellation = type === "cancel";
-    const block = isCancellation
-      ? await params.chainJsonRpc.request<Hex>({ chainRef, method: "eth_blockNumber" })
-      : "latest";
-    const nonce = await params.chainJsonRpc.request<Hex>({
-      chainRef,
-      method: "eth_getTransactionCount",
-      params: [from, block],
-    });
-    const nextNonce = BigInt(nonce);
+    const block = isCancellation ? await eip155Rpc.getBlockNumber(chainRef) : undefined;
+    const nextNonce = await eip155Rpc.getTransactionCount({ chainRef, address: from, block });
 
     if (nextNonce > targetNonce) {
       throw new TransactionReplacementUnavailableError({
@@ -59,11 +52,7 @@ export const createEip155TransactionsAdapter = (params: {
       throw new Eip155CancellationUnavailableError(chainRef, from, "earlier_nonce_pending");
     }
 
-    const code = await params.chainJsonRpc.request<Hex>({
-      chainRef,
-      method: "eth_getCode",
-      params: [from, block],
-    });
+    const code = await eip155Rpc.getCode({ chainRef, address: from, block });
     if (code !== "0x") throw new Eip155CancellationUnavailableError(chainRef, from, "account_has_code");
   };
 

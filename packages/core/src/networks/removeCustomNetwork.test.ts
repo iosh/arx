@@ -11,6 +11,7 @@ import type { DappNetworkSelectionRecord } from "../dappConnections/persistence.
 import { ACCOUNT_ID, ADDRESS, createAccounts } from "../namespaces/eip155/__tests__/fixtures.js";
 import { createEip155AssetsAdapter } from "../namespaces/eip155/assets.js";
 import { createEip155NetworksAdapter } from "../namespaces/eip155/networks.js";
+import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { Permissions } from "../permissions/Permissions.js";
 import { PersistenceCommitError } from "../persistence/errors.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
@@ -131,12 +132,13 @@ const createFixture = (
   });
 
   const accounts = createAccounts();
+  const eip155Rpc = createEip155Rpc({ chainJsonRpc: createChainJsonRpc({ endpoints: networks, transport }) });
 
   const assets = createAssets({
     accounts,
     networks,
     adapters: {
-      eip155: createEip155AssetsAdapter({ chainJsonRpc: createChainJsonRpc({ endpoints: networks, transport }) }),
+      eip155: createEip155AssetsAdapter({ eip155Rpc }),
     },
     tokens: input.tokens ?? tokenRecords,
     mutations,

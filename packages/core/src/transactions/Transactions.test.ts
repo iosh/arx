@@ -3,6 +3,7 @@ import { createChainJsonRpc } from "../chainJsonRpc/ChainJsonRpc.js";
 import type { JsonRpcHttpRequest, JsonRpcHttpTransport } from "../chainJsonRpc/JsonRpcHttpTransport.js";
 import { ACCOUNT_ID, ADDRESS, createAccounts, createNetworks } from "../namespaces/eip155/__tests__/fixtures.js";
 import { createEip155RawTransactionBroadcaster } from "../namespaces/eip155/broadcastRawTransaction.js";
+import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
 import type { PendingTransactionRecord, TransactionsReader } from "./persistence.js";
@@ -57,14 +58,13 @@ const createFixture = (transaction: Transaction | null = null, pending: readonly
   });
   const networks = createNetworks();
   const rpcOptions = { endpoints: networks, transport: { request: request as JsonRpcHttpTransport["request"] } };
-  const chainJsonRpc = createChainJsonRpc(rpcOptions);
   const reader: TransactionsReader = {
     get: async () => transaction,
     list: async () => ({ transactions: [] }),
     listPending: async () => pending,
   };
   const adapter = createEip155TransactionsAdapter({
-    chainJsonRpc,
+    eip155Rpc: createEip155Rpc({ chainJsonRpc: createChainJsonRpc(rpcOptions) }),
     broadcastRawTransaction: createEip155RawTransactionBroadcaster(rpcOptions),
     pendingTransactionsReader: reader,
     signing: {

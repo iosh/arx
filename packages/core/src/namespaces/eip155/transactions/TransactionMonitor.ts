@@ -1,7 +1,5 @@
 import type { Address } from "ox/Address";
-import { fromNumber, type Hex } from "ox/Hex";
-import type { Rpc as RpcTransactionReceipt } from "ox/TransactionReceipt";
-import type { ChainJsonRpc } from "../../../chainJsonRpc/ChainJsonRpc.js";
+import { fromNumber } from "ox/Hex";
 import { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../../../chainJsonRpc/errors.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
 import type { CoreMutationQueue } from "../../../persistence/mutationQueue.js";
@@ -14,6 +12,7 @@ import {
 } from "../../../transactions/persistence.js";
 import type { TransactionsChanged } from "../../../transactions/Transactions.js";
 import type { TransactionId } from "../../../transactions/types.js";
+import type { Eip155Rpc, Eip155TransactionReceipt } from "../rpc.js";
 import { pendingTransactionHash } from "./transactionHash.js";
 import type { BroadcastOutcome, SignedTransaction, TerminalTransactionState } from "./types.js";
 
@@ -22,7 +21,7 @@ const DROP_AFTER_NONCE_CONSUMED_CHECKS = 4;
 
 type TrackedTransaction = {
   readonly record: Eip155PendingTransactionRecord;
-  lastInspectedBlock?: Hex;
+  lastInspectedBlock?: bigint;
   lastCountedBlock?: bigint;
   nonceConsumedChecks: number;
   needsStartupRecovery: boolean;
@@ -30,18 +29,12 @@ type TrackedTransaction = {
 
 type PendingNonceGroup = [TrackedTransaction, ...TrackedTransaction[]];
 
-type TransactionReceipt = Pick<
-  RpcTransactionReceipt,
-  "blockHash" | "blockNumber" | "transactionIndex" | "gasUsed" | "status"
-> &
-  Partial<Pick<RpcTransactionReceipt, "effectiveGasPrice" | "contractAddress">>;
-
 type NonceGroupInspection =
   | Readonly<{ transactionId: TransactionId; includedState: TerminalTransactionState }>
   | Readonly<{ nextNonce: bigint }>;
 
 type TransactionMonitorOptions = Readonly<{
-  chainJsonRpc: ChainJsonRpc;
+  eip155Rpc: Eip155Rpc;
   transactions: Pick<TransactionsReader, "get">;
   broadcast(signed: SignedTransaction): Promise<BroadcastOutcome>;
   mutations: CoreMutationQueue;
@@ -49,11 +42,11 @@ type TransactionMonitorOptions = Readonly<{
   publishChanged(change: TransactionsChanged): void;
 }>;
 
-const isRpcReadFailure = (error: unknown): error is ChainJsonRpcResponseError | ChainJsonRpcUnavailableError =>
+const isRpcReadFailure = (error: unknown): boolean =>
   error instanceof ChainJsonRpcResponseError || error instanceof ChainJsonRpcUnavailableError;
 
 export class TransactionMonitor {
-  readonly #chainJsonRpc: ChainJsonRpc;
+  readonly #eip155Rpc: Eip155Rpc;
   readonly #transactions: TransactionMonitorOptions["transactions"];
   readonly #broadcast: TransactionMonitorOptions["broadcast"];
   readonly #mutations: CoreMutationQueue;
@@ -66,7 +59,7 @@ export class TransactionMonitor {
   #cancelTimer: (() => void) | undefined;
 
   constructor(options: TransactionMonitorOptions) {
-    this.#chainJsonRpc = options.chainJsonRpc;
+    this.#eip155Rpc = options.eip155Rpc;
     this.#transactions = options.transactions;
     this.#broadcast = options.broadcast;
     this.#mutations = options.mutations;
@@ -133,10 +126,9 @@ export class TransactionMonitor {
   async #inspectChain(chainRef: ChainRef): Promise<void> {
     this.#checkingChains.add(chainRef);
     try {
-      const height = await this.#chainJsonRpc.request<Hex>({ chainRef, method: "eth_blockNumber" });
-      const blockNumber = fromNumber(BigInt(height));
+      const blockNumber = await this.#eip155Rpc.getBlockNumber(chainRef);
       const recoveryGroups = new Map<string, PendingNonceGroup>();
-      const nextNonceRequests = new Map<Address, Promise<Hex>>();
+      const nextNonceRequests = new Map<Address, Promise<bigint>>();
 
       for (const [key, group] of this.#pendingGroups(chainRef)) {
         const needsRecovery = group.some(({ needsStartupRecovery }) => needsStartupRecovery);
@@ -170,23 +162,23 @@ export class TransactionMonitor {
   async #inspectNonceGroup(
     chainRef: ChainRef,
     group: PendingNonceGroup,
-    blockNumber: Hex,
-    nextNonceRequests: Map<Address, Promise<Hex>>,
+    blockNumber: bigint,
+    nextNonceRequests: Map<Address, Promise<bigint>>,
   ): Promise<NonceGroupInspection | undefined> {
     let hasUnreadReceipt = false;
     for (const { record } of group) {
+      const hash = pendingTransactionHash(record);
+
       try {
-        const receipt = await this.#chainJsonRpc.request<TransactionReceipt | null>({
-          chainRef,
-          method: "eth_getTransactionReceipt",
-          params: [pendingTransactionHash(record)],
-        });
-        if (receipt === null) continue;
+        const receipt = await this.#eip155Rpc.getTransactionReceipt({ chainRef, hash });
+        if (receipt === undefined) continue;
 
         const includedState = stateFromReceipt(receipt);
         if (includedState) return { transactionId: record.transactionId, includedState };
       } catch (error) {
-        if (!isRpcReadFailure(error)) throw error;
+        if (!isRpcReadFailure(error)) {
+          console.error("[arx:transactions] Failed to read transaction receipt", chainRef, hash, error);
+        }
       }
       hasUnreadReceipt = true;
     }
@@ -196,17 +188,13 @@ export class TransactionMonitor {
     const { from } = group[0].record.transaction;
     let nextNonceRequest = nextNonceRequests.get(from);
     if (nextNonceRequest === undefined) {
-      nextNonceRequest = this.#chainJsonRpc.request<Hex>({
-        chainRef,
-        method: "eth_getTransactionCount",
-        params: [from, blockNumber],
-      });
+      nextNonceRequest = this.#eip155Rpc.getTransactionCount({ chainRef, address: from, block: blockNumber });
       nextNonceRequests.set(from, nextNonceRequest);
     }
-    return { nextNonce: BigInt(await nextNonceRequest) };
+    return { nextNonce: await nextNonceRequest };
   }
 
-  #applyInspection(group: PendingNonceGroup, blockNumber: Hex, inspection: NonceGroupInspection) {
+  #applyInspection(group: PendingNonceGroup, blockNumber: bigint, inspection: NonceGroupInspection) {
     const states = new Map<Eip155PendingTransactionRecord, TerminalTransactionState>();
     if ("includedState" in inspection) {
       const { includedState, transactionId } = inspection;
@@ -224,16 +212,15 @@ export class TransactionMonitor {
     }
 
     const nonceConsumed = inspection.nextNonce > BigInt(group[0].record.transaction.nonce);
-    const height = BigInt(blockNumber);
     for (const tracked of group) {
       if (nonceConsumed) {
         tracked.needsStartupRecovery = false;
         if (
           tracked.nonceConsumedChecks < DROP_AFTER_NONCE_CONSUMED_CHECKS &&
-          (tracked.lastCountedBlock === undefined || height > tracked.lastCountedBlock)
+          (tracked.lastCountedBlock === undefined || blockNumber > tracked.lastCountedBlock)
         ) {
           tracked.nonceConsumedChecks++;
-          tracked.lastCountedBlock = height;
+          tracked.lastCountedBlock = blockNumber;
         }
         if (tracked.nonceConsumedChecks >= DROP_AFTER_NONCE_CONSUMED_CHECKS) {
           states.set(tracked.record, { status: "dropped" });
@@ -259,15 +246,11 @@ export class TransactionMonitor {
 
       const { record } = candidate;
       const hash = pendingTransactionHash(record);
-      const transactionOnNode = await this.#chainJsonRpc.request({
-        chainRef,
-        method: "eth_getTransactionByHash",
-        params: [hash],
-      });
+      const transactionOnNode = await this.#eip155Rpc.getTransactionByHash({ chainRef, hash });
       if (!candidate.needsStartupRecovery || !samePendingGroup(group, this.#pendingGroups(chainRef).get(key))) return;
 
       for (const tracked of group) tracked.needsStartupRecovery = false;
-      if (transactionOnNode !== null) return;
+      if (transactionOnNode !== undefined) return;
 
       const { namespace, transaction, recovery } = record;
       const outcome = await this.#broadcast({ namespace, chainRef, hash, transaction, recovery });
@@ -333,19 +316,19 @@ export class TransactionMonitor {
 const samePendingGroup = (checked: PendingNonceGroup, current: PendingNonceGroup | undefined): boolean =>
   checked.length === current?.length && checked.every((tracked, index) => tracked === current[index]);
 
-function stateFromReceipt(receipt: TransactionReceipt): TerminalTransactionState | undefined {
+function stateFromReceipt(receipt: Eip155TransactionReceipt): TerminalTransactionState | undefined {
   const { status, blockHash, blockNumber, transactionIndex, gasUsed, effectiveGasPrice, contractAddress } = receipt;
-  if (status !== "0x0" && status !== "0x1") return;
+  if (status === undefined) return;
 
   const confirmation = {
     blockHash,
-    blockNumber: fromNumber(BigInt(blockNumber)),
-    transactionIndex: fromNumber(BigInt(transactionIndex)),
-    gasUsed: fromNumber(BigInt(gasUsed)),
-    ...(effectiveGasPrice === undefined ? {} : { effectiveGasPrice: fromNumber(BigInt(effectiveGasPrice)) }),
-    ...(contractAddress == null ? {} : { contractAddress }),
+    blockNumber: fromNumber(blockNumber),
+    transactionIndex: fromNumber(transactionIndex),
+    gasUsed: fromNumber(gasUsed),
+    ...(effectiveGasPrice === undefined ? {} : { effectiveGasPrice: fromNumber(effectiveGasPrice) }),
+    ...(contractAddress === undefined ? {} : { contractAddress }),
   };
-  return status === "0x1"
+  return status === "success"
     ? { status: "confirmed", confirmation }
     : { status: "failed", failure: { type: "execution", inclusion: confirmation } };
 }

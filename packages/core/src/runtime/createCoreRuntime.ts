@@ -18,6 +18,7 @@ import { EIP155_DEFAULT_CHAIN_REF, EIP155_NAMESPACE } from "../namespaces/eip155
 import { createEip155DappNamespace } from "../namespaces/eip155/dapp/namespace.js";
 import { eip155KeyringAdapter } from "../namespaces/eip155/keyring.js";
 import { createEip155NetworksAdapter } from "../namespaces/eip155/networks.js";
+import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
 import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
@@ -135,6 +136,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     endpoints: networks,
     transport: jsonRpcHttpTransport,
   });
+  const eip155Rpc = createEip155Rpc({ chainJsonRpc });
   const broadcastRawTransaction = createEip155RawTransactionBroadcaster({
     endpoints: networks,
     transport: jsonRpcHttpTransport,
@@ -142,21 +144,21 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
   const assets = createAssets({
     accounts,
     networks,
-    adapters: { [EIP155_NAMESPACE]: createEip155AssetsAdapter({ chainJsonRpc }) },
+    adapters: { [EIP155_NAMESPACE]: createEip155AssetsAdapter({ eip155Rpc }) },
     tokens: bootstrap.tokens,
     mutations,
     publishChanged: publishWalletEvent,
   });
   const transactionAdapters = {
     [EIP155_NAMESPACE]: createEip155TransactionsAdapter({
-      chainJsonRpc,
+      eip155Rpc,
       broadcastRawTransaction,
       signing: eip155AccountSigning,
       pendingTransactionsReader: input.persistence.readers.transactions,
     }),
   } as const satisfies TransactionsNamespaceAdapters;
   const transactionMonitor = new TransactionMonitor({
-    chainJsonRpc,
+    eip155Rpc,
     transactions: input.persistence.readers.transactions,
     broadcast: transactionAdapters[EIP155_NAMESPACE].broadcast,
     mutations,

@@ -7,6 +7,7 @@ import { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chai
 import { ACCOUNT_ID, createAccounts, createNetworks } from "../namespaces/eip155/__tests__/fixtures.js";
 import { Eip155TokenMetadataUnavailableError } from "../namespaces/eip155/assetErrors.js";
 import { createEip155AssetsAdapter } from "../namespaces/eip155/assets.js";
+import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { PersistenceCommitError } from "../persistence/errors.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
 import type { PersistenceChange } from "../persistence/persistenceTypes.js";
@@ -43,11 +44,12 @@ const createFixture = (
     const [{ data }] = input.params as [{ data: Hex }, string];
     return contractReplies[data.slice(0, 10)];
   });
+  const eip155Rpc = createEip155Rpc({ chainJsonRpc: { request: request as ChainJsonRpc["request"] } });
 
   const assets = createAssets({
     accounts: createAccounts(),
     networks: createNetworks(),
-    adapters: { eip155: createEip155AssetsAdapter({ chainJsonRpc: { request: request as ChainJsonRpc["request"] } }) },
+    adapters: { eip155: createEip155AssetsAdapter({ eip155Rpc }) },
     tokens: options.tokens ?? [],
     mutations: createCoreMutationQueue({ commit }),
     publishChanged: (event) => events.push(event),
@@ -68,7 +70,8 @@ describe("assets", () => {
       ],
       onRpc: (input) => {
         if (input.method === "eth_getBalance") return "0x20000000000001";
-        const [{ to, data }] = input.params as [{ to: string; data: Hex }, string];
+        const [{ to, data }, block] = input.params as [{ to: string; data: Hex }, string];
+        expect(block).toBe("latest");
         if (to === OTHER_ADDRESS) throw new ChainJsonRpcResponseError({ rpcCode: 3, message: "execution reverted" });
         return to === brokenAddress ? "0x" : contractReplies[data.slice(0, 10)];
       },
@@ -98,6 +101,15 @@ describe("assets", () => {
       });
       await expect(assets.getBalances({ accountId: ACCOUNT_ID, chainRef: "eip155:1" })).rejects.toBe(failure);
     }
+  });
+
+  it("propagates a malformed node reply for an ERC-20 balance", async () => {
+    const { assets } = createFixture({
+      tokens: [tokenRecord],
+      onRpc: ({ method }) => (method === "eth_getBalance" ? "0x1" : "0x123"),
+    });
+
+    await expect(assets.getBalances({ accountId: ACCOUNT_ID, chainRef: "eip155:1" })).rejects.toThrow();
   });
 
   it("does not save a token whose required unit metadata is unavailable", async () => {

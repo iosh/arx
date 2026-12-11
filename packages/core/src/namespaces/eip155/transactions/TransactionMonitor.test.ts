@@ -9,6 +9,7 @@ import { createCoreMutationQueue } from "../../../persistence/mutationQueue.js";
 import { systemTime } from "../../../time.js";
 import type { PendingTransactionRecord, Transaction, TransactionRecord } from "../../../transactions/persistence.js";
 import { createEip155RawTransactionBroadcaster } from "../broadcastRawTransaction.js";
+import { createEip155Rpc } from "../rpc.js";
 import { createEip155TransactionSubmitter } from "./submitTransaction.js";
 import { TransactionMonitor } from "./TransactionMonitor.js";
 
@@ -115,7 +116,7 @@ const createHarness = (
     },
   });
   const monitor = new TransactionMonitor({
-    chainJsonRpc: createChainJsonRpc(rpcOptions),
+    eip155Rpc: createEip155Rpc({ chainJsonRpc: createChainJsonRpc(rpcOptions) }),
     transactions: { get: async (id) => savedTransactions.find(({ transactionId }) => transactionId === id) ?? null },
     broadcast,
     mutations,
@@ -341,7 +342,10 @@ describe("TransactionMonitor", () => {
     expect(commits).toEqual([]);
   });
 
-  it("uses a replacement's execution receipt when the original hash lookup errors", async () => {
+  it.each([
+    "RPC error",
+    "invalid receipt",
+  ])("uses a replacement's execution receipt despite an original %s", async (failure) => {
     let mined = false;
     let indexAvailable = false;
     const indexError = new ChainJsonRpcResponseError({
@@ -351,7 +355,10 @@ describe("TransactionMonitor", () => {
     const { monitor, commits, advanceBlock } = createHarness(({ method, params }) => {
       if (method === "eth_getTransactionCount") return "0x2";
       if (method === "eth_getTransactionReceipt") {
-        if (!indexAvailable && Array.isArray(params) && params[0] === pendingRecord.hash) throw indexError;
+        if (!indexAvailable && Array.isArray(params) && params[0] === pendingRecord.hash) {
+          if (failure === "RPC error") throw indexError;
+          return { ...receipt(pendingRecord.hash), status: "0x00" };
+        }
         if (!mined) return null;
         return receipt(replacementRecord.hash, "0x0");
       }
@@ -382,6 +389,32 @@ describe("TransactionMonitor", () => {
         },
       ],
     ]);
+  });
+
+  it("confirms another nonce group on the same chain when a receipt has a malformed fee", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const nextNonceRecord = {
+      ...pendingRecord,
+      transactionId: "transaction-next",
+      hash: replacementRecord.hash,
+      transaction: { ...pendingRecord.transaction, nonce: "0x2" },
+      recovery: replacementRecord.recovery,
+    } satisfies PendingTransactionRecord;
+    const { monitor, commits, rpcParams } = createHarness(({ method, params }) => {
+      if (method !== "eth_getTransactionReceipt" || !Array.isArray(params)) {
+        throw new Error(`Unexpected RPC method: ${method}`);
+      }
+      if (params[0] === pendingRecord.hash) return { ...receipt(pendingRecord.hash), l1Fee: "0x" };
+      return receipt(nextNonceRecord.hash);
+    });
+
+    monitor.track(pendingRecord);
+    monitor.track(nextNonceRecord);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(commits).toMatchObject([[{ transactionId: nextNonceRecord.transactionId, state: { status: "confirmed" } }]]);
+    expect(rpcParams("eth_getTransactionCount")).toEqual([]);
   });
 
   it("retains the original hash and stops polling after four observations of a consumed nonce", async () => {

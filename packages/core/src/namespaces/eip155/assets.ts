@@ -4,13 +4,13 @@ import type { Hex } from "ox/Hex";
 
 import { type AssetId, formatAssetId, formatNativeAssetId, splitAssetId } from "../../assets/assetId.js";
 import type { AssetsNamespaceAdapter } from "../../assets/namespaceAdapter.js";
-import type { ChainJsonRpc } from "../../chainJsonRpc/ChainJsonRpc.js";
 import { ChainJsonRpcResponseError } from "../../chainJsonRpc/errors.js";
 import type { ChainRef } from "../../networks/chainRef.js";
 
 import { parseAddress } from "./address.js";
 import { Eip155TokenAddressInvalidError, Eip155TokenMetadataUnavailableError } from "./assetErrors.js";
 import { EIP155_NAMESPACE } from "./constants.js";
+import type { Eip155Rpc } from "./rpc.js";
 
 const ERC20_PREFIX = "erc20:";
 
@@ -43,36 +43,31 @@ const parseTokenAddress = (input: Eip155TokenInput): Address.Address => {
   return address;
 };
 
-export const createEip155AssetsAdapter = ({ chainJsonRpc }: { chainJsonRpc: ChainJsonRpc }): AssetsNamespaceAdapter => {
-  async function readContract<const F extends AbiFunction.AbiFunction>(
-    chainRef: ChainRef,
-    contractAddress: string,
-    abiFunction: F,
-    ...args: AbiFunction.encodeData.Args<F>
-  ): Promise<AbiFunction.decodeResult.ReturnType<F> | null> {
-    const data = AbiFunction.encodeData(abiFunction, ...args);
-    let result: Hex;
+async function readErc20<const F extends AbiFunction.AbiFunction>(
+  eip155Rpc: Eip155Rpc,
+  chainRef: ChainRef,
+  address: Address.Address,
+  abiFunction: F,
+  ...args: AbiFunction.encodeData.Args<F>
+): Promise<AbiFunction.decodeResult.ReturnType<F> | null> {
+  const data = AbiFunction.encodeData(abiFunction, ...args);
 
-    try {
-      result = await chainJsonRpc.request<Hex>({
-        chainRef,
-        method: "eth_call",
-        params: [{ to: contractAddress, data }, "latest"],
-      });
-    } catch (error) {
-      // Geth's execution-reverted code is contract-local; other RPC errors keep their network scope.
-      if (error instanceof ChainJsonRpcResponseError && error.rpcCode === 3) return null;
-
-      throw error;
-    }
-
-    try {
-      return AbiFunction.decodeResult(abiFunction, result);
-    } catch {
-      return null;
-    }
+  let result: Hex;
+  try {
+    result = await eip155Rpc.call({ chainRef, transaction: { to: address, data } });
+  } catch (error) {
+    if (error instanceof ChainJsonRpcResponseError && error.rpcCode === 3) return null;
+    throw error;
   }
 
+  try {
+    return AbiFunction.decodeResult(abiFunction, result);
+  } catch {
+    return null;
+  }
+}
+
+export const createEip155AssetsAdapter = ({ eip155Rpc }: { eip155Rpc: Eip155Rpc }): AssetsNamespaceAdapter => {
   return {
     namespace: EIP155_NAMESPACE,
 
@@ -97,9 +92,9 @@ export const createEip155AssetsAdapter = ({ chainJsonRpc }: { chainJsonRpc: Chai
     async readToken(input) {
       const address = parseTokenAddress(input);
       const [name, symbol, decimals] = await Promise.all([
-        readContract(input.chainRef, address, nameFunction),
-        readContract(input.chainRef, address, symbolFunction),
-        readContract(input.chainRef, address, decimalsFunction),
+        readErc20(eip155Rpc, input.chainRef, address, nameFunction),
+        readErc20(eip155Rpc, input.chainRef, address, symbolFunction),
+        readErc20(eip155Rpc, input.chainRef, address, decimalsFunction),
       ]);
 
       const trimmedSymbol = symbol?.trim() ?? "";
@@ -120,15 +115,12 @@ export const createEip155AssetsAdapter = ({ chainJsonRpc }: { chainJsonRpc: Chai
     },
 
     async getBalances({ network, address, tokens }) {
-      const nativeReading = chainJsonRpc.request<Hex>({
-        chainRef: network.chainRef,
-        method: "eth_getBalance",
-        params: [address, "latest"],
-      });
+      const accountAddress = address as Address.Address;
+      const nativeReading = eip155Rpc.getBalance({ chainRef: network.chainRef, address: accountAddress });
 
       const tokenReadings = tokens.map(async (token) => {
-        const balance = await readContract(token.chainRef, token.address, balanceFunction, [
-          address as Address.Address,
+        const balance = await readErc20(eip155Rpc, token.chainRef, token.address as Address.Address, balanceFunction, [
+          accountAddress,
         ]);
 
         return {
@@ -146,7 +138,7 @@ export const createEip155AssetsAdapter = ({ chainJsonRpc }: { chainJsonRpc: Chai
         {
           assetId: formatNativeAssetId(network.chainRef),
           ...network.nativeCurrency,
-          balance: `${BigInt(nativeBalance)}`,
+          balance: nativeBalance.toString(),
         },
         ...tokenBalances,
       ];

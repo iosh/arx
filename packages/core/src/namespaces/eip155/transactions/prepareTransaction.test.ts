@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createChainJsonRpc } from "../../../chainJsonRpc/ChainJsonRpc.js";
 import type { JsonRpcHttpRequest, JsonRpcHttpTransport } from "../../../chainJsonRpc/JsonRpcHttpTransport.js";
+import { createEip155Rpc } from "../rpc.js";
 import { Eip155PriorityFeeExceedsMaxFeeError, Eip155TransactionInvalidError } from "./errors.js";
 import { createEip155TransactionPreparer } from "./prepareTransaction.js";
 
@@ -15,18 +16,18 @@ const createRpc = (handler: (input: JsonRpcHttpRequest) => unknown | Promise<unk
     transport: { request: request as JsonRpcHttpTransport["request"] },
   });
 
-  return { chainJsonRpc, request };
+  return { eip155Rpc: createEip155Rpc({ chainJsonRpc }), request };
 };
 
 describe("EIP-155 transaction preparation", () => {
   it("fills an EIP-1559 request from the latest block", async () => {
-    const { chainJsonRpc, request } = createRpc(({ method }) => {
+    const { eip155Rpc, request } = createRpc(({ method }) => {
       if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
       if (method === "eth_maxPriorityFeePerGas") return "0x2";
       if (method === "eth_estimateGas") return "0x5208";
       throw new Error(`Unexpected RPC method: ${method}`);
     });
-    const prepare = createEip155TransactionPreparer({ chainJsonRpc });
+    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
     await expect(
       prepare({
@@ -62,7 +63,7 @@ describe("EIP-155 transaction preparation", () => {
           {
             from: FROM,
             to: TO,
-            value: "0x00",
+            value: "0x0",
             data: "0xabcd",
             type: "0x2",
             maxFeePerGas: "0x22",
@@ -75,10 +76,10 @@ describe("EIP-155 transaction preparation", () => {
   });
 
   it("does not query RPC for a complete legacy request", async () => {
-    const { chainJsonRpc, request } = createRpc(({ method }) => {
+    const { eip155Rpc, request } = createRpc(({ method }) => {
       throw new Error(`Unexpected RPC method: ${method}`);
     });
-    const prepare = createEip155TransactionPreparer({ chainJsonRpc });
+    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
     await expect(
       prepare({
@@ -106,12 +107,12 @@ describe("EIP-155 transaction preparation", () => {
   });
 
   it("fills only the missing EIP-1559 fee field", async () => {
-    const { chainJsonRpc, request } = createRpc(({ method }) => {
+    const { eip155Rpc, request } = createRpc(({ method }) => {
       if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
       if (method === "eth_maxPriorityFeePerGas") return "0x2";
       throw new Error(`Unexpected RPC method: ${method}`);
     });
-    const prepare = createEip155TransactionPreparer({ chainJsonRpc });
+    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
     await expect(
       prepare({
@@ -141,11 +142,11 @@ describe("EIP-155 transaction preparation", () => {
   });
 
   it("rejects EIP-1559 fees whose priority exceeds their maximum", async () => {
-    const { chainJsonRpc } = createRpc(({ method }) => {
+    const { eip155Rpc } = createRpc(({ method }) => {
       if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
       throw new Error(`Unexpected RPC method: ${method}`);
     });
-    const prepare = createEip155TransactionPreparer({ chainJsonRpc });
+    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
     await expect(
       prepare({

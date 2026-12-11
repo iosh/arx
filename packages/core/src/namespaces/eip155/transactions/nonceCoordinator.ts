@@ -1,8 +1,8 @@
 import type { Hex } from "ox/Hex";
 import { fromNumber } from "ox/Hex";
-import type { ChainJsonRpc } from "../../../chainJsonRpc/ChainJsonRpc.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
 import type { PendingTransactionRecord } from "../../../transactions/persistence.js";
+import type { Eip155Rpc } from "../rpc.js";
 import type * as Eip155 from "./types.js";
 
 type Eip155NonceInput = Readonly<{
@@ -19,7 +19,7 @@ type Eip155NonceCoordinator = Readonly<{
 }>;
 
 type Eip155NonceCoordinatorOptions = Readonly<{
-  chainJsonRpc: ChainJsonRpc;
+  eip155Rpc: Eip155Rpc;
   listPending(): Promise<readonly PendingTransactionRecord[]>;
 }>;
 
@@ -75,12 +75,12 @@ export const createEip155NonceCoordinator = (params: Eip155NonceCoordinatorOptio
         }
 
         const pendingRecords = await params.listPending();
-        const networkNonce = await params.chainJsonRpc.request<Hex>({
+        const networkNonce = await params.eip155Rpc.getTransactionCount({
           chainRef: input.chainRef,
-          method: "eth_getTransactionCount",
-          params: [input.transaction.from, "pending"],
+          address: input.transaction.from,
+          block: "pending",
         });
-        return use({ ...input.transaction, nonce: getNextNonce(BigInt(networkNonce), pendingRecords, input) });
+        return use({ ...input.transaction, nonce: getNextNonce(networkNonce, pendingRecords, input) });
       });
     },
   };

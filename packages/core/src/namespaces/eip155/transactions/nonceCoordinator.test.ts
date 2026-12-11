@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChainJsonRpc, ChainJsonRpcRequest } from "../../../chainJsonRpc/ChainJsonRpc.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
 import type { PendingTransactionRecord } from "../../../transactions/persistence.js";
+import { createEip155Rpc } from "../rpc.js";
 import { createEip155NonceCoordinator } from "./nonceCoordinator.js";
 import type * as Eip155 from "./types.js";
 
@@ -47,7 +48,7 @@ const createRpc = (nonce: Hex) => {
   const chainJsonRpc: ChainJsonRpc = {
     request: async <TResult>(input: ChainJsonRpcRequest) => (await request(input)) as TResult,
   };
-  return { chainJsonRpc, request };
+  return createEip155Rpc({ chainJsonRpc });
 };
 
 describe("EIP-155 nonce coordination", () => {
@@ -59,9 +60,8 @@ describe("EIP-155 nonce coordination", () => {
       pendingRecord({ transactionId: "other-chain-6", chainRef: OTHER_CHAIN_REF, nonce: "0x6" }),
       pendingRecord({ transactionId: "other-sender-6", from: OTHER_FROM, nonce: "0x6" }),
     ];
-    const { chainJsonRpc } = createRpc("0x5");
     const coordinator = createEip155NonceCoordinator({
-      chainJsonRpc,
+      eip155Rpc: createRpc("0x5"),
       listPending: async () => pending,
     });
     let releaseFirst!: () => void;

@@ -98,21 +98,39 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
           </p>
           <div className="mt-3.5 grid grid-cols-2 gap-2.5">
             {accountGroup && account ? (
-              <Button asChild variant="secondary" className="h-10">
-                <Link
-                  to="/wallet/receive/$accountGroupId/$accountId"
-                  params={{ accountGroupId: accountGroup.accountGroupId, accountId: account.accountId }}
-                  search={{ chainRef: asset.network.chainRef }}
-                >
+              <>
+                <Button asChild variant="secondary" className="h-10">
+                  <Link
+                    to="/wallet/receive/$accountGroupId/$accountId"
+                    params={{ accountGroupId: accountGroup.accountGroupId, accountId: account.accountId }}
+                    search={{ chainRef: asset.network.chainRef }}
+                  >
+                    <ArrowDownLeft aria-hidden="true" />
+                    {t("receive")}
+                  </Link>
+                </Button>
+                {!asset.token && (
+                  <Button asChild variant="secondary" className="h-10">
+                    <Link to="/wallet/send/recipient" search={{ assetId: asset.assetId }}>
+                      <ArrowUpRight aria-hidden="true" />
+                      {t("send")}
+                    </Link>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowDownLeft aria-hidden="true" />
                   {t("receive")}
-                </Link>
-              </Button>
-            ) : (
-              <Button type="button" variant="secondary" className="h-10" disabled>
-                <ArrowDownLeft aria-hidden="true" />
-                {t("receive")}
-              </Button>
+                </Button>
+                {!asset.token && (
+                  <Button type="button" variant="secondary" className="h-10" disabled>
+                    <ArrowUpRight aria-hidden="true" />
+                    {t("send")}
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </section>

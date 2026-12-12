@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowDownLeft, ChevronRight, MoreHorizontal, ShieldAlert } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, MoreHorizontal, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
 
@@ -52,23 +52,37 @@ export function HomePage() {
           />
           <div className="mt-3 grid w-full grid-cols-2 gap-2.5">
             {accountGroup ? (
-              <Button asChild variant="secondary" className="h-10">
-                <Link
-                  to="/wallet/receive/$accountGroupId/$accountId"
-                  params={{
-                    accountGroupId: accountGroup.accountGroupId,
-                    accountId: accountGroup.accounts[0].accountId,
-                  }}
-                >
+              <>
+                <Button asChild variant="secondary" className="h-10">
+                  <Link
+                    to="/wallet/receive/$accountGroupId/$accountId"
+                    params={{
+                      accountGroupId: accountGroup.accountGroupId,
+                      accountId: accountGroup.accounts[0].accountId,
+                    }}
+                  >
+                    <ArrowDownLeft aria-hidden="true" />
+                    {t("receive")}
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary" className="h-10">
+                  <Link to="/wallet/send" search={{ chainRef: selectedNetwork?.chainRef }}>
+                    <ArrowUpRight aria-hidden="true" />
+                    {t("send")}
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowDownLeft aria-hidden="true" />
                   {t("receive")}
-                </Link>
-              </Button>
-            ) : (
-              <Button type="button" variant="secondary" className="h-10" disabled>
-                <ArrowDownLeft aria-hidden="true" />
-                {t("receive")}
-              </Button>
+                </Button>
+                <Button type="button" variant="secondary" className="h-10" disabled>
+                  <ArrowUpRight aria-hidden="true" />
+                  {t("send")}
+                </Button>
+              </>
             )}
           </div>
         </div>

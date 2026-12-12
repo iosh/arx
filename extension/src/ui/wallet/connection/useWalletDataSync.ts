@@ -10,6 +10,7 @@ import { refreshTokenPreviews, refreshTokens } from "../assets/useTokens";
 import { refreshMnemonicSources } from "../keyring/useMnemonicSources";
 import { refreshNetworkRpcConfigurations } from "../networks/useNetworkRpcConfiguration";
 import { networksQueryOptions, refreshNetworks } from "../networks/useNetworks";
+import { refreshTransactions } from "../transactions/transactionQueries";
 import { useWalletEvents } from "./useWalletEvents";
 
 /** Synchronizes UI data once for the document's wallet connection. */
@@ -37,27 +38,37 @@ export function useWalletDataSync(wallet: WalletClient) {
     removeAssetBalances(queryClient, (target) => !chainRefs.has(target.chainRef));
   }, [networks.data, networks.isSuccess, queryClient]);
 
-  useWalletEvents(wallet, ["accountsChanged", "keyringChanged", "networksChanged", "assetsChanged"], (event) => {
-    switch (event.type) {
-      case "accountsChanged":
-        refreshAccounts(queryClient);
-        break;
+  useWalletEvents(
+    wallet,
+    ["accountsChanged", "keyringChanged", "networksChanged", "assetsChanged", "transactionsChanged"],
+    (event) => {
+      switch (event.type) {
+        case "accountsChanged":
+          refreshAccounts(queryClient);
+          break;
 
-      case "keyringChanged":
-        refreshMnemonicSources(queryClient);
-        break;
+        case "keyringChanged":
+          refreshMnemonicSources(queryClient);
+          break;
 
-      case "networksChanged":
-        void invalidateAssetBalances(queryClient, event.chainRefs);
-        refreshNetworks(queryClient);
-        refreshNetworkRpcConfigurations(queryClient, event.chainRefs);
-        refreshTokenPreviews(queryClient, event.chainRefs);
-        break;
+        case "networksChanged":
+          void invalidateAssetBalances(queryClient, event.chainRefs);
+          refreshNetworks(queryClient);
+          refreshNetworkRpcConfigurations(queryClient, event.chainRefs);
+          refreshTokenPreviews(queryClient, event.chainRefs);
+          break;
 
-      case "assetsChanged":
-        void invalidateAssetBalances(queryClient, event.chainRefs);
-        refreshTokens(queryClient);
-        break;
-    }
-  });
+        case "assetsChanged":
+          void invalidateAssetBalances(queryClient, event.chainRefs);
+          refreshTokens(queryClient);
+          break;
+
+        case "transactionsChanged":
+          void refreshTransactions(queryClient, wallet, event.transactionIds).then((chainRefs) => {
+            if (chainRefs.length > 0) void invalidateAssetBalances(queryClient, chainRefs);
+          });
+          break;
+      }
+    },
+  );
 }

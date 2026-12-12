@@ -51,4 +51,17 @@ function InputGroupInput({ className, ...props }: ComponentProps<typeof Input>) 
   );
 }
 
-export { InputGroup, InputGroupAddon, InputGroupInput };
+function InputGroupTextarea({ className, ...props }: ComponentProps<"textarea">) {
+  return (
+    <textarea
+      data-slot="input-group-control"
+      className={cn(
+        "min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-placeholder disabled:cursor-not-allowed",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea };

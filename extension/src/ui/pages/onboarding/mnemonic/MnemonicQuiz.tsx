@@ -1,4 +1,4 @@
-import * as RadioGroup from "@radix-ui/react-radio-group";
+import { RadioGroup } from "radix-ui";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FormErrorAlert } from "@/ui/components/FormErrorAlert";

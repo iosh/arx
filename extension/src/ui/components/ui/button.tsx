@@ -1,6 +1,6 @@
-import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import { Slot } from "radix-ui";
 import type * as React from "react";
 import { Spinner } from "./spinner";
 
@@ -50,7 +50,7 @@ function Button({
     /** Passing a boolean keeps the spinner slot and label position stable. */
     loading?: boolean;
   }) {
-  const Comp = asChild ? Slot : "button";
+  const Comp = asChild ? Slot.Root : "button";
   const withLoading = !asChild && loading !== undefined;
 
   return (

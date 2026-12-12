@@ -1,5 +1,4 @@
 import { type ChainRef, chainIdFromChainRef, type Network } from "@arx/core/wallet";
-import { Portal } from "@radix-ui/react-dropdown-menu";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { Button } from "@/ui/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -43,9 +43,9 @@ export function HomeNetworkFilter({
         </Button>
       </DropdownMenuTrigger>
       {open && (
-        <Portal>
+        <DropdownMenuPortal>
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-overlay" />
-        </Portal>
+        </DropdownMenuPortal>
       )}
       <DropdownMenuContent
         align="end"

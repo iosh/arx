@@ -1,4 +1,4 @@
-import * as RadioGroup from "@radix-ui/react-radio-group";
+import { RadioGroup } from "radix-ui";
 import { type ClipboardEvent, useId } from "react";
 import { type SubmitHandler, type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";

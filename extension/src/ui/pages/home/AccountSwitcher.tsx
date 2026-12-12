@@ -1,5 +1,4 @@
 import type { AccountGroup, AccountGroupId } from "@arx/core/wallet";
-import { Group as DropdownMenuGroup, Portal as DropdownMenuPortal } from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Settings2 } from "lucide-react";
 import { useState } from "react";
@@ -9,7 +8,9 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,

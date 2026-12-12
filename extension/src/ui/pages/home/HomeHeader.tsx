@@ -1,5 +1,4 @@
 import type { AccountGroup } from "@arx/core/wallet";
-import { Portal } from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Lock, Settings } from "lucide-react";
 import { useState } from "react";
@@ -9,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuPortal,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { useLockWallet } from "@/ui/wallet/useWalletMutations";
@@ -36,9 +36,9 @@ export function HomeHeader({ accountGroup }: { accountGroup: AccountGroup | unde
           </Button>
         </DropdownMenuTrigger>
         {menuOpen && (
-          <Portal>
+          <DropdownMenuPortal>
             <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-overlay" />
-          </Portal>
+          </DropdownMenuPortal>
         )}
         <DropdownMenuContent
           align="end"

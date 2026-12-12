@@ -1,5 +1,5 @@
-import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "cn";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
 function SheetContent({ className, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
@@ -31,5 +31,8 @@ function SheetDescription({ className, ...props }: ComponentProps<typeof DialogP
   );
 }
 
-export { Close as SheetClose, Root as Sheet, Trigger as SheetTrigger } from "@radix-ui/react-dialog";
-export { SheetContent, SheetDescription, SheetTitle };
+const Sheet = DialogPrimitive.Root;
+const SheetTrigger = DialogPrimitive.Trigger;
+const SheetClose = DialogPrimitive.Close;
+
+export { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger };

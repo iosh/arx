@@ -1,5 +1,5 @@
-import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "cn";
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
 function AlertDialogContent({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
@@ -38,10 +38,17 @@ function AlertDialogDescription({ className, ...props }: ComponentProps<typeof A
   );
 }
 
+const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
+const AlertDialogAction = AlertDialogPrimitive.Action;
+const AlertDialogCancel = AlertDialogPrimitive.Cancel;
+
 export {
-  Action as AlertDialogAction,
-  Cancel as AlertDialogCancel,
-  Root as AlertDialog,
-  Trigger as AlertDialogTrigger,
-} from "@radix-ui/react-alert-dialog";
-export { AlertDialogContent, AlertDialogDescription, AlertDialogTitle };
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+};

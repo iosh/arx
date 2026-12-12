@@ -1,5 +1,6 @@
 import { ArxBaseError } from "../../../errors.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
+import type { Eip155FeeLevel } from "./fees.js";
 
 export class Eip155CancellationUnavailableError extends ArxBaseError {
   static readonly code = "eip155.transaction.cancellation_unavailable";
@@ -25,10 +26,51 @@ const TRANSACTION_TYPE_LABELS = {
 export class Eip155FeeModelUnsupportedError extends ArxBaseError {
   static readonly code = "eip155.transaction.fee_model_unsupported";
 
-  constructor(chainRef: ChainRef) {
-    super("Network does not support EIP-1559 transaction fees.", {
+  constructor(chainRef: ChainRef, feeMarket: "eip1559" | "legacy" = "eip1559") {
+    const message =
+      feeMarket === "eip1559"
+        ? "Network does not support EIP-1559 transaction fees."
+        : "Legacy fees are unavailable for this network's transfer quote.";
+    super(message, {
       code: Eip155FeeModelUnsupportedError.code,
-      details: { chainRef },
+      details: { chainRef, feeMarket },
+    });
+  }
+}
+
+export class Eip155TransferRecipientInvalidError extends ArxBaseError {
+  static readonly code = "eip155.transaction.transfer_recipient_invalid";
+
+  constructor(to: string) {
+    super("Transfer recipient must be a valid EVM address.", {
+      code: Eip155TransferRecipientInvalidError.code,
+      details: { to },
+    });
+  }
+}
+
+export class Eip155FeeOptionUnavailableError extends ArxBaseError {
+  static readonly code = "eip155.transaction.fee_option_unavailable";
+
+  constructor(input: { chainRef: ChainRef; level: Eip155FeeLevel }) {
+    super(`The "${input.level}" fee level is unavailable on this network.`, {
+      code: Eip155FeeOptionUnavailableError.code,
+      details: input,
+    });
+  }
+}
+
+export class Eip155TransferFeeInvalidError extends ArxBaseError {
+  static readonly code = "eip155.transaction.transfer_fee_invalid";
+
+  constructor(input: {
+    field: "gasLimit" | "gasPrice" | "maxFeePerGas" | "maxPriorityFeePerGas";
+    value: string;
+  }) {
+    const expected = input.field === "gasLimit" ? "a positive" : "an unsigned";
+    super(`${input.field} must be ${expected} decimal integer.`, {
+      code: Eip155TransferFeeInvalidError.code,
+      details: input,
     });
   }
 }

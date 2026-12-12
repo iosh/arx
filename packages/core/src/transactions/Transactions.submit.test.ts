@@ -456,4 +456,31 @@ describe("Transactions.submit", () => {
     expect(fixture.signDigest).not.toHaveBeenCalled();
     expect(fixture.commit).not.toHaveBeenCalled();
   });
+
+  it("persists transfer snapshots on submit and speed-up, but omits them on cancel", async () => {
+    const transfer = {
+      assetId: "eip155:1/native",
+      symbol: "ETH",
+      decimals: 18,
+      amount: "291",
+      to: "0x52908400098527886e0f7030069857d2e4169ee7",
+    } as const;
+
+    const target: Transaction = { ...replacementTarget, transfer };
+    const fixture = createFixture(target);
+
+    const speedUp = await fixture.transactions.prepareReplacement({
+      transactionId: target.transactionId,
+      type: "speed-up",
+    });
+    expect(speedUp.transfer).toEqual(transfer);
+    await fixture.transactions.submit(speedUp);
+    expect(committedRecord(fixture.commit).transfer).toEqual(transfer);
+
+    const cancel = await fixture.transactions.prepareReplacement({
+      transactionId: target.transactionId,
+      type: "cancel",
+    });
+    expect(cancel.transfer).toBeUndefined();
+  });
 });

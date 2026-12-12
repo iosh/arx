@@ -17,7 +17,7 @@ import type {
 export const PERSISTENCE_SCHEMA_VERSION = 1;
 
 const TRANSACTIONS_SCHEMA =
-  "&transactionId, [createdAt+transactionId], [chainRef+createdAt+transactionId], [accountId+createdAt+transactionId], state.status";
+  "&transactionId, [createdAt+transactionId], [chainRef+createdAt+transactionId], [accountId+createdAt+transactionId], [transfer.assetId+createdAt+transactionId], state.status";
 
 export class ArxPersistenceDatabase extends Dexie {
   encryptedVault!: Table<EncryptedVaultRow, string>;

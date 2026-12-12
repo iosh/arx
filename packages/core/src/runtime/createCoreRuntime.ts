@@ -20,6 +20,7 @@ import { eip155KeyringAdapter } from "../namespaces/eip155/keyring.js";
 import { createEip155NetworksAdapter } from "../namespaces/eip155/networks.js";
 import { createEip155Rpc } from "../namespaces/eip155/rpc.js";
 import { createEip155TransactionsAdapter } from "../namespaces/eip155/transactions/adapter.js";
+import { createEip155TransferPreparer } from "../namespaces/eip155/transactions/prepareTransfer.js";
 import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
@@ -33,6 +34,7 @@ import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
 import { systemTime } from "../time.js";
 import type { TransactionsNamespaceAdapters } from "../transactions/namespaceAdapter.js";
 import { createTransactions } from "../transactions/Transactions.js";
+import { createTransferPreparer } from "../transactions/transfer.js";
 import { AutoLockController } from "../wallet/AutoLockController.js";
 import { createAccountKeys } from "../wallet/accountKeys.js";
 import { WalletCoordinator } from "../wallet/WalletCoordinator.js";
@@ -157,6 +159,12 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
       pendingTransactionsReader: input.persistence.readers.transactions,
     }),
   } as const satisfies TransactionsNamespaceAdapters;
+  const prepareTransfer = createTransferPreparer({
+    accounts,
+    networks,
+    assets,
+    adapters: { [EIP155_NAMESPACE]: createEip155TransferPreparer({ eip155Rpc }) },
+  });
   const transactionMonitor = new TransactionMonitor({
     eip155Rpc,
     transactions: input.persistence.readers.transactions,
@@ -236,6 +244,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     dappAuthorization,
     approvals,
     transactions,
+    prepareTransfer,
   });
   const dappConnectionsApi: DappConnectionsApi = {
     openConnection: (input) => {

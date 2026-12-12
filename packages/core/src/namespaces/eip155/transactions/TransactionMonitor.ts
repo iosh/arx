@@ -13,6 +13,7 @@ import {
 import type { TransactionsChanged } from "../../../transactions/Transactions.js";
 import type { TransactionId } from "../../../transactions/types.js";
 import type { Eip155Rpc, Eip155TransactionReceipt } from "../rpc.js";
+import { calculateEip155ReceiptFeePaid } from "./fees.js";
 import { pendingTransactionHash } from "./transactionHash.js";
 import type { BroadcastOutcome, SignedTransaction, TerminalTransactionState } from "./types.js";
 
@@ -173,7 +174,7 @@ export class TransactionMonitor {
         const receipt = await this.#eip155Rpc.getTransactionReceipt({ chainRef, hash });
         if (receipt === undefined) continue;
 
-        const includedState = stateFromReceipt(receipt);
+        const includedState = stateFromReceipt(chainRef, receipt);
         if (includedState) return { transactionId: record.transactionId, includedState };
       } catch (error) {
         if (!isRpcReadFailure(error)) {
@@ -316,16 +317,18 @@ export class TransactionMonitor {
 const samePendingGroup = (checked: PendingNonceGroup, current: PendingNonceGroup | undefined): boolean =>
   checked.length === current?.length && checked.every((tracked, index) => tracked === current[index]);
 
-function stateFromReceipt(receipt: Eip155TransactionReceipt): TerminalTransactionState | undefined {
+function stateFromReceipt(chainRef: ChainRef, receipt: Eip155TransactionReceipt): TerminalTransactionState | undefined {
   const { status, blockHash, blockNumber, transactionIndex, gasUsed, effectiveGasPrice, contractAddress } = receipt;
   if (status === undefined) return;
 
+  const feePaid = calculateEip155ReceiptFeePaid(chainRef, receipt);
   const confirmation = {
     blockHash,
     blockNumber: fromNumber(blockNumber),
     transactionIndex: fromNumber(transactionIndex),
     gasUsed: fromNumber(gasUsed),
     ...(effectiveGasPrice === undefined ? {} : { effectiveGasPrice: fromNumber(effectiveGasPrice) }),
+    ...(feePaid === undefined ? {} : { feePaid: feePaid.toString() }),
     ...(contractAddress === undefined ? {} : { contractAddress }),
   };
   return status === "success"

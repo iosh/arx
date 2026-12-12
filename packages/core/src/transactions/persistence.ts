@@ -43,6 +43,7 @@ export const transactionRecordToTransaction = (record: TransactionRecord): Trans
     ...(record.replacementType === undefined ? {} : { replacementType: record.replacementType }),
     ...(hash === undefined ? {} : { hash }),
     transaction: record.transaction,
+    ...(record.transfer === undefined ? {} : { transfer: record.transfer }),
     state: record.state,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

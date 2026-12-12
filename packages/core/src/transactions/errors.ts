@@ -1,3 +1,4 @@
+import type { AssetId } from "../assets/assetId.js";
 import { ArxBaseError } from "../errors.js";
 import type { TransactionId, TransactionStatus } from "./types.js";
 
@@ -29,6 +30,28 @@ export class TransactionReplacementUnavailableError extends ArxBaseError {
     super(message, {
       code: TransactionReplacementUnavailableError.code,
       details: input,
+    });
+  }
+}
+
+export class TransferAssetNotFoundError extends ArxBaseError {
+  static readonly code = "transaction.transfer_asset_not_found";
+
+  constructor(assetId: AssetId) {
+    super(`Transfer asset "${assetId}" was not found.`, {
+      code: TransferAssetNotFoundError.code,
+      details: { assetId },
+    });
+  }
+}
+
+export class TransferAmountInvalidError extends ArxBaseError {
+  static readonly code = "transaction.transfer_amount_invalid";
+
+  constructor(value: string) {
+    super("Transfer amount must be an unsigned decimal integer in base units.", {
+      code: TransferAmountInvalidError.code,
+      details: { value },
     });
   }
 }

@@ -84,6 +84,7 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
       initiator: { type: "wallet" },
       replacesTransactionId: target.transactionId,
       replacementType: input.type,
+      ...(input.type === "speed-up" && target.transfer !== undefined ? { transfer: target.transfer } : {}),
     };
   },
 
@@ -121,6 +122,7 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
             ...(replacement
               ? { replacesTransactionId: replacement.target.transactionId, replacementType: replacement.type }
               : {}),
+            ...(prepared.transfer === undefined ? {} : { transfer: prepared.transfer }),
             state: { status: "pending" },
             createdAt: now,
             updatedAt: now,

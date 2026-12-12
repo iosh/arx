@@ -7,6 +7,7 @@ import type { Networks } from "../networks/Networks.js";
 import type { CustomNetworkRemoval } from "../networks/removeCustomNetwork.js";
 import type { DappAuthorization } from "../permissions/createDappAuthorization.js";
 import type { Transactions } from "../transactions/Transactions.js";
+import type { TransferPreparer } from "../transactions/transfer.js";
 import type { AutoLockController } from "../wallet/AutoLockController.js";
 import type { WalletCoordinator } from "../wallet/WalletCoordinator.js";
 import { assertWalletUnlocked } from "../wallet/walletStatus.js";
@@ -24,6 +25,7 @@ type CreateWalletApiOptions = Readonly<{
   dappAuthorization: Pick<DappAuthorization, "permissions" | "listUnlockRequests">;
   approvals: Pick<Approvals, "get" | "list" | "approve" | "reject">;
   transactions: Transactions;
+  prepareTransfer: TransferPreparer;
 }>;
 
 export const createWalletApi = ({
@@ -38,6 +40,7 @@ export const createWalletApi = ({
   dappAuthorization: { permissions, listUnlockRequests },
   approvals,
   transactions,
+  prepareTransfer,
 }: CreateWalletApiOptions): WalletApi => ({
   subscribe,
 
@@ -131,6 +134,7 @@ export const createWalletApi = ({
         ...input,
         initiator: { type: "wallet" },
       }),
+    prepareTransfer,
     submit: (prepared) => transactions.submit(prepared),
     prepareReplacement: async (input) => transactions.prepareReplacement(input),
     get: async (transactionId) => transactions.get(transactionId),

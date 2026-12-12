@@ -1,4 +1,5 @@
 import type { AccountId } from "../accounts/accountId.js";
+import type { AssetId } from "../assets/assetId.js";
 import type * as Eip155 from "../namespaces/eip155/transactions/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
 
@@ -9,6 +10,16 @@ export type TransactionInitiator = Readonly<{ type: "wallet" }> | Readonly<{ typ
 export type TransactionReplacementType = "speed-up" | "cancel";
 
 export type Transaction = Eip155.Transaction;
+
+export type TransactionTransfer = Readonly<{
+  assetId: AssetId;
+  symbol: string;
+  decimals: number;
+  /** Unsigned base-unit integer encoded in decimal. */
+  amount: string;
+  /** Canonical recipient address. */
+  to: string;
+}>;
 
 export type TransactionSubmission = Eip155.Submission;
 
@@ -28,6 +39,7 @@ export type TransactionCursor = Readonly<{
 export type TransactionQuery = Readonly<{
   accountId?: AccountId;
   chainRef?: ChainRef;
+  assetId?: AssetId;
   statuses?: readonly TransactionStatus[];
   cursor?: TransactionCursor;
   limit: number;

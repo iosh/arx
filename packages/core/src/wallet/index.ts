@@ -32,6 +32,7 @@ export {
   KeySourceNotFoundError,
 } from "../keyring/errors.js";
 export type { BackupStatus, KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
+export { formatDisplayAddress } from "../namespaces/address.js";
 export {
   Eip155TokenAddressInvalidError,
   Eip155TokenMetadataUnavailableError,
@@ -51,6 +52,25 @@ export type {
   Eip155TypedDataField,
   Eip155TypedDataValue,
 } from "../namespaces/eip155/signingRequest.js";
+export {
+  Eip155FeeModelUnsupportedError,
+  Eip155FeeOptionUnavailableError,
+  Eip155PriorityFeeExceedsMaxFeeError,
+  Eip155TransferFeeInvalidError,
+  Eip155TransferRecipientInvalidError,
+} from "../namespaces/eip155/transactions/errors.js";
+export type { Eip155FeeLevel } from "../namespaces/eip155/transactions/fees.js";
+export type {
+  Eip155PrepareTransferInput,
+  Eip155TransferFeeInput,
+  Eip155TransferFeeQuote,
+  Eip155TransferQuote,
+  Eip1559FeeOption,
+  Eip1559SelectedFee,
+  LegacyFeeOption,
+  LegacySelectedFee,
+} from "../namespaces/eip155/transactions/prepareTransfer.js";
+export type { TransactionConfirmation } from "../namespaces/eip155/transactions/types.js";
 export { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
 export type { ChainRef, ParsedChainRef } from "../networks/chainRef.js";
 export { parseChainRef } from "../networks/chainRef.js";
@@ -99,9 +119,24 @@ export type {
   WalletPermissionsApi,
   WalletTransactionsApi,
 } from "../runtime/WalletApi.js";
-export { TransactionNotFoundError, TransactionReplacementUnavailableError } from "../transactions/errors.js";
-export type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
+export {
+  TransactionNotFoundError,
+  TransactionReplacementUnavailableError,
+  TransferAmountInvalidError,
+  TransferAssetNotFoundError,
+} from "../transactions/errors.js";
+export type {
+  Eip155PreparedTransaction,
+  PreparedTransaction,
+  WalletPrepareTransactionInput,
+} from "../transactions/preparedTransaction.js";
 export type { TransactionsChanged } from "../transactions/Transactions.js";
+export type {
+  PrepareTransferInput,
+  TransferAmountInput,
+  TransferBalanceShortfall,
+  TransferQuote,
+} from "../transactions/transfer.js";
 export type {
   Transaction,
   TransactionCursor,
@@ -112,6 +147,7 @@ export type {
   TransactionReplacementType,
   TransactionStatus,
   TransactionSubmission,
+  TransactionTransfer,
 } from "../transactions/types.js";
 export { getVaultPasswordLength, VAULT_PASSWORD_MIN_LENGTH } from "../vault/passwordPolicy.js";
 export {

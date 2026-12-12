@@ -214,6 +214,39 @@ describe("Dexie transaction history", () => {
     expect(page.transactions.map((record) => record.transactionId)).toEqual(["match"]);
   });
 
+  it("filters and paginates transaction history by transfer assetId", async () => {
+    const persistence = createTestPersistence();
+    const usdc = {
+      assetId: "eip155:1/erc20:0xcccccccccccccccccccccccccccccccccccccccc",
+      symbol: "USDC",
+      decimals: 6,
+      amount: "100",
+      to: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    } as const;
+
+    const records: TransactionRecord[] = [
+      { ...transaction("older", 100), transfer: usdc },
+      { ...transaction("newer", 200), transfer: usdc },
+      { ...transaction("other-asset", 300), transfer: { ...usdc, assetId: "eip155:1/native" } },
+      transaction("no-transfer", 400),
+    ];
+    await persistence.writer.commit(
+      records.map((value): PersistenceChange => ({ persistenceType: "transaction", operation: "put", value })),
+    );
+
+    const first = await persistence.readers.transactions.list({ assetId: usdc.assetId, limit: 1 });
+    expect(first.transactions.map((record) => record.transactionId)).toEqual(["newer"]);
+    assert(first.nextCursor);
+
+    const second = await persistence.readers.transactions.list({
+      assetId: usdc.assetId,
+      cursor: first.nextCursor,
+      limit: 1,
+    });
+    expect(second.transactions.map((record) => record.transactionId)).toEqual(["older"]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
   it("returns hashes and replacement details in history without exposing recovery bytes", async () => {
     const persistence = createTestPersistence();
     const original = transaction("original", 100);

@@ -21,6 +21,7 @@ import type { Permission, PermissionsChanged } from "../permissions/Permissions.
 import type { DappScope } from "../permissions/scope.js";
 import type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
 import type { TransactionsChanged } from "../transactions/Transactions.js";
+import type { PrepareTransferInput, TransferQuote } from "../transactions/transfer.js";
 import type {
   Transaction,
   TransactionId,
@@ -149,6 +150,7 @@ export type WalletApprovalsApi = Readonly<{
 
 export type WalletTransactionsApi = Readonly<{
   prepare(input: WalletPrepareTransactionInput): Promise<PreparedTransaction>;
+  prepareTransfer(input: PrepareTransferInput): Promise<TransferQuote>;
   submit(prepared: PreparedTransaction): Promise<TransactionSubmission>;
   prepareReplacement(input: {
     transactionId: TransactionId;

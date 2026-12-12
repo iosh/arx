@@ -18,6 +18,8 @@ const sortTokens = (tokens: Iterable<Token>): Token[] =>
 export type Assets = Readonly<{
   listTokens(): readonly Token[];
 
+  getToken(assetId: AssetId): Token | null;
+
   previewToken(input: TokenInput): Promise<Token>;
 
   addToken(input: TokenInput): Promise<Token>;
@@ -88,6 +90,8 @@ export const createAssets = ({
 
   return {
     listTokens: () => sortTokens(tokens.values()),
+
+    getToken: (assetId) => tokens.get(assetId) ?? null,
 
     async previewToken(input) {
       getNetwork(input.chainRef);

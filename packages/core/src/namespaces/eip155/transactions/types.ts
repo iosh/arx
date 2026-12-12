@@ -4,7 +4,12 @@ import type { Hex } from "ox/Hex";
 import type { AccountId } from "../../../accounts/accountId.js";
 import type { JsonValue } from "../../../errors.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
-import type { TransactionId, TransactionInitiator, TransactionReplacementType } from "../../../transactions/types.js";
+import type {
+  TransactionId,
+  TransactionInitiator,
+  TransactionReplacementType,
+  TransactionTransfer,
+} from "../../../transactions/types.js";
 
 type TransactionRequestFields = Readonly<{
   to?: Address | null | undefined;
@@ -99,6 +104,8 @@ export type TransactionConfirmation = Readonly<{
   transactionIndex: Hex;
   gasUsed: Hex;
   effectiveGasPrice?: Hex;
+  /** Total fees charged, as an unsigned base-unit integer encoded in decimal. */
+  feePaid?: string;
   contractAddress?: string;
 }>;
 
@@ -151,6 +158,7 @@ export type Transaction = Readonly<{
   /** May be absent for transactions that reached a terminal state before hash persistence. */
   hash?: Hex;
   transaction: SignableTransaction;
+  transfer?: TransactionTransfer;
   state: TransactionState;
   createdAt: number;
   updatedAt: number;

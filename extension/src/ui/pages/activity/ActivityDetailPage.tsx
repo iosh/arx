@@ -1,10 +1,4 @@
-import {
-  formatDisplayAddress,
-  isNativeAssetId,
-  type Network,
-  type Transaction,
-  type TransactionId,
-} from "@arx/core/wallet";
+import { isNativeAssetId, type Network, type Transaction, type TransactionId } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { ArrowUpRight, Ban, Check, CheckCircle2, Copy, HelpCircle, XCircle } from "lucide-react";
@@ -21,6 +15,13 @@ import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { getExplorerTxLink } from "@/ui/utils/url";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import {
+  formatOriginHost,
+  getActivityAmount,
+  getActivityRecipient,
+  getActivityTitle,
+  isDeductedStatus,
+} from "@/ui/wallet/transactions/activityDisplay";
 import { transactionQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 
 export function ActivityDetailPage({
@@ -66,7 +67,8 @@ export function ActivityDetailPage({
 
 type ActivityView = Readonly<{
   title: string;
-  amountText: string;
+  sourceSite: string | null;
+  amountText: string | null;
   isDeducted: boolean;
   summaryNote: string | null;
   displayRecipient: string | null;
@@ -84,21 +86,20 @@ function buildActivityView(
   broadcastUnknown: boolean,
   t: TFunction<"wallet">,
 ): ActivityView {
+  const isDapp = tx.initiator.type === "dapp";
+  const sourceSite = isDapp ? formatOriginHost(tx.initiator.origin) : null;
   const symbol = tx.transfer?.symbol ?? network?.nativeCurrency.symbol ?? "";
   const decimals = tx.transfer?.decimals ?? network?.nativeCurrency.decimals ?? 18;
   const feeSymbol = network?.nativeCurrency.symbol ?? symbol;
   const feeDecimals = network?.nativeCurrency.decimals ?? 18;
 
   const amountValue = tx.transfer ? tx.transfer.amount : BigInt(tx.transaction.value).toString();
-  const formattedAmount = formatBaseUnits(amountValue, decimals);
-  const rawRecipient = tx.transfer?.to ?? tx.transaction.to;
-  const displayRecipient = rawRecipient
-    ? formatDisplayAddress({ namespace: tx.namespace, address: rawRecipient })
-    : null;
-
   const base = {
-    title: symbol ? t("sendAssetTitle", { symbol }) : t("activityDetail"),
-    displayRecipient,
+    title: getActivityTitle(tx, network, t),
+    sourceSite,
+    amountText: getActivityAmount(tx, network),
+    isDeducted: isDeductedStatus(tx.state.status),
+    displayRecipient: getActivityRecipient(tx),
     failureReason: null,
     networkFeeText: null,
     totalCostText: null,
@@ -111,8 +112,6 @@ function buildActivityView(
     case "pending":
       return {
         ...base,
-        amountText: `−${formattedAmount} ${symbol}`,
-        isDeducted: true,
         summaryNote: broadcastUnknown ? t("broadcastUnknownNotice") : null,
         networkFeeText: t("waitingConfirmation"),
         timestamp: tx.createdAt,
@@ -120,11 +119,9 @@ function buildActivityView(
 
     case "confirmed": {
       const { feePaid } = tx.state.confirmation;
-      const isNativeTransfer = tx.transfer ? isNativeAssetId(tx.transfer.assetId) : true;
+      const isNativeTransfer = tx.transfer ? isNativeAssetId(tx.transfer.assetId) : !isDapp;
       return {
         ...base,
-        amountText: `−${formattedAmount} ${symbol}`,
-        isDeducted: true,
         summaryNote: null,
         networkFeeText: feePaid !== undefined ? `${formatBaseUnits(feePaid, feeDecimals)} ${feeSymbol}` : null,
         totalCostText:
@@ -138,8 +135,6 @@ function buildActivityView(
       if (tx.state.failure.type === "broadcast") {
         return {
           ...base,
-          amountText: `${formattedAmount} ${symbol}`,
-          isDeducted: false,
           summaryNote: t("broadcastRejectedSummary"),
           failureReason: tx.state.failure.message.trim() || null,
           hash: null,
@@ -148,8 +143,6 @@ function buildActivityView(
       }
       return {
         ...base,
-        amountText: `${formattedAmount} ${symbol}`,
-        isDeducted: false,
         summaryNote: t("executionFailedSummary"),
         networkFeeText:
           tx.state.failure.inclusion.feePaid !== undefined
@@ -160,16 +153,12 @@ function buildActivityView(
     case "replaced":
       return {
         ...base,
-        amountText: `${formattedAmount} ${symbol}`,
-        isDeducted: false,
         summaryNote: t("replacedSummary"),
       };
 
     case "dropped":
       return {
         ...base,
-        amountText: `${formattedAmount} ${symbol}`,
-        isDeducted: false,
         summaryNote: t("droppedSummary"),
       };
   }
@@ -200,14 +189,23 @@ function ActivityDetailContent({
           <div className="flex flex-col gap-1.5">
             <StatusLine status={tx.state.status} />
 
-            <p
-              dir="ltr"
-              className={`text-3xl leading-10 font-semibold wrap-anywhere ${
-                view.isDeducted ? "text-foreground" : "text-muted-foreground"
-              }`}
-            >
-              {view.amountText}
-            </p>
+            {view.sourceSite && (
+              <p className="text-sm font-medium text-foreground wrap-anywhere">
+                <span className="text-muted-foreground">{t("sourceSite")}: </span>
+                {view.sourceSite}
+              </p>
+            )}
+
+            {view.amountText && (
+              <p
+                dir="ltr"
+                className={`text-3xl leading-10 font-semibold wrap-anywhere ${
+                  view.isDeducted ? "text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {view.amountText}
+              </p>
+            )}
 
             {view.summaryNote && <p className="text-xs leading-4 text-muted-foreground">{view.summaryNote}</p>}
           </div>

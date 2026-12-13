@@ -1,5 +1,6 @@
 import type {
   AccountId,
+  AssetId,
   ChainRef,
   PrepareTransferInput,
   Transaction,
@@ -7,28 +8,68 @@ import type {
   TransactionId,
 } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 
-const transactionKey = ["transaction"] as const;
-const accountTransactionsKey = ["accountTransactions"] as const;
-const PAGE_SIZE = 100;
+const transactionsKey = ["transactions"] as const;
+const detailKey = [...transactionsKey, "detail"] as const;
+const listKey = [...transactionsKey, "list"] as const;
+const pendingKey = [...transactionsKey, "pending"] as const;
+const allKey = [...transactionsKey, "all"] as const;
+
+const FULL_SCAN_PAGE_SIZE = 100;
+const ACTIVITY_PAGE_SIZE = 20;
 
 export function transactionQueryOptions(wallet: WalletClient, transactionId: TransactionId) {
   return queryOptions({
-    queryKey: [...transactionKey, transactionId] as const,
+    queryKey: [...detailKey, transactionId] as const,
     queryFn: () => wallet.transactions.get(transactionId),
+  });
+}
+
+export function activityInfiniteQueryOptions(
+  wallet: WalletClient,
+  filter: Readonly<{ accountId: AccountId; chainRef?: ChainRef; assetId?: AssetId }>,
+) {
+  return infiniteQueryOptions({
+    queryKey: [...listKey, filter] as const,
+    initialPageParam: undefined as TransactionCursor | undefined,
+    queryFn: ({ pageParam }) =>
+      wallet.transactions.list({
+        accountId: filter.accountId,
+        ...(filter.chainRef !== undefined ? { chainRef: filter.chainRef } : {}),
+        ...(filter.assetId !== undefined ? { assetId: filter.assetId } : {}),
+        ...(pageParam !== undefined ? { cursor: pageParam } : {}),
+        limit: ACTIVITY_PAGE_SIZE,
+      }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+export function pendingTransactionsQueryOptions(wallet: WalletClient, accountId: AccountId | undefined) {
+  return queryOptions({
+    queryKey: [...pendingKey, accountId] as const,
+    queryFn: accountId
+      ? async () => {
+          const page = await wallet.transactions.list({
+            accountId,
+            statuses: ["pending"],
+            limit: FULL_SCAN_PAGE_SIZE,
+          });
+          return page.transactions;
+        }
+      : skipToken,
   });
 }
 
 export function allAccountTransactionsQueryOptions(wallet: WalletClient, accountId: AccountId) {
   return queryOptions({
-    queryKey: [...accountTransactionsKey, accountId] as const,
+    queryKey: [...allKey, accountId] as const,
     queryFn: async () => {
       const transactions: Transaction[] = [];
       let cursor: TransactionCursor | undefined;
 
       do {
-        const page = await wallet.transactions.list({ accountId, cursor, limit: PAGE_SIZE });
+        const page = await wallet.transactions.list({ accountId, cursor, limit: FULL_SCAN_PAGE_SIZE });
         transactions.push(...page.transactions);
         cursor = page.nextCursor;
       } while (cursor !== undefined);
@@ -57,14 +98,16 @@ export async function refreshTransactions(
   const missingIds: TransactionId[] = [];
 
   for (const transactionId of transactionIds) {
-    const cached = queryClient.getQueryData<Transaction | null>([...transactionKey, transactionId]);
+    const cached = queryClient.getQueryData<Transaction | null>([...detailKey, transactionId]);
     if (cached) affectedChainRefs.add(cached.chainRef);
     else missingIds.push(transactionId);
 
-    void queryClient.invalidateQueries({ queryKey: [...transactionKey, transactionId], exact: true });
+    void queryClient.invalidateQueries({ queryKey: [...detailKey, transactionId], exact: true });
   }
 
-  void queryClient.invalidateQueries({ queryKey: accountTransactionsKey });
+  void queryClient.invalidateQueries({ queryKey: listKey });
+  void queryClient.invalidateQueries({ queryKey: pendingKey });
+  void queryClient.invalidateQueries({ queryKey: allKey });
 
   if (missingIds.length > 0) {
     const records = await Promise.all(missingIds.map((id) => wallet.transactions.get(id)));

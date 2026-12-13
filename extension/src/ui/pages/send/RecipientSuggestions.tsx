@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
-import { Button } from "@/ui/components/ui/button";
+import { useInfiniteScroll } from "@/ui/hooks/useInfiniteScroll";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatShortHex } from "@/ui/utils/units";
 import type { RecentRecipient } from "@/ui/wallet/transactions/useRecentRecipients";
@@ -28,6 +28,10 @@ export function RecipientSuggestions({
 }>) {
   const { t, i18n } = useTranslation(["wallet", "common"]);
   const visibleRecent = recentRecipients.slice(0, visibleRecentCount);
+  const loadMoreRef = useInfiniteScroll({
+    enabled: recentRecipients.length > visibleRecentCount,
+    onLoadMore: onShowMoreRecent,
+  });
 
   return (
     <>
@@ -73,7 +77,7 @@ export function RecipientSuggestions({
                       {formatShortHex(item.displayAddress)}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {formatDateTime(item.lastSentAt, i18n.language)} · {t("sentTimes", { count: item.count })}
+                      {formatDateTime(item.lastSentAt, i18n.language)}
                     </span>
                   </span>
                 </button>
@@ -82,15 +86,7 @@ export function RecipientSuggestions({
           </ul>
 
           {recentRecipients.length > visibleRecentCount && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onShowMoreRecent}
-              className="mx-auto text-xs text-muted-foreground"
-            >
-              {t("loadMore", { ns: "common" })}
-            </Button>
+            <div key={visibleRecentCount} ref={loadMoreRef} aria-hidden="true" className="h-px" />
           )}
         </section>
       )}

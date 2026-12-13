@@ -24,7 +24,6 @@ import { formatBaseUnits } from "@/ui/utils/units";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { transferQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
-import { useRecentRecipients } from "@/ui/wallet/transactions/useRecentRecipients";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 import { FeeSheet } from "./FeeSheet";
@@ -64,8 +63,6 @@ export function ReviewStep({
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
   const [rejectionMessage, setRejectionMessage] = useState<string | null>(null);
 
-  const recentRecipients = useRecentRecipients(accountId);
-  const sentCount = recentRecipients.find((item) => item.canonicalAddress === to.toLowerCase())?.count ?? 0;
   const displayRecipient = formatDisplayAddress({ namespace: network.namespace, address: to });
 
   const quoteQuery = useQuery(
@@ -215,11 +212,7 @@ export function ReviewStep({
             </div>
 
             <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-              <p className="text-xs text-muted-foreground">
-                {sentCount > 0
-                  ? `${t("recipientAddress")} · ${t("sentTimes", { count: sentCount })}`
-                  : t("recipientAddress")}
-              </p>
+              <p className="text-xs text-muted-foreground">{t("recipientAddress")}</p>
               <div dir="ltr">
                 <GroupedAddress address={displayRecipient} />
               </div>

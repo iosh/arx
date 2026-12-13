@@ -2,7 +2,7 @@ import type { WalletClient } from "@arx/wallet-api/client";
 import { Fragment, type ReactNode, use, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { useHomeNetworkFilter } from "@/ui/hooks/useHomeNetworkFilter";
+import { useHomeView } from "@/ui/hooks/useHomeView";
 import type { WalletConnectionResult } from "./connectWallet";
 import { useWalletActivity } from "./useWalletActivity";
 import { useWalletDataSync } from "./useWalletDataSync";
@@ -43,14 +43,14 @@ function WalletProvider({ wallet, loading, failure, children }: WalletContentPro
 export function WalletLockBoundary({ children }: { children: ReactNode }) {
   const { client: wallet } = useWallet();
   const [lockCount, setLockCount] = useState(0);
-  const setChainRef = useHomeNetworkFilter((state) => state.setChainRef);
+  const resetHomeView = useHomeView((state) => state.reset);
 
   useWalletEvents(wallet, "walletStatusChanged", (event) => {
     // Locking discards page state; unlocking must preserve the pending password submission.
     if (event.status === "locked") {
       // Reset before a following channel response can run the old page's callbacks.
       flushSync(() => {
-        setChainRef(null);
+        resetHomeView();
         // Sonner replays active notifications when its container remounts.
         toast.dismiss();
         setLockCount((current) => current + 1);

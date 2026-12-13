@@ -2,7 +2,7 @@ import type { WalletClient } from "@arx/wallet-api/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { useHomeNetworkFilter } from "@/ui/hooks/useHomeNetworkFilter";
+import { useHomeView } from "@/ui/hooks/useHomeView";
 
 import { accountsQueryOptions, refreshAccounts } from "../accounts/useAccounts";
 import { invalidateAssetBalances, removeAssetBalances } from "../assets/assetBalanceQueries";
@@ -31,9 +31,9 @@ export function useWalletDataSync(wallet: WalletClient) {
     if (!networks.isSuccess) return;
 
     const chainRefs = new Set(networks.data.map((network) => network.chainRef));
-    const filter = useHomeNetworkFilter.getState();
+    const filter = useHomeView.getState();
 
-    if (filter.chainRef && !chainRefs.has(filter.chainRef)) filter.clear(filter.chainRef);
+    if (filter.chainRef && !chainRefs.has(filter.chainRef)) filter.clearNetwork(filter.chainRef);
 
     removeAssetBalances(queryClient, (target) => !chainRefs.has(target.chainRef));
   }, [networks.data, networks.isSuccess, queryClient]);

@@ -1,9 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, MoreHorizontal, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
 
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
+import { ActivityList } from "@/ui/components/activity/ActivityList";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -12,9 +14,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { useHomeNetworkFilter } from "@/ui/hooks/useHomeNetworkFilter";
+import { Spinner } from "@/ui/components/ui/spinner";
+import { useHomeView } from "@/ui/hooks/useHomeView";
 import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
+import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { usePendingMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
+import { pendingTransactionsQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 
 import { AssetRow } from "./AssetRow";
 import { BalanceStatus } from "./BalanceStatus";
@@ -25,10 +30,11 @@ import { useHomeAssets } from "./useHomeAssets";
 export function HomePage() {
   const router = useRouter();
   const { t } = useTranslation("wallet");
+  const { client: wallet } = useWallet();
 
   const { data: accountGroup } = useSelectedAccount();
   const { data: source } = usePendingMnemonicSource(accountGroup);
-  const { chainRef, setChainRef } = useHomeNetworkFilter();
+  const { chainRef, setChainRef, tab, setTab } = useHomeView();
 
   const name = accountGroup ? getAccountName(accountGroup, t) : null;
   const accountId = accountGroup?.accounts[0].accountId;
@@ -37,6 +43,17 @@ export function HomePage() {
     accountId,
     chainRef,
   );
+
+  const pendingQuery = useQuery(pendingTransactionsQueryOptions(wallet, accountId));
+  const pendingTransactions = pendingQuery.data ?? [];
+  const pendingCount = pendingTransactions.length;
+
+  function handleOpenPendingActivity() {
+    if (selectedNetwork && !pendingTransactions.some((tx) => tx.chainRef === selectedNetwork.chainRef)) {
+      setChainRef(null);
+    }
+    setTab("activity");
+  }
 
   return (
     <main className="flex h-full flex-col gap-2.5 px-3.5 font-sans">
@@ -87,7 +104,7 @@ export function HomePage() {
           </div>
         </div>
 
-        {source && (
+        {source ? (
           <a
             href={`${browser.runtime.getURL("/onboarding.html")}#${
               router.buildLocation({
@@ -103,62 +120,124 @@ export function HomePage() {
             <span className="min-w-0 flex-1 wrap-anywhere">{t("backupNotice", { walletName: source.name })}</span>
             <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-warning" />
           </a>
-        )}
+        ) : pendingCount > 0 ? (
+          <button
+            type="button"
+            onClick={handleOpenPendingActivity}
+            className="flex min-h-10 w-full items-center gap-2 bg-secondary px-4 py-2.5 text-left text-xs font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{t("pendingTransactionsNotice", { count: pendingCount })}</span>
+            <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-muted-foreground" />
+          </button>
+        ) : null}
       </section>
 
-      <div className="flex h-9 shrink-0 items-center justify-between gap-3 px-4">
-        <div className="flex h-full items-center gap-1.5">
-          <h2 className="flex h-full items-center border-b-2 border-brand text-base font-semibold">{t("assets")}</h2>
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-4">
+        <div role="tablist" aria-label={t("assets")} className="flex h-full items-center gap-4">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "assets"}
+            onClick={() => setTab("assets")}
+            className={`flex h-full items-center border-b-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              tab === "assets"
+                ? "border-brand font-semibold text-foreground"
+                : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("assets")}
+          </button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-7 text-muted-foreground"
-                aria-label={t("manageAssets")}
-              >
-                <MoreHorizontal aria-hidden="true" className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="rounded-xl bg-card p-1">
-              <DropdownMenuItem asChild>
-                <Link to="/wallet/tokens/add" search={{ chainRef: selectedNetwork?.chainRef }}>
-                  {t("addToken")}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/wallet/tokens">{t("manageTokens")}</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "activity"}
+            onClick={() => setTab("activity")}
+            className={`flex h-full items-center gap-1.5 border-b-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              tab === "activity"
+                ? "border-brand font-semibold text-foreground"
+                : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span>{t("activity")}</span>
+            {pendingCount > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />}
+          </button>
         </div>
 
-        <HomeNetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
+        <div className="flex items-center gap-1">
+          <HomeNetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
+
+          {tab === "assets" && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  aria-label={t("manageAssets")}
+                >
+                  <MoreHorizontal aria-hidden="true" className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="rounded-xl bg-card p-1">
+                <DropdownMenuItem asChild>
+                  <Link to="/wallet/tokens/add" search={{ chainRef: selectedNetwork?.chainRef }}>
+                    {t("addToken")}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/wallet/tokens">{t("manageTokens")}</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
 
-      <section aria-label={t("assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-3.5">
-        {rows.length > 0 && (
-          <ul className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
-            {rows.map((row) => (
-              <AssetRow key={row.assetId} row={row} />
-            ))}
-          </ul>
-        )}
+      {tab === "assets" ? (
+        <section aria-label={t("assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-3.5">
+          {rows.length > 0 && (
+            <ul className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
+              {rows.map((row) => (
+                <AssetRow key={row.assetId} row={row} />
+              ))}
+            </ul>
+          )}
 
-        {catalog.isError && (
-          <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
-            {t("tokenCatalogUnavailable")}
-          </p>
-        )}
+          {catalog.isError && (
+            <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
+              {t("tokenCatalogUnavailable")}
+            </p>
+          )}
 
-        {networkQuery.isError && (
-          <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
-            {t("networkListUnavailable")}
-          </p>
-        )}
-      </section>
+          {networkQuery.isError && (
+            <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
+              {t("networkListUnavailable")}
+            </p>
+          )}
+        </section>
+      ) : (
+        <section aria-label={t("activity")} className="min-h-0 flex-1 overflow-y-auto pb-3.5">
+          {accountId && (
+            <ActivityList
+              accountId={accountId}
+              chainRef={selectedNetwork?.chainRef}
+              networks={networks}
+              showNetworkName={selectedNetwork === undefined}
+              emptyMessage={
+                selectedNetwork
+                  ? t("networkNoActivity", { network: getNetworkLabel(selectedNetwork) })
+                  : t("noActivity")
+              }
+              emptyAction={
+                selectedNetwork ? { label: t("viewAllNetworks"), onClick: () => setChainRef(null) } : undefined
+              }
+            />
+          )}
+        </section>
+      )}
     </main>
   );
 }

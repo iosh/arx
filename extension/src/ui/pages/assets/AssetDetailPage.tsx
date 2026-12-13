@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { ActivityList } from "@/ui/components/activity/ActivityList";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { TokenRemovalSheet } from "@/ui/components/assets/TokenRemovalSheet";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
@@ -132,6 +133,16 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
         </section>
 
         {asset.token && <TokenMetadataCard token={asset.token} network={asset.network} />}
+
+        {account && (
+          <ActivityList
+            accountId={account.accountId}
+            assetId={asset.assetId}
+            networks={[asset.network]}
+            showNetworkName={false}
+            emptyMessage={t("noActivity")}
+          />
+        )}
       </div>
     </>
   );

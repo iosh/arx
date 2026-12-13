@@ -1,113 +1,66 @@
 import {
+  type AccountGroupId,
   type AccountId,
-  type AssetId,
   type Eip155FeeLevel,
   type Eip155TransferFeeInput,
   formatDisplayAddress,
-  formatNativeAssetId,
-  type Network,
   type PreparedTransaction,
   type TransferAmountInput,
+  type TransferQuote,
 } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { ChevronRight, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Alert, AlertDescription } from "@/ui/components/ui/alert";
 import { Button } from "@/ui/components/ui/button";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { formatBaseUnits } from "@/ui/utils/units";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
+import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 import { transferQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 import { useRecentRecipients } from "@/ui/wallet/transactions/useRecentRecipients";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 import { FeeSheet } from "./FeeSheet";
 
-export function ReviewPage({
-  assetId,
-  to,
-  amount,
-  max = false,
-}: Readonly<{
-  assetId: AssetId;
-  to: string;
-  amount?: string;
-  max?: boolean;
-}>) {
-  const { t } = useTranslation("wallet");
-  const selectedAccount = useSelectedAccount();
-  const networksQuery = useNetworks();
-
-  const accountGroup = selectedAccount.data;
-  const { data: mnemonicSource } = useMnemonicSource(accountGroup);
-  const account = accountGroup?.accounts[0];
-
-  if (selectedAccount.isSuccess && !account) return <Navigate to="/wallet" replace />;
-  if (!accountGroup || !account || !networksQuery.isSuccess) {
-    return (
-      <main className="flex h-full flex-col font-sans">
-        <title>{`${t("reviewSend")} · ARX`}</title>
-        <PageHeader title={t("reviewSend")} />
-      </main>
-    );
-  }
-
-  const network = networksQuery.data.find((item) => formatNativeAssetId(item.chainRef) === assetId);
-  if (!network) return <Navigate to="/wallet" replace />;
-
-  const accountName = getAccountName(accountGroup, t);
-  const accountContext = mnemonicSource ? `${mnemonicSource.name} · ${accountName}` : accountName;
-  const amountInput: TransferAmountInput = max ? { type: "max" } : { type: "exact", value: amount ?? "0" };
-
-  return (
-    <main className="flex h-full flex-col font-sans">
-      <ReviewContent
-        accountId={account.accountId}
-        accountName={accountName}
-        assetId={assetId}
-        network={network}
-        to={to}
-        amountInput={amountInput}
-        subtitle={`${getNetworkLabel(network)} · ${accountContext}`}
-      />
-    </main>
-  );
-}
-
-function ReviewContent({
+export function ReviewStep({
+  accountGroupId,
   accountId,
   accountName,
-  assetId,
-  network,
+  asset,
   to,
   amountInput,
+  selectedFee,
   subtitle,
+  onBack,
+  onSelectFee,
 }: Readonly<{
+  accountGroupId: AccountGroupId;
   accountId: AccountId;
   accountName: string;
-  assetId: AssetId;
-  network: Network;
+  asset: ResolvedAsset;
   to: string;
   amountInput: TransferAmountInput;
+  selectedFee: Eip155TransferFeeInput | undefined;
   subtitle: string;
+  onBack: () => void;
+  onSelectFee: (fee: Eip155TransferFeeInput) => void;
 }>) {
   const { t } = useTranslation(["wallet", "common"]);
   const navigate = useNavigate();
   const { client: wallet } = useWallet();
+  const { assetId, network } = asset;
+  const isToken = asset.token !== undefined;
   const { GroupedAddress } = getNamespaceUi(network.namespace);
-  const { symbol, decimals } = network.nativeCurrency;
+  const { symbol: assetSymbol, decimals: assetDecimals } = asset.metadata;
+  const { symbol: feeSymbol, decimals: feeDecimals } = network.nativeCurrency;
 
-  const [selectedFee, setSelectedFee] = useState<Eip155TransferFeeInput | undefined>(undefined);
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
   const [rejectionMessage, setRejectionMessage] = useState<string | null>(null);
 
@@ -136,7 +89,7 @@ function ReviewContent({
 
   function handleSelectFee(nextFee: Eip155TransferFeeInput) {
     setRejectionMessage(null);
-    setSelectedFee(nextFee);
+    onSelectFee(nextFee);
   }
 
   function handleConfirm() {
@@ -162,8 +115,10 @@ function ReviewContent({
   }
 
   const readyQuote = quote?.status === "ready" ? quote : null;
-  const insufficientQuote = quote?.status === "insufficient_balance" ? quote : null;
-  const sendAmount = readyQuote?.sendAmount ?? (amountInput.type === "exact" ? amountInput.value : null);
+  const shortfallAlerts =
+    quote?.status === "insufficient_balance" && !isQuoting ? getBalanceShortfallAlerts(quote, asset, t) : [];
+
+  const sendAmount = resolveSendAmount(quote, amountInput, isToken);
 
   const feeSelected = quote?.fee.selected;
   const feeLabel = feeSelected
@@ -172,15 +127,15 @@ function ReviewContent({
       : t("feeCustom")
     : null;
 
-  const totalCost =
-    readyQuote !== null
+  const nativeTotalCost =
+    !isToken && readyQuote !== null
       ? (BigInt(readyQuote.sendAmount) + BigInt(readyQuote.fee.selected.estimatedFee)).toString()
       : null;
 
   return (
     <>
       <title>{`${t("reviewSend")} · ARX`}</title>
-      <PageHeader title={t("reviewSend")} subtitle={subtitle} />
+      <PageHeader title={t("reviewSend")} subtitle={subtitle} onBack={onBack} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
@@ -211,21 +166,33 @@ function ReviewContent({
             </Alert>
           )}
 
-          {insufficientQuote && !isQuoting && (
-            <Alert variant="destructive" className="shrink-0 rounded-2xl border-0 bg-destructive-subtle px-3.5 py-3">
+          {shortfallAlerts.map((alert) => (
+            <Alert
+              key={alert.key}
+              variant="destructive"
+              className="shrink-0 rounded-2xl border-0 bg-destructive-subtle px-3.5 py-3"
+            >
               <XCircle aria-hidden="true" />
               <AlertDescription className="text-xs leading-4 text-destructive-foreground">
-                {insufficientQuote.maxSendableAmount && BigInt(insufficientQuote.maxSendableAmount) > 0n
-                  ? t("exceedsBalanceWithMax", {
-                      amount: formatBaseUnits(insufficientQuote.maxSendableAmount, decimals),
-                      symbol,
-                    })
-                  : insufficientQuote.maxSendableAmount === "0"
-                    ? t("insufficientBalanceForFee")
-                    : t("exceedsBalance")}
+                <span>
+                  {alert.message}
+                  {alert.showReceiveFeeLink && (
+                    <>
+                      {" "}
+                      <Link
+                        to="/wallet/receive/$accountGroupId/$accountId"
+                        params={{ accountGroupId, accountId }}
+                        search={{ chainRef: network.chainRef }}
+                        className="font-medium text-brand hover:underline"
+                      >
+                        {t("receiveAsset", { symbol: feeSymbol })}
+                      </Link>
+                    </>
+                  )}
+                </span>
               </AlertDescription>
             </Alert>
-          )}
+          ))}
 
           <section
             aria-label={t("send")}
@@ -235,7 +202,7 @@ function ReviewContent({
               <p className="text-xs text-muted-foreground">{t("send")}</p>
               {sendAmount !== null ? (
                 <p dir="ltr" className="text-3xl leading-10 font-semibold wrap-anywhere">
-                  {formatBaseUnits(sendAmount, decimals)} {symbol}
+                  {formatBaseUnits(sendAmount, assetDecimals)} {assetSymbol}
                 </p>
               ) : isQuoting ? (
                 <span
@@ -291,7 +258,7 @@ function ReviewContent({
                       {feeSelected ? (
                         <>
                           <span dir="ltr" className="block font-medium wrap-anywhere">
-                            {formatBaseUnits(feeSelected.estimatedFee, decimals)} {symbol}
+                            {formatBaseUnits(feeSelected.estimatedFee, feeDecimals)} {feeSymbol}
                           </span>
                           {feeLabel && <span className="block text-xs text-muted-foreground">{feeLabel}</span>}
                         </>
@@ -306,12 +273,23 @@ function ReviewContent({
                 </button>
               </div>
 
-              {totalCost !== null && (
-                <div className="flex items-center justify-between gap-4 py-3">
+              {readyQuote !== null && (
+                <div className="flex items-start justify-between gap-4 py-3">
                   <dt className="shrink-0 text-muted-foreground">{t("totalCost")}</dt>
-                  <dd dir="ltr" className="min-w-0 text-right font-semibold wrap-anywhere">
-                    {formatBaseUnits(totalCost, decimals)} {symbol}
-                  </dd>
+                  {nativeTotalCost !== null ? (
+                    <dd dir="ltr" className="min-w-0 text-right font-semibold wrap-anywhere">
+                      {formatBaseUnits(nativeTotalCost, feeDecimals)} {feeSymbol}
+                    </dd>
+                  ) : (
+                    <dd dir="ltr" className="min-w-0 text-right wrap-anywhere">
+                      <span className="block font-semibold">
+                        {formatBaseUnits(readyQuote.sendAmount, assetDecimals)} {assetSymbol}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        + {formatBaseUnits(readyQuote.fee.selected.estimatedFee, feeDecimals)} {feeSymbol}
+                      </span>
+                    </dd>
+                  )}
                 </div>
               )}
             </dl>
@@ -333,14 +311,86 @@ function ReviewContent({
         <FeeSheet
           open={feeSheetOpen}
           feeQuote={quote.fee}
-          symbol={symbol}
-          decimals={decimals}
+          symbol={feeSymbol}
+          decimals={feeDecimals}
           onOpenChange={setFeeSheetOpen}
           onSelectFee={handleSelectFee}
         />
       )}
     </>
   );
+}
+
+type BalanceShortfallAlert = Readonly<{
+  key: "asset" | "fee";
+  message: string;
+  showReceiveFeeLink?: boolean;
+}>;
+
+function getBalanceShortfallAlerts(
+  quote: Extract<TransferQuote, { status: "insufficient_balance" }>,
+  asset: ResolvedAsset,
+  t: TFunction<["wallet", "common"]>,
+): BalanceShortfallAlert[] {
+  const { symbol: assetSymbol, decimals: assetDecimals } = asset.metadata;
+  const { symbol: feeSymbol, decimals: feeDecimals } = asset.network.nativeCurrency;
+
+  if (!asset.token) {
+    if (quote.maxSendableAmount && BigInt(quote.maxSendableAmount) > 0n) {
+      return [
+        {
+          key: "asset",
+          message: t("exceedsBalanceWithMax", {
+            amount: formatBaseUnits(quote.maxSendableAmount, assetDecimals),
+            symbol: assetSymbol,
+          }),
+        },
+      ];
+    }
+
+    return [
+      {
+        key: "asset",
+        message: quote.maxSendableAmount === "0" ? t("insufficientBalanceForFee") : t("exceedsBalance"),
+      },
+    ];
+  }
+
+  const alerts: BalanceShortfallAlert[] = [];
+  const assetShortfall = quote.shortfalls.find((item) => item.assetId === asset.assetId);
+  const feeShortfall = quote.shortfalls.find((item) => item.assetId === quote.feeAssetId);
+
+  if (assetShortfall) {
+    alerts.push({
+      key: "asset",
+      message: quote.maxSendableAmount === "0" ? t("noAvailableBalance") : t("exceedsBalance"),
+    });
+  }
+
+  if (feeShortfall) {
+    alerts.push({
+      key: "fee",
+      message: t("insufficientNativeFeeBalanceWithRequired", {
+        network: getNetworkLabel(asset.network),
+        symbol: feeSymbol,
+        amount: formatBaseUnits(feeShortfall.required, feeDecimals),
+      }),
+      showReceiveFeeLink: true,
+    });
+  }
+
+  return alerts;
+}
+
+function resolveSendAmount(
+  quote: TransferQuote | undefined,
+  amountInput: TransferAmountInput,
+  isToken: boolean,
+): string | null {
+  if (quote?.status === "ready") return quote.sendAmount;
+  if (amountInput.type === "exact") return amountInput.value;
+  if (isToken && quote?.status === "insufficient_balance") return quote.maxSendableAmount ?? null;
+  return null;
 }
 
 export function formatFeeLevelLabel(level: Eip155FeeLevel, t: TFunction<["wallet", "common"]>): string {

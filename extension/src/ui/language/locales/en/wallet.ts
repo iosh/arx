@@ -250,7 +250,12 @@ export const wallet = {
   feeEstimateFailed: "Couldn't estimate network fee.",
   exceedsBalanceWithMax: "Exceeds available balance. Up to {{amount}} {{symbol}} can be sent after network fee.",
   exceedsBalance: "Exceeds available balance.",
+  noAvailableBalance: "No available balance.",
   insufficientBalanceForFee: "Available balance isn't enough to cover the network fee.",
+  insufficientNativeFeeBalance: "Not enough {{symbol}} on {{network}} to cover the network fee.",
+  insufficientNativeFeeBalanceWithRequired:
+    "Not enough {{symbol}} on {{network}} to cover the network fee ({{amount}} {{symbol}} required).",
+  receiveAsset: "Receive {{symbol}}",
   reviewSend: "Review send",
   confirmSend: "Confirm send",
   sending: "Sending…",

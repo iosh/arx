@@ -109,14 +109,12 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
                     {t("receive")}
                   </Link>
                 </Button>
-                {!asset.token && (
-                  <Button asChild variant="secondary" className="h-10">
-                    <Link to="/wallet/send/recipient" search={{ assetId: asset.assetId }}>
-                      <ArrowUpRight aria-hidden="true" />
-                      {t("send")}
-                    </Link>
-                  </Button>
-                )}
+                <Button asChild variant="secondary" className="h-10">
+                  <Link to="/wallet/send" search={{ assetId: asset.assetId }}>
+                    <ArrowUpRight aria-hidden="true" />
+                    {t("send")}
+                  </Link>
+                </Button>
               </>
             ) : (
               <>
@@ -124,12 +122,10 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
                   <ArrowDownLeft aria-hidden="true" />
                   {t("receive")}
                 </Button>
-                {!asset.token && (
-                  <Button type="button" variant="secondary" className="h-10" disabled>
-                    <ArrowUpRight aria-hidden="true" />
-                    {t("send")}
-                  </Button>
-                )}
+                <Button type="button" variant="secondary" className="h-10" disabled>
+                  <ArrowUpRight aria-hidden="true" />
+                  {t("send")}
+                </Button>
               </>
             )}
           </div>

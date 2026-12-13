@@ -1,127 +1,76 @@
-import {
-  type AccountId,
-  type AssetId,
-  formatDisplayAddress,
-  formatNativeAssetId,
-  type Network,
-} from "@arx/core/wallet";
+import { type AccountGroupId, type AccountId, formatDisplayAddress, formatNativeAssetId } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { User, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { formatBaseUnits, formatShortHex, parseDecimalToBaseUnits } from "@/ui/utils/units";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
+import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 
-export function AmountPage({
-  assetId,
-  to,
-  initialAmount,
-  initialMax = false,
-}: Readonly<{
-  assetId: AssetId;
-  to: string;
-  initialAmount?: string;
-  initialMax?: boolean;
-}>) {
-  const { t } = useTranslation("wallet");
-  const selectedAccount = useSelectedAccount();
-  const networksQuery = useNetworks();
-
-  const accountGroup = selectedAccount.data;
-  const { data: mnemonicSource } = useMnemonicSource(accountGroup);
-  const account = accountGroup?.accounts[0];
-
-  if (selectedAccount.isSuccess && !account) return <Navigate to="/wallet" replace />;
-  if (!accountGroup || !account || !networksQuery.isSuccess) {
-    return (
-      <main className="flex h-full flex-col font-sans">
-        <title>{`${t("send")} · ARX`}</title>
-        <PageHeader title={t("send")} />
-      </main>
-    );
-  }
-
-  const network = networksQuery.data.find((item) => formatNativeAssetId(item.chainRef) === assetId);
-  if (!network) return <Navigate to="/wallet" replace />;
-
-  const accountName = getAccountName(accountGroup, t);
-  const accountContext = mnemonicSource ? `${mnemonicSource.name} · ${accountName}` : accountName;
-
-  return (
-    <main className="flex h-full flex-col font-sans">
-      <AmountContent
-        accountId={account.accountId}
-        assetId={assetId}
-        network={network}
-        to={to}
-        subtitle={`${getNetworkLabel(network)} · ${accountContext}`}
-        initialAmount={initialAmount}
-        initialMax={initialMax}
-      />
-    </main>
-  );
-}
-
-function AmountContent({
+export function AmountStep({
+  accountGroupId,
   accountId,
-  assetId,
-  network,
+  asset,
   to,
   subtitle,
+  initialMode,
   initialAmount,
-  initialMax,
+  onBack,
+  onEditRecipient,
+  onContinue,
 }: Readonly<{
+  accountGroupId: AccountGroupId;
   accountId: AccountId;
-  assetId: AssetId;
-  network: Network;
+  asset: ResolvedAsset;
   to: string;
   subtitle: string;
-  initialAmount?: string;
-  initialMax: boolean;
+  initialMode: "exact" | "max";
+  initialAmount: string;
+  onBack: () => void;
+  onEditRecipient: () => void;
+  onContinue: (value: { mode: "exact" | "max"; rawAmount: string; baseUnits: string | null }) => void;
 }>) {
   const { t } = useTranslation(["wallet", "common"]);
-  const navigate = useNavigate();
   const { client: wallet } = useWallet();
 
-  const { symbol, decimals } = network.nativeCurrency;
+  const { assetId, network } = asset;
+  const isToken = asset.token !== undefined;
+  const { symbol, decimals } = asset.metadata;
+  const nativeSymbol = network.nativeCurrency.symbol;
   const title = t("sendAssetTitle", { symbol });
   const displayRecipient = formatDisplayAddress({ namespace: network.namespace, address: to });
 
-  const [mode, setMode] = useState<"exact" | "max">(initialMax ? "max" : "exact");
-  const [rawInput, setRawInput] = useState(initialAmount ?? "");
+  const [mode, setMode] = useState<"exact" | "max">(initialMode);
+  const [rawInput, setRawInput] = useState(initialAmount);
 
   const balances = useQuery(assetBalancesQueryOptions(wallet, { accountId, chainRef: network.chainRef }));
   const availableBalance = balances.data?.find((item) => item.assetId === assetId)?.balance ?? null;
+  const nativeBalance =
+    balances.data?.find((item) => item.assetId === formatNativeAssetId(network.chainRef))?.balance ?? null;
   const formattedAvailable = availableBalance !== null ? formatBaseUnits(availableBalance, decimals) : null;
 
-  const { baseUnits, error } = validateAmount(mode, rawInput, decimals, availableBalance, t);
-  const canContinue = mode === "max" ? error === null : baseUnits !== null && error === null;
+  const { baseUnits, error } = validateAmount(mode, rawInput, decimals, availableBalance, isToken, t);
+  const insufficientNativeFee = isToken && nativeBalance !== null && BigInt(nativeBalance) === 0n;
+  const canContinue =
+    !insufficientNativeFee && (mode === "max" ? error === null : baseUnits !== null && error === null);
   const displayValue = mode === "max" ? (formattedAvailable ?? rawInput) : rawInput;
 
   function handleContinue() {
     if (!canContinue) return;
-
-    void navigate({
-      to: "/wallet/send/review",
-      search: mode === "max" ? { assetId, to, max: true } : { assetId, to, amount: baseUnits ?? undefined },
-    });
+    onContinue({ mode, rawAmount: rawInput, baseUnits });
   }
 
   return (
     <>
       <title>{`${title} · ARX`}</title>
-      <PageHeader title={title} subtitle={subtitle} />
+      <PageHeader title={title} subtitle={subtitle} onBack={onBack} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
@@ -140,7 +89,7 @@ function AmountContent({
             </div>
             <button
               type="button"
-              onClick={() => void navigate({ to: "/wallet/send/recipient", search: { assetId, to } })}
+              onClick={onEditRecipient}
               className="shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-brand outline-none hover:text-brand-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("edit", { ns: "common" })}
@@ -195,7 +144,7 @@ function AmountContent({
             </div>
           </section>
 
-          {mode === "max" && error === null && (
+          {mode === "max" && !isToken && error === null && (
             <p className="px-1 text-xs leading-4 text-muted-foreground">{t("maxAmountHint")}</p>
           )}
 
@@ -203,6 +152,26 @@ function AmountContent({
             <p role="alert" className="flex items-start gap-1.5 px-1 text-xs leading-4 text-destructive-foreground">
               <XCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
               <span>{error}</span>
+            </p>
+          )}
+
+          {insufficientNativeFee && (
+            <p role="alert" className="flex items-start gap-1.5 px-1 text-xs leading-4 text-destructive-foreground">
+              <XCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+              <span>
+                {t("insufficientNativeFeeBalance", {
+                  network: getNetworkLabel(network),
+                  symbol: nativeSymbol,
+                })}{" "}
+                <Link
+                  to="/wallet/receive/$accountGroupId/$accountId"
+                  params={{ accountGroupId, accountId }}
+                  search={{ chainRef: network.chainRef }}
+                  className="font-medium text-brand hover:underline"
+                >
+                  {t("receiveAsset", { symbol: nativeSymbol })}
+                </Link>
+              </span>
             </p>
           )}
         </div>
@@ -220,10 +189,16 @@ function validateAmount(
   rawInput: string,
   decimals: number,
   availableBalance: string | null,
+  isToken: boolean,
   t: TFunction<["wallet", "common"]>,
 ): { baseUnits: string | null; error: string | null } {
   if (mode === "max") {
-    const error = availableBalance !== null && BigInt(availableBalance) === 0n ? t("insufficientBalanceForFee") : null;
+    const error =
+      availableBalance !== null && BigInt(availableBalance) === 0n
+        ? isToken
+          ? t("noAvailableBalance")
+          : t("insufficientBalanceForFee")
+        : null;
     return { baseUnits: null, error };
   }
 

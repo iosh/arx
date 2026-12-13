@@ -8,7 +8,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/ui/components/ui/
 import { formatBaseUnits } from "@/ui/utils/units";
 
 import { AdvancedFeeForm } from "./AdvancedFeeForm";
-import { formatFeeLevelLabel } from "./ReviewPage";
+import { formatFeeLevelLabel } from "./ReviewStep";
 
 export function FeeSheet({
   open,

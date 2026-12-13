@@ -243,7 +243,12 @@ export const wallet = {
   feeEstimateFailed: "无法估算网络费。",
   exceedsBalanceWithMax: "超出可用余额。扣除网络费后最多可发送 {{amount}} {{symbol}}。",
   exceedsBalance: "超出可用余额。",
+  noAvailableBalance: "暂无可用余额。",
   insufficientBalanceForFee: "可用余额不足以支付网络费。",
+  insufficientNativeFeeBalance: "{{network}} 上的 {{symbol}} 不足以支付网络费。",
+  insufficientNativeFeeBalanceWithRequired:
+    "{{network}} 上的 {{symbol}} 不足以支付网络费（需 {{amount}} {{symbol}}）。",
+  receiveAsset: "接收 {{symbol}}",
   reviewSend: "确认发送",
   confirmSend: "确认发送",
   sending: "正在发送…",

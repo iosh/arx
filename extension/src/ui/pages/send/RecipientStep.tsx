@@ -1,19 +1,10 @@
-import {
-  type AccountGroup,
-  type AccountId,
-  type AssetId,
-  formatDisplayAddress,
-  formatNativeAssetId,
-  type Network,
-} from "@arx/core/wallet";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { type AccountGroup, type AccountId, formatDisplayAddress, type Token } from "@arx/core/wallet";
 import { AlertTriangle, Info, X, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -21,78 +12,35 @@ import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/ui/components
 import { getNamespaceUi } from "@/ui/namespaces";
 import { parseEvmAddress } from "@/ui/namespaces/eip155/address";
 import { formatShortHex } from "@/ui/utils/units";
-import { useSelectedAccount, useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { type RecentRecipient, useRecentRecipients } from "@/ui/wallet/transactions/useRecentRecipients";
 
 import { type OwnAccountItem, RecipientSuggestions } from "./RecipientSuggestions";
 
 const RECENT_PAGE_SIZE = 10;
 
-export function RecipientPage({
-  assetId,
-  initialTo,
-}: Readonly<{
-  assetId: AssetId;
-  initialTo?: string;
-}>) {
-  const { t } = useTranslation("wallet");
-  const selectedAccount = useSelectedAccount();
-  const networksQuery = useNetworks();
-
-  const accountGroup = selectedAccount.data;
-  const { data: mnemonicSource } = useMnemonicSource(accountGroup);
-  const account = accountGroup?.accounts[0];
-
-  if (selectedAccount.isSuccess && !account) return <Navigate to="/wallet" replace />;
-  if (!accountGroup || !account || !networksQuery.isSuccess) {
-    return (
-      <main className="flex h-full flex-col font-sans">
-        <title>{`${t("send")} · ARX`}</title>
-        <PageHeader title={t("send")} />
-      </main>
-    );
-  }
-
-  const network = networksQuery.data.find((item) => formatNativeAssetId(item.chainRef) === assetId);
-  if (!network) return <Navigate to="/wallet" replace />;
-
-  const accountName = getAccountName(accountGroup, t);
-  const accountContext = mnemonicSource ? `${mnemonicSource.name} · ${accountName}` : accountName;
-
-  return (
-    <main className="flex h-full flex-col font-sans">
-      <RecipientContent
-        accountId={account.accountId}
-        assetId={assetId}
-        network={network}
-        subtitle={`${getNetworkLabel(network)} · ${accountContext}`}
-        initialTo={initialTo}
-      />
-    </main>
-  );
-}
-
-function RecipientContent({
+export function RecipientStep({
   accountId,
-  assetId,
-  network,
+  asset,
+  tokens,
   subtitle,
   initialTo,
+  onBack,
+  onContinue,
 }: Readonly<{
   accountId: AccountId;
-  assetId: AssetId;
-  network: Network;
+  asset: ResolvedAsset;
+  tokens: readonly Token[];
   subtitle: string;
   initialTo?: string;
+  onBack?: () => void;
+  onContinue: (canonicalAddress: string) => void;
 }>) {
   const { t } = useTranslation(["wallet", "common"]);
-  const navigate = useNavigate();
   const visibleAccounts = useVisibleAccounts();
-  const tokensQuery = useTokens();
   const recentRecipients = useRecentRecipients(accountId);
+  const { network } = asset;
   const { GroupedAddress } = getNamespaceUi(network.namespace);
 
   const [rawInput, setRawInput] = useState(() =>
@@ -101,7 +49,7 @@ function RecipientContent({
   const [similarConfirmed, setSimilarConfirmed] = useState(false);
   const [visibleRecentCount, setVisibleRecentCount] = useState(RECENT_PAGE_SIZE);
 
-  const title = t("sendAssetTitle", { symbol: network.nativeCurrency.symbol });
+  const title = t("sendAssetTitle", { symbol: asset.metadata.symbol });
   const trimmed = rawInput.trim();
   const parsed = trimmed ? parseEvmAddress(trimmed) : null;
   const isInvalid = trimmed.length > 0 && parsed === null;
@@ -115,7 +63,7 @@ function RecipientContent({
 
   const isTokenContract =
     parsed !== null &&
-    (tokensQuery.data ?? []).some(
+    tokens.some(
       (token) => token.chainRef === network.chainRef && token.address.toLowerCase() === parsed.canonicalAddress,
     );
 
@@ -137,7 +85,7 @@ function RecipientContent({
   }
 
   function proceed(canonicalAddress: string) {
-    void navigate({ to: "/wallet/send/amount", search: { assetId, to: canonicalAddress } });
+    onContinue(canonicalAddress);
   }
 
   async function handlePaste() {
@@ -152,7 +100,7 @@ function RecipientContent({
   return (
     <>
       <title>{`${title} · ARX`}</title>
-      <PageHeader title={title} subtitle={subtitle} />
+      <PageHeader title={title} subtitle={subtitle} onBack={onBack} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">

@@ -1,11 +1,16 @@
-import { type AccountId, type ChainRef, formatNativeAssetId, type Network } from "@arx/core/wallet";
+import {
+  type AccountId,
+  type AssetId,
+  type ChainRef,
+  formatNativeAssetId,
+  type Network,
+  type Token,
+} from "@arx/core/wallet";
 import { useQueries } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
 import { Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
@@ -13,61 +18,26 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui
 import { HomeNetworkFilter } from "@/ui/pages/home/HomeNetworkFilter";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatBaseUnits } from "@/ui/utils/units";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
 import { getAssetBalanceDisplay } from "@/ui/wallet/assets/assetBalanceDisplay";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 
-export function SelectAssetPage({ initialChainRef }: Readonly<{ initialChainRef?: ChainRef }>) {
-  const { t } = useTranslation("wallet");
-  const selectedAccount = useSelectedAccount();
-  const networksQuery = useNetworks();
-
-  const accountGroup = selectedAccount.data;
-  const { data: mnemonicSource } = useMnemonicSource(accountGroup);
-  const account = accountGroup?.accounts[0];
-
-  if (selectedAccount.isSuccess && !account) return <Navigate to="/wallet" replace />;
-  if (!accountGroup || !account || !networksQuery.isSuccess) {
-    return (
-      <main className="flex h-full flex-col font-sans">
-        <title>{`${t("selectAsset")} · ARX`}</title>
-        <PageHeader title={t("selectAsset")} />
-      </main>
-    );
-  }
-
-  const accountName = getAccountName(accountGroup, t);
-  const subtitle = mnemonicSource ? `${mnemonicSource.name} · ${accountName}` : accountName;
-  const networks = networksQuery.data.filter((network) => network.namespace === account.namespace);
-
-  return (
-    <main className="flex h-full flex-col font-sans">
-      <SelectAssetContent
-        accountId={account.accountId}
-        subtitle={subtitle}
-        networks={networks}
-        initialChainRef={initialChainRef}
-      />
-    </main>
-  );
-}
-
-function SelectAssetContent({
+export function SelectAssetStep({
   accountId,
   subtitle,
   networks,
+  tokens,
   initialChainRef,
+  onSelectAsset,
 }: Readonly<{
   accountId: AccountId;
   subtitle: string;
   networks: readonly Network[];
+  tokens: readonly Token[];
   initialChainRef?: ChainRef;
+  onSelectAsset: (assetId: AssetId) => void;
 }>) {
   const { t, i18n } = useTranslation("wallet");
-  const navigate = useNavigate();
   const { client: wallet } = useWallet();
 
   const [search, setSearch] = useState("");
@@ -82,32 +52,55 @@ function SelectAssetContent({
     ),
   });
 
+  const tokensByNetwork = new Map<ChainRef, Token[]>();
+  for (const token of tokens) {
+    const list = tokensByNetwork.get(token.chainRef);
+    if (list) list.push(token);
+    else tokensByNetwork.set(token.chainRef, [token]);
+  }
+
   const query = search.trim().toLowerCase();
 
   const rows = scopedNetworks.flatMap((network, index) => {
     const balanceQuery = balances[index];
-    const assetId = formatNativeAssetId(network.chainRef);
-    const cached = balanceQuery?.data?.find((item) => item.assetId === assetId);
-    const { name, reading } = getAssetBalanceDisplay(network.nativeCurrency, cached);
+    const readings = new Map(balanceQuery?.data?.map((item) => [item.assetId, item]));
     const networkLabel = getNetworkLabel(network);
+    const assets = [
+      { assetId: formatNativeAssetId(network.chainRef), ...network.nativeCurrency },
+      ...(tokensByNetwork.get(network.chainRef) ?? []),
+    ];
 
-    if (query) {
-      const haystacks = [name, network.nativeCurrency.symbol, networkLabel, network.name].map((v) => v.toLowerCase());
-      if (!haystacks.some((item) => item.includes(query))) return [];
-    }
+    return assets.flatMap((asset) => {
+      const { name, reading } = getAssetBalanceDisplay(asset, readings.get(asset.assetId));
 
-    let warning: string | undefined;
-    if (balanceQuery?.isError && !balanceQuery.isFetching) {
-      warning =
-        reading && reading.balance !== null
-          ? t("networkBalanceCached", {
-              network: networkLabel,
-              time: formatDateTime(balanceQuery.dataUpdatedAt, i18n.language),
-            })
-          : t("networkBalanceUnavailable", { network: networkLabel });
-    }
+      if (query) {
+        const haystacks = [name, asset.symbol, networkLabel, network.name].map((v) => v.toLowerCase());
+        if (!haystacks.some((item) => item.includes(query))) return [];
+      }
 
-    return [{ assetId, name, network, networkLabel, reading, isFetching: balanceQuery?.isFetching ?? false, warning }];
+      let warning: string | undefined;
+      if (balanceQuery?.isError && !balanceQuery.isFetching) {
+        warning =
+          reading && reading.balance !== null
+            ? t("networkBalanceCached", {
+                network: networkLabel,
+                time: formatDateTime(balanceQuery.dataUpdatedAt, i18n.language),
+              })
+            : t("networkBalanceUnavailable", { network: networkLabel });
+      }
+
+      return [
+        {
+          assetId: asset.assetId,
+          name,
+          network,
+          networkLabel,
+          reading,
+          isFetching: balanceQuery?.isFetching ?? false,
+          warning,
+        },
+      ];
+    });
   });
 
   return (
@@ -139,7 +132,7 @@ function SelectAssetContent({
                 <li key={row.assetId} className="border-b border-border last:border-b-0">
                   <button
                     type="button"
-                    onClick={() => void navigate({ to: "/wallet/send/recipient", search: { assetId: row.assetId } })}
+                    onClick={() => onSelectAsset(row.assetId)}
                     className="grid min-h-14 w-full grid-cols-[2rem_minmax(5rem,1fr)_minmax(0,max-content)] items-center gap-3 px-3.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <AssetAvatar name={row.name} />

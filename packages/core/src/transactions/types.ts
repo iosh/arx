@@ -2,6 +2,8 @@ import type { AccountId } from "../accounts/accountId.js";
 import type { AssetId } from "../assets/assetId.js";
 import type * as Eip155 from "../namespaces/eip155/transactions/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
+import type { PreparedTransaction } from "./preparedTransaction.js";
+import type { TransferBalanceShortfall } from "./transfer.js";
 
 export type TransactionId = string;
 
@@ -31,6 +33,33 @@ export type TransactionBroadcastOutcome = Eip155.BroadcastOutcome;
 
 export type TransactionStatus = Transaction["state"]["status"];
 
+export type TransactionReplacementState = "none" | "speeding-up" | "cancelling";
+
+export type TransactionReplacementStatus = Readonly<{
+  state: TransactionReplacementState;
+  pendingAheadCount: number;
+  canSpeedUp: boolean;
+  canCancel: boolean;
+}>;
+
+export type TransactionReplacementQuote =
+  | Readonly<{
+      status: "ready";
+      prepared: PreparedTransaction;
+      /** Estimated fee in native currency base units (decimal string). */
+      estimatedFee: string;
+      /** Maximum fee reserve in native currency base units (decimal string). */
+      feeReserve: string;
+    }>
+  | Readonly<{
+      status: "insufficient_balance";
+      /** Estimated fee in native currency base units (decimal string). */
+      estimatedFee: string;
+      /** Maximum fee reserve in native currency base units (decimal string). */
+      feeReserve: string;
+      shortfall: TransferBalanceShortfall;
+    }>;
+
 export type TransactionCursor = Readonly<{
   createdAt: number;
   transactionId: TransactionId;
@@ -41,6 +70,7 @@ export type TransactionQuery = Readonly<{
   chainRef?: ChainRef;
   assetId?: AssetId;
   statuses?: readonly TransactionStatus[];
+  excludeReplacements?: boolean;
   cursor?: TransactionCursor;
   limit: number;
 }>;

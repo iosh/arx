@@ -1,7 +1,15 @@
-import { isNativeAssetId, type Network, type Transaction, type TransactionId } from "@arx/core/wallet";
+import {
+  isNativeAssetId,
+  type Network,
+  type Transaction,
+  type TransactionId,
+  type TransactionReplacementStatus,
+  type TransactionReplacementType,
+} from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { ArrowUpRight, Ban, Check, CheckCircle2, Copy, HelpCircle, XCircle } from "lucide-react";
+import { ArrowUpRight, Ban, Check, CheckCircle2, Copy, HelpCircle, XCircle, Zap } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
@@ -10,6 +18,7 @@ import { Button } from "@/ui/components/ui/button";
 import { Spinner } from "@/ui/components/ui/spinner";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { ReplacementSheet } from "@/ui/pages/activity/ReplacementSheet";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { getExplorerTxLink } from "@/ui/utils/url";
@@ -22,7 +31,22 @@ import {
   getActivityTitle,
   isDeductedStatus,
 } from "@/ui/wallet/transactions/activityDisplay";
-import { transactionQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
+import { replacementStatusQueryOptions, transactionQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
+
+type DetailDisplayStatus =
+  | "pending"
+  | "speeding-up"
+  | "cancelling"
+  | "confirmed"
+  | "cancelled"
+  | "failed"
+  | "replaced"
+  | "dropped";
+
+type SheetDraft = Readonly<{
+  type: TransactionReplacementType;
+  isAcceleratingCancel: boolean;
+}>;
 
 export function ActivityDetailPage({
   transactionId,
@@ -38,6 +62,10 @@ export function ActivityDetailPage({
 
   const tx = txQuery.data;
   const network = tx ? networksQuery.data?.find((item) => item.chainRef === tx.chainRef) : undefined;
+
+  const replacementStatusQuery = useQuery(
+    replacementStatusQueryOptions(wallet, tx?.state.status === "pending" ? tx.transactionId : undefined),
+  );
 
   if (txQuery.isSuccess && !tx) {
     return (
@@ -60,16 +88,23 @@ export function ActivityDetailPage({
 
   return (
     <main className="flex h-full flex-col font-sans">
-      <ActivityDetailContent tx={tx} network={network} broadcastUnknown={broadcastUnknown} />
+      <ActivityDetailContent
+        tx={tx}
+        replacementStatus={replacementStatusQuery.data ?? undefined}
+        network={network}
+        broadcastUnknown={broadcastUnknown}
+      />
     </main>
   );
 }
 
 type ActivityView = Readonly<{
   title: string;
+  displayStatus: DetailDisplayStatus;
   sourceSite: string | null;
   amountText: string | null;
   isDeducted: boolean;
+  isActive: boolean;
   summaryNote: string | null;
   displayRecipient: string | null;
   failureReason: string | null;
@@ -80,12 +115,36 @@ type ActivityView = Readonly<{
   explorerLink: Readonly<{ href: string; name: string }> | null;
 }>;
 
+function getDetailStatus(
+  tx: Transaction,
+  replacementStatus: TransactionReplacementStatus | undefined,
+): DetailDisplayStatus {
+  if (tx.state.status === "pending") {
+    if (replacementStatus) {
+      return replacementStatus.state === "none" ? "pending" : replacementStatus.state;
+    }
+    if (tx.resolution?.status === "speeding-up" || tx.resolution?.status === "cancelling") {
+      return tx.resolution.status;
+    }
+    return "pending";
+  }
+
+  if (tx.resolution?.status === "cancelled") return "cancelled";
+
+  return tx.state.status;
+}
+
 function buildActivityView(
   tx: Transaction,
+  replacementStatus: TransactionReplacementStatus | undefined,
   network: Network | undefined,
   broadcastUnknown: boolean,
   t: TFunction<"wallet">,
 ): ActivityView {
+  const displayStatus = getDetailStatus(tx, replacementStatus);
+  const isActive = tx.state.status === "pending";
+  const isDeducted = isDeductedStatus(tx.state.status);
+
   const isDapp = tx.initiator.type === "dapp";
   const sourceSite = isDapp ? formatOriginHost(tx.initiator.origin) : null;
   const symbol = tx.transfer?.symbol ?? network?.nativeCurrency.symbol ?? "";
@@ -96,9 +155,11 @@ function buildActivityView(
   const amountValue = tx.transfer ? tx.transfer.amount : BigInt(tx.transaction.value).toString();
   const base = {
     title: getActivityTitle(tx, network, t),
+    displayStatus,
     sourceSite,
     amountText: getActivityAmount(tx, network),
-    isDeducted: isDeductedStatus(tx.state.status),
+    isDeducted,
+    isActive,
     displayRecipient: getActivityRecipient(tx),
     failureReason: null,
     networkFeeText: null,
@@ -108,17 +169,19 @@ function buildActivityView(
     explorerLink: getExplorerTxLink(network, tx.hash),
   };
 
-  switch (tx.state.status) {
+  switch (displayStatus) {
     case "pending":
+    case "speeding-up":
+    case "cancelling":
       return {
         ...base,
-        summaryNote: broadcastUnknown ? t("broadcastUnknownNotice") : null,
+        summaryNote: broadcastUnknown && displayStatus === "pending" ? t("broadcastUnknownNotice") : null,
         networkFeeText: t("waitingConfirmation"),
         timestamp: tx.createdAt,
       };
 
     case "confirmed": {
-      const { feePaid } = tx.state.confirmation;
+      const feePaid = tx.state.status === "confirmed" ? tx.state.confirmation.feePaid : undefined;
       const isNativeTransfer = tx.transfer ? isNativeAssetId(tx.transfer.assetId) : !isDapp;
       return {
         ...base,
@@ -131,8 +194,17 @@ function buildActivityView(
       };
     }
 
+    case "cancelled": {
+      const feePaid = tx.resolution?.status === "cancelled" ? tx.resolution.confirmation.feePaid : undefined;
+      return {
+        ...base,
+        summaryNote: t("cancelledSummary"),
+        networkFeeText: feePaid !== undefined ? `${formatBaseUnits(feePaid, feeDecimals)} ${feeSymbol}` : null,
+      };
+    }
+
     case "failed":
-      if (tx.state.failure.type === "broadcast") {
+      if (tx.state.status === "failed" && tx.state.failure.type === "broadcast") {
         return {
           ...base,
           summaryNote: t("broadcastRejectedSummary"),
@@ -145,6 +217,8 @@ function buildActivityView(
         ...base,
         summaryNote: t("executionFailedSummary"),
         networkFeeText:
+          tx.state.status === "failed" &&
+          tx.state.failure.type === "execution" &&
           tx.state.failure.inclusion.feePaid !== undefined
             ? `${formatBaseUnits(tx.state.failure.inclusion.feePaid, feeDecimals)} ${feeSymbol}`
             : null,
@@ -166,18 +240,27 @@ function buildActivityView(
 
 function ActivityDetailContent({
   tx,
+  replacementStatus,
   network,
   broadcastUnknown,
 }: Readonly<{
   tx: Transaction;
+  replacementStatus: TransactionReplacementStatus | undefined;
   network: Network | undefined;
   broadcastUnknown: boolean;
 }>) {
   const { t, i18n } = useTranslation("wallet");
   const recipientClipboard = useCopyToClipboard();
   const hashClipboard = useCopyToClipboard();
+  const [sheetDraft, setSheetDraft] = useState<SheetDraft | null>(null);
+
   const { GroupedAddress } = getNamespaceUi(tx.namespace);
-  const view = buildActivityView(tx, network, broadcastUnknown, t);
+  const view = buildActivityView(tx, replacementStatus, network, broadcastUnknown, t);
+  const isCancelling = view.displayStatus === "cancelling";
+  const pendingAheadCount = replacementStatus?.pendingAheadCount ?? 0;
+  const canCancel = Boolean(replacementStatus?.canCancel);
+  const canSpeedUp = Boolean(replacementStatus?.canSpeedUp);
+  const showActions = view.isActive && (canCancel || canSpeedUp);
 
   return (
     <>
@@ -187,7 +270,7 @@ function ActivityDetailContent({
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pb-4">
         <section className="flex shrink-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]">
           <div className="flex flex-col gap-1.5">
-            <StatusLine status={tx.state.status} />
+            <StatusLine status={view.displayStatus} />
 
             {view.sourceSite && (
               <p className="text-sm font-medium text-foreground wrap-anywhere">
@@ -255,9 +338,9 @@ function ActivityDetailContent({
               <div className="flex items-center justify-between gap-4 py-3">
                 <dt className="shrink-0 text-muted-foreground">{t("networkFee")}</dt>
                 <dd
-                  dir={tx.state.status === "pending" ? undefined : "ltr"}
+                  dir={view.isActive ? undefined : "ltr"}
                   className={`min-w-0 text-right font-medium wrap-anywhere ${
-                    tx.state.status === "pending" ? "text-muted-foreground" : ""
+                    view.isActive ? "text-muted-foreground" : ""
                   }`}
                 >
                   {view.networkFeeText}
@@ -322,6 +405,12 @@ function ActivityDetailContent({
           </dl>
         </section>
 
+        {view.isActive && pendingAheadCount > 0 && (
+          <p className="px-1 text-xs leading-4 text-muted-foreground">
+            {t("pendingAheadNotice", { count: pendingAheadCount })}
+          </p>
+        )}
+
         {view.explorerLink && (
           <a
             href={view.explorerLink.href}
@@ -334,11 +423,50 @@ function ActivityDetailContent({
           </a>
         )}
       </div>
+
+      {showActions && (
+        <div className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-4">
+          {canCancel && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="flex-1"
+              onClick={() => setSheetDraft({ type: "cancel", isAcceleratingCancel: false })}
+            >
+              <Ban aria-hidden="true" className="size-4" />
+              {t("cancelTransactionAction")}
+            </Button>
+          )}
+          {canSpeedUp && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="flex-1"
+              onClick={() => setSheetDraft({ type: "speed-up", isAcceleratingCancel: isCancelling })}
+            >
+              <Zap aria-hidden="true" className="size-4" />
+              {isCancelling ? t("speedUpCancelAction") : t("speedUpAction")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {sheetDraft && view.isActive && (
+        <ReplacementSheet
+          transactionId={tx.transactionId}
+          network={network}
+          type={sheetDraft.type}
+          isAcceleratingCancel={sheetDraft.isAcceleratingCancel}
+          onClose={() => setSheetDraft(null)}
+        />
+      )}
     </>
   );
 }
 
-function StatusLine({ status }: Readonly<{ status: Transaction["state"]["status"] }>) {
+function StatusLine({ status }: Readonly<{ status: DetailDisplayStatus }>) {
   const { t } = useTranslation("wallet");
 
   switch (status) {
@@ -350,11 +478,35 @@ function StatusLine({ status }: Readonly<{ status: Transaction["state"]["status"
         </p>
       );
 
+    case "speeding-up":
+      return (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Spinner aria-hidden="true" className="size-3.5" />
+          <span>{t("statusSpeedingUp")}</span>
+        </p>
+      );
+
+    case "cancelling":
+      return (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Spinner aria-hidden="true" className="size-3.5" />
+          <span>{t("statusCancelling")}</span>
+        </p>
+      );
+
     case "confirmed":
       return (
         <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
           <span>{t("statusConfirmed")}</span>
+        </p>
+      );
+
+    case "cancelled":
+      return (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Ban aria-hidden="true" className="size-3.5" />
+          <span>{t("statusCancelled")}</span>
         </p>
       );
 

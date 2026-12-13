@@ -6,6 +6,7 @@ import type {
   Transaction,
   TransactionCursor,
   TransactionId,
+  TransactionReplacementType,
 } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
 import { infiniteQueryOptions, type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
@@ -26,6 +27,13 @@ export function transactionQueryOptions(wallet: WalletClient, transactionId: Tra
   });
 }
 
+export function replacementStatusQueryOptions(wallet: WalletClient, transactionId: TransactionId | undefined) {
+  return queryOptions({
+    queryKey: [...detailKey, "replacementStatus", transactionId] as const,
+    queryFn: transactionId ? () => wallet.transactions.getReplacementStatus(transactionId) : skipToken,
+  });
+}
+
 export function activityInfiniteQueryOptions(
   wallet: WalletClient,
   filter: Readonly<{ accountId: AccountId; chainRef?: ChainRef; assetId?: AssetId }>,
@@ -38,6 +46,7 @@ export function activityInfiniteQueryOptions(
         accountId: filter.accountId,
         ...(filter.chainRef !== undefined ? { chainRef: filter.chainRef } : {}),
         ...(filter.assetId !== undefined ? { assetId: filter.assetId } : {}),
+        excludeReplacements: true,
         ...(pageParam !== undefined ? { cursor: pageParam } : {}),
         limit: ACTIVITY_PAGE_SIZE,
       }),
@@ -53,6 +62,7 @@ export function pendingTransactionsQueryOptions(wallet: WalletClient, accountId:
           const page = await wallet.transactions.list({
             accountId,
             statuses: ["pending"],
+            excludeReplacements: true,
             limit: FULL_SCAN_PAGE_SIZE,
           });
           return page.transactions;
@@ -69,7 +79,12 @@ export function allAccountTransactionsQueryOptions(wallet: WalletClient, account
       let cursor: TransactionCursor | undefined;
 
       do {
-        const page = await wallet.transactions.list({ accountId, cursor, limit: FULL_SCAN_PAGE_SIZE });
+        const page = await wallet.transactions.list({
+          accountId,
+          excludeReplacements: true,
+          cursor,
+          limit: FULL_SCAN_PAGE_SIZE,
+        });
         transactions.push(...page.transactions);
         cursor = page.nextCursor;
       } while (cursor !== undefined);
@@ -83,6 +98,19 @@ export function transferQuoteQueryOptions(wallet: WalletClient, input: PrepareTr
   return queryOptions({
     queryKey: ["transferQuote", input] as const,
     queryFn: () => wallet.transactions.prepareTransfer(input),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function replacementQuoteQueryOptions(
+  wallet: WalletClient,
+  input: Readonly<{ transactionId: TransactionId; type: TransactionReplacementType }>,
+) {
+  return queryOptions({
+    queryKey: ["replacementQuote", input] as const,
+    queryFn: () => wallet.transactions.prepareReplacement(input),
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -104,6 +132,7 @@ export async function refreshTransactions(
 
     void queryClient.invalidateQueries({ queryKey: [...detailKey, transactionId], exact: true });
   }
+  void queryClient.invalidateQueries({ queryKey: [...detailKey, "replacementStatus"] });
 
   void queryClient.invalidateQueries({ queryKey: listKey });
   void queryClient.invalidateQueries({ queryKey: pendingKey });

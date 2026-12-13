@@ -22,8 +22,9 @@ function aggregateRecentRecipients(transactions: readonly Transaction[]): Recent
 
   for (const tx of transactions) {
     if (!tx.transfer) continue;
-    // Ignore locally rejected broadcasts that never reached the network.
+    // Ignore locally rejected broadcasts and cancelled transactions that never transferred assets.
     if (tx.state.status === "failed" && tx.state.failure.type === "broadcast") continue;
+    if (tx.resolution?.status === "cancelled") continue;
 
     const canonical = tx.transfer.to.toLowerCase();
     const existing = byAddress.get(canonical);

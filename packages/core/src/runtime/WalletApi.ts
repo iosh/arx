@@ -27,6 +27,8 @@ import type {
   TransactionId,
   TransactionPage,
   TransactionQuery,
+  TransactionReplacementQuote,
+  TransactionReplacementStatus,
   TransactionReplacementType,
   TransactionSubmission,
 } from "../transactions/types.js";
@@ -155,7 +157,8 @@ export type WalletTransactionsApi = Readonly<{
   prepareReplacement(input: {
     transactionId: TransactionId;
     type: TransactionReplacementType;
-  }): Promise<PreparedTransaction>;
+  }): Promise<TransactionReplacementQuote>;
+  getReplacementStatus(transactionId: TransactionId): Promise<TransactionReplacementStatus | null>;
   get(transactionId: TransactionId): Promise<Transaction | null>;
   list(query: TransactionQuery): Promise<TransactionPage>;
 }>;

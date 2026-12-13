@@ -254,11 +254,13 @@ function getActivitySecondaryRight(
 ): string {
   switch (tx.state.status) {
     case "pending":
+      if (tx.resolution?.status === "speeding-up") return t("statusSpeedingUp");
+      if (tx.resolution?.status === "cancelling") return t("statusCancelling");
       return t("statusPending");
     case "failed":
       return t("statusFailed");
     case "replaced":
-      return t("statusReplaced");
+      return tx.resolution?.status === "cancelled" ? t("statusCancelled") : t("statusReplaced");
     case "dropped":
       return t("statusDropped");
     case "confirmed":

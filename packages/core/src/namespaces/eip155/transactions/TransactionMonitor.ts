@@ -87,6 +87,10 @@ export class TransactionMonitor {
     if (this.#pending.size === 0) this.#cancelScheduledInspection();
   }
 
+  inspectChain(chainRef: ChainRef): void {
+    if (!this.#checkingChains.has(chainRef)) void this.#inspectChain(chainRef);
+  }
+
   #schedule(delayMs: number): void {
     if (this.#pending.size === 0 || this.#cancelTimer) return;
 

@@ -41,19 +41,13 @@ const target: Transaction = {
   updatedAt: 1,
 };
 
-const pendingReplacement: PendingTransactionRecord = {
-  ...target,
-  transactionId: "transaction-2",
-  replacesTransactionId: target.transactionId,
-  state: { status: "pending" },
-  recovery: { rawTransaction: "0xcafebabe" },
-};
-
 const createFixture = (transaction: Transaction | null = null, pending: readonly PendingTransactionRecord[] = []) => {
   const request = vi.fn(async ({ method }: JsonRpcHttpRequest): Promise<unknown> => {
     if (method === "eth_getBlockByNumber") return { gasLimit: "0x1c9c380" };
+    if (method === "eth_feeHistory") return { baseFeePerGas: [], reward: [] };
     if (method === "eth_getTransactionCount") return "0x1";
     if (method === "eth_gasPrice") return "0x1";
+    if (method === "eth_getBalance") return "0xde0b6b3a7640000";
     throw new Error(`Unexpected RPC method: ${method}`);
   });
   const networks = createNetworks();
@@ -132,16 +126,18 @@ describe("Transactions", () => {
     await expect(
       transactions.prepareReplacement({ transactionId: target.transactionId, type: "speed-up" }),
     ).resolves.toMatchObject({
-      namespace: "eip155",
-      chainRef: target.chainRef,
-      accountId: target.accountId,
-      initiator: { type: "wallet" },
-      replacesTransactionId: target.transactionId,
-      replacementType: "speed-up",
-      transaction: {
-        from: ADDRESS,
-        to: target.transaction.to,
-        gasPrice: "0x2",
+      prepared: {
+        namespace: "eip155",
+        chainRef: target.chainRef,
+        accountId: target.accountId,
+        initiator: { type: "wallet" },
+        replacesTransactionId: target.transactionId,
+        replacementType: "speed-up",
+        transaction: {
+          from: ADDRESS,
+          to: target.transaction.to,
+          gasPrice: "0x2",
+        },
       },
     });
   });
@@ -155,12 +151,6 @@ describe("Transactions", () => {
         state: { status: "replaced", replacement: { type: "external" } },
       } satisfies Transaction,
       pending: [],
-      code: "transaction.replacement_unavailable",
-    },
-    {
-      reason: "already being replaced",
-      target,
-      pending: [pendingReplacement],
       code: "transaction.replacement_unavailable",
     },
   ])("rejects replacement preparation when the target is $reason", async (testCase) => {

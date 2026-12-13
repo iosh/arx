@@ -1,13 +1,35 @@
 import type { Namespace } from "../namespaces/types.js";
 import type { PreparedTransaction, PrepareTransactionInput } from "./preparedTransaction.js";
+import type { TransferBalanceShortfall } from "./transfer.js";
 import type {
   SignedTransaction,
   Transaction,
   TransactionBroadcastOutcome,
+  TransactionReplacementState,
   TransactionReplacementType,
   TransactionSigningInput,
   TransactionSubmission,
 } from "./types.js";
+
+export type PreparedReplacementPayload =
+  | Readonly<{
+      status: "ready";
+      prepared: Omit<PreparedTransaction, "initiator" | "replacesTransactionId" | "replacementType">;
+      estimatedFee: string;
+      feeReserve: string;
+    }>
+  | Readonly<{
+      status: "insufficient_balance";
+      estimatedFee: string;
+      feeReserve: string;
+      shortfall: TransferBalanceShortfall;
+    }>;
+
+export type ReplacementCapabilities = Readonly<{
+  pendingAheadCount: number;
+  canSpeedUp: boolean;
+  canCancel: boolean;
+}>;
 
 export type TransactionsNamespaceAdapter = Readonly<{
   namespace: Namespace;
@@ -16,7 +38,13 @@ export type TransactionsNamespaceAdapter = Readonly<{
   prepareReplacement(input: {
     target: Transaction;
     type: TransactionReplacementType;
-  }): Promise<Omit<PreparedTransaction, "initiator" | "replacesTransactionId" | "replacementType">>;
+    pendingGroup: readonly Transaction[];
+  }): Promise<PreparedReplacementPayload>;
+  getReplacementCapabilities(input: {
+    target: Transaction;
+    state: TransactionReplacementState;
+    pending: readonly Transaction[];
+  }): ReplacementCapabilities;
   withSigningInput<T>(
     prepared: PreparedTransaction,
     use: (input: TransactionSigningInput) => Promise<T>,

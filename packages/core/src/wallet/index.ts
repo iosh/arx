@@ -53,6 +53,7 @@ export type {
   Eip155TypedDataValue,
 } from "../namespaces/eip155/signingRequest.js";
 export {
+  Eip155CancellationUnavailableError,
   Eip155FeeModelUnsupportedError,
   Eip155FeeOptionUnavailableError,
   Eip155PriorityFeeExceedsMaxFeeError,
@@ -144,6 +145,8 @@ export type {
   TransactionInitiator,
   TransactionPage,
   TransactionQuery,
+  TransactionReplacementQuote,
+  TransactionReplacementStatus,
   TransactionReplacementType,
   TransactionStatus,
   TransactionSubmission,

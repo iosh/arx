@@ -5,12 +5,8 @@ import type { Eip155FeeLevel } from "./fees.js";
 export class Eip155CancellationUnavailableError extends ArxBaseError {
   static readonly code = "eip155.transaction.cancellation_unavailable";
 
-  constructor(chainRef: ChainRef, address: string, reason: "account_has_code" | "earlier_nonce_pending") {
-    const message =
-      reason === "account_has_code"
-        ? "This account has code and cannot cancel a transaction with a self-transfer."
-        : "An earlier nonce must be used on chain before cancelling this transaction.";
-    super(message, {
+  constructor(chainRef: ChainRef, address: string, reason: "account_has_code") {
+    super("This account has code and cannot cancel a transaction with a self-transfer.", {
       code: Eip155CancellationUnavailableError.code,
       details: { chainRef, address, reason },
     });

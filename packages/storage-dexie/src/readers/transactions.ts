@@ -87,6 +87,9 @@ export const createTransactionsReader = (context: DexiePersistenceContext): Tran
         const statuses = new Set(query.statuses);
         collection = collection.filter((record) => statuses.has(record.state.status));
       }
+      if (query.excludeReplacements) {
+        collection = collection.filter((record) => record.replacesTransactionId === undefined);
+      }
 
       const candidates = await collection.limit(query.limit + 1).toArray();
       const records = candidates.slice(0, query.limit);

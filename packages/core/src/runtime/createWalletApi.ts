@@ -137,6 +137,7 @@ export const createWalletApi = ({
     prepareTransfer,
     submit: (prepared) => transactions.submit(prepared),
     prepareReplacement: async (input) => transactions.prepareReplacement(input),
+    getReplacementStatus: async (transactionId) => transactions.getReplacementStatus(transactionId),
     get: async (transactionId) => transactions.get(transactionId),
     list: async (query) => transactions.list(query),
   },

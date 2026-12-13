@@ -147,6 +147,10 @@ export type TransactionState =
 
 export type TerminalTransactionState = Exclude<TransactionState, Readonly<{ status: "pending" }>>;
 
+export type TransactionResolution =
+  | Readonly<{ status: "speeding-up" | "cancelling" }>
+  | Readonly<{ status: "cancelled"; confirmation: TransactionConfirmation }>;
+
 export type Transaction = Readonly<{
   transactionId: TransactionId;
   namespace: "eip155";
@@ -155,6 +159,8 @@ export type Transaction = Readonly<{
   initiator: TransactionInitiator;
   replacesTransactionId?: TransactionId;
   replacementType?: TransactionReplacementType;
+  /** Projected replacement status on a root transaction; not persisted on storage records. */
+  resolution?: TransactionResolution;
   /** May be absent for transactions that reached a terminal state before hash persistence. */
   hash?: Hex;
   transaction: SignableTransaction;

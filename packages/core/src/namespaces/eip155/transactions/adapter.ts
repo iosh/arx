@@ -10,7 +10,7 @@ import type { Eip155Rpc } from "../rpc.js";
 import { Eip155CancellationUnavailableError } from "./errors.js";
 import { createEip155NonceCoordinator } from "./nonceCoordinator.js";
 import { createEip155TransactionPreparer } from "./prepareTransaction.js";
-import { createEip155ReplacementRequest } from "./replacementTransaction.js";
+import { getEip155ReplacementCapabilities, prepareEip155Replacement } from "./replacementTransaction.js";
 import { createEip155TransactionSubmitter } from "./submitTransaction.js";
 
 export const createEip155TransactionsAdapter = (params: {
@@ -47,11 +47,6 @@ export const createEip155TransactionsAdapter = (params: {
     }
     if (!isCancellation) return;
 
-    // An authorization at an earlier nonce can add code before a queued self-transfer executes.
-    if (nextNonce < targetNonce) {
-      throw new Eip155CancellationUnavailableError(chainRef, from, "earlier_nonce_pending");
-    }
-
     const code = await eip155Rpc.getCode({ chainRef, address: from, block });
     if (code !== "0x") throw new Eip155CancellationUnavailableError(chainRef, from, "account_has_code");
   };
@@ -68,23 +63,11 @@ export const createEip155TransactionsAdapter = (params: {
 
       return { ...request, transaction };
     },
-    async prepareReplacement({ target, type }) {
+    async prepareReplacement({ target, type, pendingGroup }) {
       await checkReplacementOnChain(target, type);
-      const request = createEip155ReplacementRequest({ target: target.transaction, type });
-      const transaction = await prepareTransaction({
-        chainRef: target.chainRef,
-        from: target.transaction.from,
-        transaction: request,
-        replacement: target.transaction,
-      });
-
-      return {
-        namespace: EIP155_NAMESPACE,
-        chainRef: target.chainRef,
-        accountId: target.accountId,
-        transaction,
-      };
+      return prepareEip155Replacement({ eip155Rpc, target, type, pendingGroup });
     },
+    getReplacementCapabilities: getEip155ReplacementCapabilities,
     async withSigningInput(prepared, use, replacement) {
       if (replacement) await checkReplacementOnChain(replacement.target, replacement.type);
       return nonceCoordinator.withTransactionNonce(

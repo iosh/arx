@@ -64,9 +64,8 @@ export function useWalletDataSync(wallet: WalletClient) {
           break;
 
         case "transactionsChanged":
-          void refreshTransactions(queryClient, wallet, event.transactionIds).then((chainRefs) => {
-            if (chainRefs.length > 0) void invalidateAssetBalances(queryClient, chainRefs);
-          });
+          refreshTransactions(queryClient, event.transactionIds);
+          if (event.chainRefs.length > 0) void invalidateAssetBalances(queryClient, event.chainRefs);
           break;
       }
     },

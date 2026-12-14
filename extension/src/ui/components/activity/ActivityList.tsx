@@ -214,7 +214,7 @@ function groupTransactions(transactions: readonly Transaction[], t: TFunction<["
       continue;
     }
 
-    const timestamp = tx.updatedAt;
+    const timestamp = tx.createdAt;
     if (isToday(timestamp)) buckets.today.push(tx);
     else if (isYesterday(timestamp)) buckets.yesterday.push(tx);
     else buckets.earlier.push(tx);
@@ -254,16 +254,16 @@ function getActivitySecondaryRight(
 ): string {
   switch (tx.state.status) {
     case "pending":
-      if (tx.resolution?.status === "speeding-up") return t("statusSpeedingUp");
-      if (tx.resolution?.status === "cancelling") return t("statusCancelling");
+      if (tx.pendingReplacement === "speeding-up") return t("statusSpeedingUp");
+      if (tx.pendingReplacement === "cancelling") return t("statusCancelling");
       return t("statusPending");
     case "failed":
       return t("statusFailed");
-    case "replaced":
-      return tx.resolution?.status === "cancelled" ? t("statusCancelled") : t("statusReplaced");
+    case "cancelled":
+      return t("statusCancelled");
     case "dropped":
       return t("statusDropped");
     case "confirmed":
-      return groupKey === "earlier" ? formatShortDate(tx.updatedAt, locale) : formatTime(tx.updatedAt, locale);
+      return groupKey === "earlier" ? formatShortDate(tx.createdAt, locale) : formatTime(tx.createdAt, locale);
   }
 }

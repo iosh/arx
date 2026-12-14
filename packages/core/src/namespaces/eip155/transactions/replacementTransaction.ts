@@ -41,12 +41,12 @@ export const getEip155ReplacementCapabilities = (input: {
   pending: readonly Transaction[];
 }): ReplacementCapabilities => {
   const targetNonce = BigInt(input.target.transaction.nonce);
-  const sender = input.target.transaction.from.toLowerCase();
+  const sender = input.target.transaction.from;
   const earlierNonces = new Set<bigint>();
 
   for (const candidate of input.pending) {
     if (candidate.chainRef !== input.target.chainRef) continue;
-    if (candidate.transaction.from.toLowerCase() !== sender) continue;
+    if (candidate.transaction.from !== sender) continue;
     const candidateNonce = BigInt(candidate.transaction.nonce);
     if (candidateNonce < targetNonce) earlierNonces.add(candidateNonce);
   }
@@ -79,7 +79,7 @@ export const prepareEip155Replacement = async (input: {
   const estimateFee = createEip155FeeEstimator({ chainRef, from, eip155Rpc });
   const fee = await estimateFee({
     transaction: {
-      to: transaction.to ?? from,
+      to: transaction.to,
       value: BigInt(transaction.value),
       data: transaction.data,
     },

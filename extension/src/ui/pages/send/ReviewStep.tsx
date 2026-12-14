@@ -1,8 +1,7 @@
 import {
   type AccountGroupId,
   type AccountId,
-  type Eip155FeeLevel,
-  type Eip155TransferFeeInput,
+  type Eip155FeeInput,
   formatDisplayAddress,
   type PreparedTransaction,
   type TransferAmountInput,
@@ -15,6 +14,9 @@ import { ChevronRight, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
+import { FeeSheet } from "@/ui/components/fees/FeeSheet";
+import { formatFeeLevelLabel } from "@/ui/components/fees/formatFeeLevelLabel";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Alert, AlertDescription } from "@/ui/components/ui/alert";
@@ -25,8 +27,6 @@ import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { transferQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-
-import { FeeSheet } from "./FeeSheet";
 
 export function ReviewStep({
   accountGroupId,
@@ -46,10 +46,10 @@ export function ReviewStep({
   asset: ResolvedAsset;
   to: string;
   amountInput: TransferAmountInput;
-  selectedFee: Eip155TransferFeeInput | undefined;
+  selectedFee: Eip155FeeInput | undefined;
   subtitle: string;
   onBack: () => void;
-  onSelectFee: (fee: Eip155TransferFeeInput) => void;
+  onSelectFee: (fee: Eip155FeeInput) => void;
 }>) {
   const { t } = useTranslation(["wallet", "common"]);
   const navigate = useNavigate();
@@ -67,7 +67,7 @@ export function ReviewStep({
 
   const quoteQuery = useQuery(
     transferQuoteQueryOptions(wallet, {
-      namespace: "eip155",
+      namespace: network.namespace,
       accountId,
       assetId,
       to,
@@ -84,7 +84,7 @@ export function ReviewStep({
   const isQuoting = quoteQuery.isFetching;
   const quoteFailed = quoteQuery.isError && !isQuoting;
 
-  function handleSelectFee(nextFee: Eip155TransferFeeInput) {
+  function handleSelectFee(nextFee: Eip155FeeInput) {
     setRejectionMessage(null);
     onSelectFee(nextFee);
   }
@@ -219,74 +219,69 @@ export function ReviewStep({
             </div>
           </section>
 
-          <section className="flex shrink-0 flex-col rounded-2xl bg-card px-4 py-1 text-sm shadow-[0_1px_3px_var(--shadow)]">
-            <dl className="divide-y divide-border">
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("network")}</dt>
-                <dd className="flex min-w-0 items-center gap-1.5 text-right font-medium">
-                  <span className="truncate">{getNetworkLabel(network)}</span>
-                  {network.isTestnet && (
-                    <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
-                      {t("testnet")}
-                    </span>
-                  )}
-                </dd>
-              </div>
-
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("sendingAccount")}</dt>
-                <dd className="min-w-0 truncate text-right font-medium">{accountName}</dd>
-              </div>
-
-              <div className="py-2">
-                <button
-                  type="button"
-                  disabled={!quote || isQuoting || submitMutation.isPending}
-                  onClick={() => setFeeSheetOpen(true)}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl py-1 text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <span className="shrink-0 text-muted-foreground">{t("networkFee")}</span>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="min-w-0 text-right">
-                      {feeSelected ? (
-                        <>
-                          <span dir="ltr" className="block font-medium wrap-anywhere">
-                            {formatBaseUnits(feeSelected.estimatedFee, feeDecimals)} {feeSymbol}
-                          </span>
-                          {feeLabel && <span className="block text-xs text-muted-foreground">{feeLabel}</span>}
-                        </>
-                      ) : isQuoting ? (
-                        <span className="block text-xs text-muted-foreground">{t("calculatingFee")}</span>
-                      ) : (
-                        <span className="block">—</span>
-                      )}
-                    </span>
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <DetailCard>
+            <DetailRow label={t("network")}>
+              <span className="flex items-center justify-end gap-1.5">
+                <span className="truncate">{getNetworkLabel(network)}</span>
+                {network.isTestnet && (
+                  <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
+                    {t("testnet")}
                   </span>
-                </button>
-              </div>
+                )}
+              </span>
+            </DetailRow>
 
-              {readyQuote !== null && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="shrink-0 text-muted-foreground">{t("totalCost")}</dt>
-                  {nativeTotalCost !== null ? (
-                    <dd dir="ltr" className="min-w-0 text-right font-semibold wrap-anywhere">
-                      {formatBaseUnits(nativeTotalCost, feeDecimals)} {feeSymbol}
-                    </dd>
-                  ) : (
-                    <dd dir="ltr" className="min-w-0 text-right wrap-anywhere">
-                      <span className="block font-semibold">
-                        {formatBaseUnits(readyQuote.sendAmount, assetDecimals)} {assetSymbol}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        + {formatBaseUnits(readyQuote.fee.selected.estimatedFee, feeDecimals)} {feeSymbol}
-                      </span>
-                    </dd>
-                  )}
-                </div>
-              )}
-            </dl>
-          </section>
+            <DetailRow label={t("sendingAccount")}>
+              <span className="block truncate">{accountName}</span>
+            </DetailRow>
+
+            <div className="py-2">
+              <button
+                type="button"
+                disabled={!quote || isQuoting || submitMutation.isPending}
+                onClick={() => setFeeSheetOpen(true)}
+                className="flex w-full items-center justify-between gap-4 rounded-xl py-1 text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+              >
+                <span className="shrink-0 text-muted-foreground">{t("networkFee")}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 text-right">
+                    {feeSelected ? (
+                      <>
+                        <span dir="ltr" className="block font-medium wrap-anywhere">
+                          {formatBaseUnits(feeSelected.estimatedFee, feeDecimals)} {feeSymbol}
+                        </span>
+                        {feeLabel && <span className="block text-xs text-muted-foreground">{feeLabel}</span>}
+                      </>
+                    ) : isQuoting ? (
+                      <span className="block text-xs text-muted-foreground">{t("calculatingFee")}</span>
+                    ) : (
+                      <span className="block">—</span>
+                    )}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </span>
+              </button>
+            </div>
+
+            {readyQuote !== null && (
+              <DetailRow label={t("totalCost")} align="start">
+                {nativeTotalCost !== null ? (
+                  <span dir="ltr" className="font-semibold wrap-anywhere">
+                    {formatBaseUnits(nativeTotalCost, feeDecimals)} {feeSymbol}
+                  </span>
+                ) : (
+                  <span dir="ltr" className="block wrap-anywhere">
+                    <span className="block font-semibold">
+                      {formatBaseUnits(readyQuote.sendAmount, assetDecimals)} {assetSymbol}
+                    </span>
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      + {formatBaseUnits(readyQuote.fee.selected.estimatedFee, feeDecimals)} {feeSymbol}
+                    </span>
+                  </span>
+                )}
+              </DetailRow>
+            )}
+          </DetailCard>
         </div>
 
         <Button
@@ -384,15 +379,4 @@ function resolveSendAmount(
   if (amountInput.type === "exact") return amountInput.value;
   if (isToken && quote?.status === "insufficient_balance") return quote.maxSendableAmount ?? null;
   return null;
-}
-
-export function formatFeeLevelLabel(level: Eip155FeeLevel, t: TFunction<["wallet", "common"]>): string {
-  switch (level) {
-    case "slow":
-      return t("feeLevelSlow");
-    case "standard":
-      return t("feeLevelStandard");
-    case "fast":
-      return t("feeLevelFast");
-  }
 }

@@ -88,7 +88,11 @@ export const createEip155TransactionsAdapter = (params: {
     broadcast: submitTransaction.broadcast,
     createSubmission: ({ transaction, broadcast, signed }) => {
       const { namespace, transactionId, state } = transaction;
-      if (state.status === "confirmed" || (state.status === "failed" && state.failure.type === "execution")) {
+      const included =
+        state.status === "confirmed" ||
+        state.status === "cancelled" ||
+        (state.status === "failed" && state.failure.type === "execution");
+      if (included && transaction.hash === signed.hash) {
         return { namespace, transactionId, status: "accepted", transactionHash: signed.hash };
       }
       return { namespace, transactionId, ...broadcast };

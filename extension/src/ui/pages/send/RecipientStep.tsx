@@ -1,4 +1,4 @@
-import { type AccountGroup, type AccountId, formatDisplayAddress, type Token } from "@arx/core/wallet";
+import { type AccountGroup, type AccountId, formatDisplayAddress, parseAddress, type Token } from "@arx/core/wallet";
 import { AlertTriangle, Info, X, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,6 @@ import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/ui/components/ui/input-group";
 import { getNamespaceUi } from "@/ui/namespaces";
-import { parseEvmAddress } from "@/ui/namespaces/eip155/address";
 import { formatShortHex } from "@/ui/utils/units";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
@@ -44,14 +43,14 @@ export function RecipientStep({
   const { GroupedAddress } = getNamespaceUi(network.namespace);
 
   const [rawInput, setRawInput] = useState(() =>
-    initialTo ? (parseEvmAddress(initialTo)?.displayAddress ?? initialTo) : "",
+    initialTo ? (parseAddress({ namespace: network.namespace, address: initialTo })?.displayAddress ?? initialTo) : "",
   );
   const [similarConfirmed, setSimilarConfirmed] = useState(false);
   const [visibleRecentCount, setVisibleRecentCount] = useState(RECENT_PAGE_SIZE);
 
   const title = t("sendAssetTitle", { symbol: asset.metadata.symbol });
   const trimmed = rawInput.trim();
-  const parsed = trimmed ? parseEvmAddress(trimmed) : null;
+  const parsed = trimmed ? parseAddress({ namespace: network.namespace, address: trimmed }) : null;
   const isInvalid = trimmed.length > 0 && parsed === null;
 
   const { ownAddresses, otherAccounts } = collectOwnAccounts(
@@ -185,7 +184,6 @@ export function RecipientStep({
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
               <span>
                 {t("similarAddressWarning", {
-                  count: similarRecipient.count,
                   address: formatShortHex(similarRecipient.displayAddress),
                 })}
               </span>

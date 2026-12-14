@@ -7,45 +7,20 @@ import type { ChainRef } from "../../../networks/chainRef.js";
 import { TransferAmountInvalidError } from "../../../transactions/errors.js";
 import type { Eip155PreparedTransaction } from "../../../transactions/preparedTransaction.js";
 import type { TransferAmountInput, TransferBalanceShortfall } from "../../../transactions/transfer.js";
-import { parseAddress } from "../address.js";
+import { parseAddressInput } from "../address.js";
 import type { Eip155Token } from "../assets.js";
+import { erc20BalanceOf, erc20Transfer } from "../erc20.js";
 import type { Eip155Rpc } from "../rpc.js";
+import { Eip155TransferRecipientInvalidError } from "./errors.js";
 import {
-  Eip155FeeModelUnsupportedError,
-  Eip155FeeOptionUnavailableError,
-  Eip155PriorityFeeExceedsMaxFeeError,
-  Eip155TransferFeeInvalidError,
-  Eip155TransferRecipientInvalidError,
-} from "./errors.js";
-import {
-  createEip155FeeEstimator,
-  type Eip155FeeEstimate,
-  type Eip155FeeEstimator,
-  type Eip155FeeLevel,
-  type Eip155FeeMarket,
-  type Eip155FeeRate,
-  type Eip1559FeeRate,
-  type LegacyFeeRate,
-  readEip155FeeMarket,
-} from "./fees.js";
+  buildEip155FeeQuote,
+  type Eip155FeeInput,
+  type Eip155FeeQuote,
+  parseEip155FeeInput,
+  selectEip155FeeMarket,
+} from "./feeQuote.js";
+import { createEip155FeeEstimator, type Eip155FeeEstimate, type Eip155FeeRate, readEip155FeeMarket } from "./fees.js";
 import type { PreparedTransaction } from "./types.js";
-
-/** Custom gas quantities and per-gas fees are unsigned decimal integers in base units. */
-export type Eip155TransferFeeInput =
-  | Readonly<{ type: "level"; level: Eip155FeeLevel }>
-  | Readonly<{
-      type: "custom";
-      feeMarket: "eip1559";
-      maxFeePerGas: string;
-      maxPriorityFeePerGas: string;
-      gasLimit: string;
-    }>
-  | Readonly<{
-      type: "custom";
-      feeMarket: "legacy";
-      gasPrice: string;
-      gasLimit: string;
-    }>;
 
 export type Eip155PrepareTransferInput = Readonly<{
   namespace: "eip155";
@@ -54,53 +29,8 @@ export type Eip155PrepareTransferInput = Readonly<{
   to: string;
   amount: TransferAmountInput;
   /** Defaults to the network's recommended level. */
-  fee?: Eip155TransferFeeInput;
+  fee?: Eip155FeeInput;
 }>;
-
-type Eip155FeeAmounts = Readonly<{
-  gasLimit: string;
-  estimatedFee: string;
-  feeReserve: string;
-}>;
-
-export type Eip1559FeeOption = Eip155FeeAmounts &
-  Readonly<{
-    level: Eip155FeeLevel;
-    maxFeePerGas: string;
-    maxPriorityFeePerGas: string;
-  }>;
-
-export type LegacyFeeOption = Eip155FeeAmounts &
-  Readonly<{
-    level: Eip155FeeLevel;
-    gasPrice: string;
-  }>;
-
-export type Eip1559SelectedFee =
-  | (Eip1559FeeOption & Readonly<{ type: "level" }>)
-  | (Eip155FeeAmounts & Readonly<{ type: "custom"; maxFeePerGas: string; maxPriorityFeePerGas: string }>);
-
-export type LegacySelectedFee =
-  | (LegacyFeeOption & Readonly<{ type: "level" }>)
-  | (Eip155FeeAmounts & Readonly<{ type: "custom"; gasPrice: string }>);
-
-/** Gas quantities and fees are unsigned decimal integers in base units. */
-export type Eip155TransferFeeQuote =
-  | Readonly<{
-      feeMarket: "eip1559";
-      baseFeePerGas: string;
-      estimatedGasLimit: string;
-      recommendedLevel: Eip155FeeLevel;
-      options: readonly Eip1559FeeOption[];
-      selected: Eip1559SelectedFee;
-    }>
-  | Readonly<{
-      feeMarket: "legacy";
-      estimatedGasLimit: string;
-      recommendedLevel: Eip155FeeLevel;
-      options: readonly LegacyFeeOption[];
-      selected: LegacySelectedFee;
-    }>;
 
 type Eip155TransferQuoteBase = Readonly<{
   namespace: "eip155";
@@ -117,7 +47,7 @@ type Eip155TransferQuoteBase = Readonly<{
    * Native quotes may omit this amount when candidate re-estimation remains unaffordable.
    */
   maxSendableAmount?: string;
-  fee: Eip155TransferFeeQuote;
+  fee: Eip155FeeQuote;
 }>;
 
 export type Eip155TransferQuote =
@@ -144,8 +74,6 @@ export type Eip155TransferPreparer = (input: {
   target: Eip155TransferTarget;
 }) => Promise<Eip155TransferQuote>;
 
-const erc20BalanceOf = AbiFunction.from("function balanceOf(address) view returns (uint256)");
-const erc20Transfer = AbiFunction.from("function transfer(address,uint256) returns (bool)");
 const UNSIGNED_DECIMAL = /^(?:0|[1-9]\d*)$/;
 
 type TransferCall = Readonly<{ to: Address; value: bigint; data: Hex }>;
@@ -157,22 +85,6 @@ type EstimatedCall = Readonly<{
   rate: Eip155FeeRate;
 }> &
   Eip155FeeEstimate;
-
-type FeeSelection<TRate extends Eip155FeeRate> =
-  | Readonly<{ type: "level"; level: Eip155FeeLevel; rate: TRate }>
-  | Readonly<{ type: "custom"; gasLimit: bigint; rate: TRate }>;
-
-type ResolvedFeeMarket =
-  | Readonly<{
-      feeMarket: "eip1559";
-      market: Extract<Eip155FeeMarket, { feeMarket: "eip1559" }>;
-      selected: FeeSelection<Extract<Eip155FeeRate, { feeMarket: "eip1559" }>>;
-    }>
-  | Readonly<{
-      feeMarket: "legacy";
-      market: Extract<Eip155FeeMarket, { feeMarket: "legacy" }>;
-      selected: FeeSelection<Extract<Eip155FeeRate, { feeMarket: "legacy" }>>;
-    }>;
 
 type AssessmentResult = Readonly<{
   estimated: EstimatedCall;
@@ -186,11 +98,11 @@ type AssessmentResult = Readonly<{
 export const createEip155TransferPreparer = ({ eip155Rpc }: { eip155Rpc: Eip155Rpc }): Eip155TransferPreparer => {
   return async ({ request, chainRef, from: rawFrom, target }) => {
     const from = rawFrom as Address;
-    const to = parseAddress(request.to.trim());
+    const to = parseAddressInput(request.to);
     if (to === null) throw new Eip155TransferRecipientInvalidError(request.to);
 
     const exactAmount = request.amount.type === "exact" ? parseExactAmount(request.amount.value) : undefined;
-    const requestedFee = parseFeeInput(request.fee);
+    const requestedFee = parseEip155FeeInput(request.fee);
 
     const tokenAddress = target.type === "token" ? (target.token.address as Address) : undefined;
     const [nativeBalance, tokenBalance, market] = await Promise.all([
@@ -199,15 +111,15 @@ export const createEip155TransferPreparer = ({ eip155Rpc }: { eip155Rpc: Eip155R
       readEip155FeeMarket({ chainRef, eip155Rpc }),
     ]);
 
-    const resolvedFee = resolveFeeMarket({ chainRef, market, requestedFee });
+    const selectedFee = selectEip155FeeMarket({ chainRef, market, requestedFee });
     const estimateFee = createEip155FeeEstimator({ chainRef, from, eip155Rpc });
 
     const estimateWithGas = async (transaction: TransferCall, estimatedGasLimit: bigint): Promise<EstimatedCall> => {
       const input = {
         transaction,
         estimatedGasLimit,
-        gasLimit: resolvedFee.selected.type === "custom" ? resolvedFee.selected.gasLimit : estimatedGasLimit,
-        rate: resolvedFee.selected.rate,
+        gasLimit: selectedFee.selected.type === "custom" ? selectedFee.selected.gasLimit : estimatedGasLimit,
+        rate: selectedFee.selected.rate,
       };
       return { ...input, ...(await estimateFee(input)) };
     };
@@ -250,7 +162,7 @@ export const createEip155TransferPreparer = ({ eip155Rpc }: { eip155Rpc: Eip155R
               estimateWithGas,
             });
 
-    const fee = await buildFeeQuote({ resolvedFee, estimated: assessment.estimated, estimateFee });
+    const fee = await buildEip155FeeQuote({ selectedFee, estimated: assessment.estimated, estimateFee });
     const baseQuote: Eip155TransferQuoteBase = {
       namespace: request.namespace,
       accountId: request.accountId,
@@ -297,132 +209,6 @@ export const createEip155TransferPreparer = ({ eip155Rpc }: { eip155Rpc: Eip155R
 const parseExactAmount = (value: string): bigint => {
   if (!UNSIGNED_DECIMAL.test(value)) throw new TransferAmountInvalidError(value);
   return BigInt(value);
-};
-
-const parseFeeField = (
-  field: "gasLimit" | "gasPrice" | "maxFeePerGas" | "maxPriorityFeePerGas",
-  value: string,
-): bigint => {
-  if (!UNSIGNED_DECIMAL.test(value) || (field === "gasLimit" && value === "0")) {
-    throw new Eip155TransferFeeInvalidError({ field, value });
-  }
-  return BigInt(value);
-};
-
-type ParsedFeeInput =
-  | Readonly<{ type: "level"; level: Eip155FeeLevel }>
-  | Readonly<{ type: "custom"; feeMarket: "eip1559"; gasLimit: bigint; rate: Eip1559FeeRate }>
-  | Readonly<{ type: "custom"; feeMarket: "legacy"; gasLimit: bigint; rate: LegacyFeeRate }>;
-
-const parseFeeInput = (fee: Eip155TransferFeeInput | undefined): ParsedFeeInput | undefined => {
-  if (fee === undefined || fee.type === "level") return fee;
-
-  const gasLimit = parseFeeField("gasLimit", fee.gasLimit);
-  if (fee.feeMarket === "legacy") {
-    return {
-      type: "custom",
-      feeMarket: "legacy",
-      gasLimit,
-      rate: { gasPrice: parseFeeField("gasPrice", fee.gasPrice) },
-    };
-  }
-
-  const maxFeePerGas = parseFeeField("maxFeePerGas", fee.maxFeePerGas);
-  const maxPriorityFeePerGas = parseFeeField("maxPriorityFeePerGas", fee.maxPriorityFeePerGas);
-  if (maxPriorityFeePerGas > maxFeePerGas) {
-    throw new Eip155PriorityFeeExceedsMaxFeeError({
-      maxFeePerGas: fee.maxFeePerGas,
-      maxPriorityFeePerGas: fee.maxPriorityFeePerGas,
-    });
-  }
-
-  return {
-    type: "custom",
-    feeMarket: "eip1559",
-    gasLimit,
-    rate: { maxFeePerGas, maxPriorityFeePerGas },
-  };
-};
-
-const findFeeOption = <TOption extends Readonly<{ level: Eip155FeeLevel }>>(
-  chainRef: ChainRef,
-  options: readonly TOption[],
-  level: Eip155FeeLevel,
-): TOption => {
-  const option = options.find((candidate) => candidate.level === level);
-  if (!option) throw new Eip155FeeOptionUnavailableError({ chainRef, level });
-  return option;
-};
-
-const resolveFeeMarket = ({
-  chainRef,
-  market,
-  requestedFee,
-}: {
-  chainRef: ChainRef;
-  market: Eip155FeeMarket;
-  requestedFee: ParsedFeeInput | undefined;
-}): ResolvedFeeMarket => {
-  if (market.feeMarket === "eip1559") {
-    if (requestedFee?.type === "custom") {
-      if (requestedFee.feeMarket !== "eip1559") {
-        throw new Eip155FeeModelUnsupportedError(chainRef, requestedFee.feeMarket);
-      }
-      return {
-        feeMarket: "eip1559",
-        market,
-        selected: {
-          type: "custom",
-          gasLimit: requestedFee.gasLimit,
-          rate: { feeMarket: "eip1559", baseFeePerGas: market.baseFeePerGas, ...requestedFee.rate },
-        },
-      };
-    }
-
-    const level = requestedFee?.level ?? market.recommendedLevel;
-    const option = findFeeOption(chainRef, market.options, level);
-    return {
-      feeMarket: "eip1559",
-      market,
-      selected: {
-        type: "level",
-        level,
-        rate: {
-          feeMarket: "eip1559",
-          baseFeePerGas: market.baseFeePerGas,
-          maxFeePerGas: option.maxFeePerGas,
-          maxPriorityFeePerGas: option.maxPriorityFeePerGas,
-        },
-      },
-    };
-  }
-
-  if (requestedFee?.type === "custom") {
-    if (requestedFee.feeMarket !== "legacy") {
-      throw new Eip155FeeModelUnsupportedError(chainRef, requestedFee.feeMarket);
-    }
-    return {
-      feeMarket: "legacy",
-      market,
-      selected: {
-        type: "custom",
-        gasLimit: requestedFee.gasLimit,
-        rate: { feeMarket: "legacy", ...requestedFee.rate },
-      },
-    };
-  }
-
-  const level = requestedFee?.level ?? market.recommendedLevel;
-  const option = findFeeOption(chainRef, market.options, level);
-  return {
-    feeMarket: "legacy",
-    market,
-    selected: {
-      type: "level",
-      level,
-      rate: { feeMarket: "legacy", gasPrice: option.gasPrice },
-    },
-  };
 };
 
 const readErc20Balance = async ({
@@ -588,97 +374,6 @@ const assessErc20Transfer = async ({
   }
 
   return { status: "ready", estimated, maxSendableAmount: tokenBalance, sendAmount };
-};
-
-const formatFeeAmounts = (gasLimit: bigint, estimate: Eip155FeeEstimate): Eip155FeeAmounts => ({
-  gasLimit: gasLimit.toString(),
-  estimatedFee: estimate.estimatedFee.toString(),
-  feeReserve: estimate.feeReserve.toString(),
-});
-
-const buildFeeQuote = async ({
-  resolvedFee,
-  estimated,
-  estimateFee,
-}: {
-  resolvedFee: ResolvedFeeMarket;
-  estimated: EstimatedCall;
-  estimateFee: Eip155FeeEstimator;
-}): Promise<Eip155TransferFeeQuote> => {
-  const { transaction, estimatedGasLimit } = estimated;
-  const selectedAmounts = formatFeeAmounts(estimated.gasLimit, estimated);
-  const common = {
-    estimatedGasLimit: estimatedGasLimit.toString(),
-    recommendedLevel: resolvedFee.market.recommendedLevel,
-  };
-
-  const estimateOption = async (level: Eip155FeeLevel, rate: Eip155FeeRate): Promise<Eip155FeeAmounts> =>
-    resolvedFee.selected.type === "level" && resolvedFee.selected.level === level
-      ? selectedAmounts
-      : formatFeeAmounts(
-          estimatedGasLimit,
-          await estimateFee({ transaction, estimatedGasLimit, gasLimit: estimatedGasLimit, rate }),
-        );
-
-  if (resolvedFee.feeMarket === "eip1559") {
-    const { market, selected } = resolvedFee;
-    const options: Eip1559FeeOption[] = await Promise.all(
-      market.options.map(async (option) => ({
-        level: option.level,
-        maxFeePerGas: option.maxFeePerGas.toString(),
-        maxPriorityFeePerGas: option.maxPriorityFeePerGas.toString(),
-        ...(await estimateOption(option.level, {
-          feeMarket: "eip1559",
-          baseFeePerGas: market.baseFeePerGas,
-          maxFeePerGas: option.maxFeePerGas,
-          maxPriorityFeePerGas: option.maxPriorityFeePerGas,
-        })),
-      })),
-    );
-
-    const selectedFields = {
-      maxFeePerGas: selected.rate.maxFeePerGas.toString(),
-      maxPriorityFeePerGas: selected.rate.maxPriorityFeePerGas.toString(),
-      ...selectedAmounts,
-    };
-    const selectedQuote: Eip1559SelectedFee =
-      selected.type === "level"
-        ? { type: "level", level: selected.level, ...selectedFields }
-        : { type: "custom", ...selectedFields };
-
-    return {
-      ...common,
-      feeMarket: "eip1559",
-      baseFeePerGas: market.baseFeePerGas.toString(),
-      options,
-      selected: selectedQuote,
-    };
-  }
-
-  const { market, selected } = resolvedFee;
-  const options: LegacyFeeOption[] = await Promise.all(
-    market.options.map(async (option) => ({
-      level: option.level,
-      gasPrice: option.gasPrice.toString(),
-      ...(await estimateOption(option.level, { feeMarket: "legacy", gasPrice: option.gasPrice })),
-    })),
-  );
-
-  const selectedFields = {
-    gasPrice: selected.rate.gasPrice.toString(),
-    ...selectedAmounts,
-  };
-  const selectedQuote: LegacySelectedFee =
-    selected.type === "level"
-      ? { type: "level", level: selected.level, ...selectedFields }
-      : { type: "custom", ...selectedFields };
-
-  return {
-    ...common,
-    feeMarket: "legacy",
-    options,
-    selected: selectedQuote,
-  };
 };
 
 const buildPreparedTransaction = (from: Address, estimated: EstimatedCall): PreparedTransaction => {

@@ -1,29 +1,31 @@
-import type { Eip155TransferFeeInput, Eip155TransferFeeQuote } from "@arx/core/wallet";
-import { ArrowLeft, X } from "lucide-react";
+import type { Eip155FeeInput, Eip155FeeQuote } from "@arx/core/wallet";
 import { Value } from "ox";
 import type { InputHTMLAttributes } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
+import { SheetHeader } from "@/ui/components/SheetHeader";
 import { Button } from "@/ui/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
-import { SheetClose, SheetTitle } from "@/ui/components/ui/sheet";
-import { formatBaseUnits, formatIntegerGrouping } from "@/ui/utils/units";
+import { formatBaseUnits, formatIntegerGrouping, parseDecimalToBaseUnits } from "@/ui/utils/units";
 
-const UNSIGNED_DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
+const GWEI_DECIMALS = 9;
 
 const formatGwei = (wei: string) => Value.formatGwei(BigInt(wei));
-const parseGweiToWei = (raw: string) => {
-  const trimmed = raw.trim();
-  if (!UNSIGNED_DECIMAL.test(trimmed)) return null;
-  if ((trimmed.split(".")[1]?.length ?? 0) > 9) return null;
-  return Value.fromGwei(trimmed).toString();
-};
+const parseGweiToWei = (raw: string) => parseDecimalToBaseUnits(raw, GWEI_DECIMALS);
 const parseGasLimit = (raw: string) => {
   const trimmed = raw.trim();
   return POSITIVE_INTEGER.test(trimmed) ? trimmed : null;
+};
+
+const getExtraFeeReserve = (feeQuote: Eip155FeeQuote): bigint => {
+  const maxPrice =
+    feeQuote.feeMarket === "eip1559" ? BigInt(feeQuote.selected.maxFeePerGas) : BigInt(feeQuote.selected.gasPrice);
+  const executionReserve = BigInt(feeQuote.selected.gasLimit) * maxPrice;
+  const totalReserve = BigInt(feeQuote.selected.feeReserve);
+  return totalReserve > executionReserve ? totalReserve - executionReserve : 0n;
 };
 
 export function AdvancedFeeForm({
@@ -33,11 +35,11 @@ export function AdvancedFeeForm({
   onBack,
   onApply,
 }: Readonly<{
-  feeQuote: Eip155TransferFeeQuote;
+  feeQuote: Eip155FeeQuote;
   symbol: string;
   decimals: number;
   onBack(): void;
-  onApply(fee: Extract<Eip155TransferFeeInput, { type: "custom" }>): void;
+  onApply(fee: Extract<Eip155FeeInput, { type: "custom" }>): void;
 }>) {
   if (feeQuote.feeMarket === "eip1559") {
     return <Eip1559FeeForm feeQuote={feeQuote} symbol={symbol} decimals={decimals} onBack={onBack} onApply={onApply} />;
@@ -53,15 +55,16 @@ function Eip1559FeeForm({
   onBack,
   onApply,
 }: Readonly<{
-  feeQuote: Extract<Eip155TransferFeeQuote, { feeMarket: "eip1559" }>;
+  feeQuote: Extract<Eip155FeeQuote, { feeMarket: "eip1559" }>;
   symbol: string;
   decimals: number;
   onBack(): void;
-  onApply(fee: Extract<Eip155TransferFeeInput, { type: "custom"; feeMarket: "eip1559" }>): void;
+  onApply(fee: Extract<Eip155FeeInput, { type: "custom"; feeMarket: "eip1559" }>): void;
 }>) {
   const { t, i18n } = useTranslation(["wallet", "common"]);
   const recommended =
     feeQuote.options.find((option) => option.level === feeQuote.recommendedLevel) ?? feeQuote.options[0];
+  const extraFeeReserve = getExtraFeeReserve(feeQuote);
 
   const {
     register,
@@ -81,7 +84,9 @@ function Eip1559FeeForm({
   const maxFeeWei = parseGweiToWei(maxFeeValue);
   const gasLimit = parseGasLimit(gasLimitValue);
   const maxFeeTotal =
-    maxFeeWei !== null && gasLimit !== null ? (BigInt(gasLimit) * BigInt(maxFeeWei)).toString() : null;
+    maxFeeWei !== null && gasLimit !== null
+      ? (BigInt(gasLimit) * BigInt(maxFeeWei) + extraFeeReserve).toString()
+      : null;
 
   return (
     <form
@@ -102,7 +107,7 @@ function Eip1559FeeForm({
         });
       })}
     >
-      <FormHeader onBack={onBack} />
+      <SheetHeader title={t("advancedFeeSettings")} onBack={onBack} />
 
       <FeeField
         id="send-max-fee"
@@ -165,15 +170,16 @@ function LegacyFeeForm({
   onBack,
   onApply,
 }: Readonly<{
-  feeQuote: Extract<Eip155TransferFeeQuote, { feeMarket: "legacy" }>;
+  feeQuote: Extract<Eip155FeeQuote, { feeMarket: "legacy" }>;
   symbol: string;
   decimals: number;
   onBack(): void;
-  onApply(fee: Extract<Eip155TransferFeeInput, { type: "custom"; feeMarket: "legacy" }>): void;
+  onApply(fee: Extract<Eip155FeeInput, { type: "custom"; feeMarket: "legacy" }>): void;
 }>) {
   const { t, i18n } = useTranslation(["wallet", "common"]);
   const recommended =
     feeQuote.options.find((option) => option.level === feeQuote.recommendedLevel) ?? feeQuote.options[0];
+  const extraFeeReserve = getExtraFeeReserve(feeQuote);
 
   const {
     register,
@@ -192,7 +198,9 @@ function LegacyFeeForm({
   const gasPriceWei = parseGweiToWei(gasPriceValue);
   const gasLimit = parseGasLimit(gasLimitValue);
   const maxFeeTotal =
-    gasPriceWei !== null && gasLimit !== null ? (BigInt(gasLimit) * BigInt(gasPriceWei)).toString() : null;
+    gasPriceWei !== null && gasLimit !== null
+      ? (BigInt(gasLimit) * BigInt(gasPriceWei) + extraFeeReserve).toString()
+      : null;
 
   return (
     <form
@@ -211,7 +219,7 @@ function LegacyFeeForm({
         });
       })}
     >
-      <FormHeader onBack={onBack} />
+      <SheetHeader title={t("advancedFeeSettings")} onBack={onBack} />
 
       <FeeField
         id="send-gas-price"
@@ -242,40 +250,6 @@ function LegacyFeeForm({
 
       <FormFooter maxFeeTotal={maxFeeTotal} symbol={symbol} decimals={decimals} disabled={!isValid} />
     </form>
-  );
-}
-
-function FormHeader({ onBack }: Readonly<{ onBack(): void }>) {
-  const { t } = useTranslation(["wallet", "common"]);
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="size-7 rounded-full text-muted-foreground"
-          aria-label={t("back", { ns: "common" })}
-          onClick={onBack}
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-        </Button>
-        <SheetTitle>{t("advancedFeeSettings")}</SheetTitle>
-      </div>
-
-      <SheetClose asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t("close", { ns: "common" })}
-          className="size-7 rounded-full text-muted-foreground"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </Button>
-      </SheetClose>
-    </div>
   );
 }
 

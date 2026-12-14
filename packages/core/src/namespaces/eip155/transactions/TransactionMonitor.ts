@@ -7,16 +7,15 @@ import type { CoreTime } from "../../../time.js";
 import {
   type Eip155PendingTransactionRecord,
   type TransactionRecord,
-  type TransactionsReader,
   transactionWrites,
 } from "../../../transactions/persistence.js";
 import type { TransactionsChanged } from "../../../transactions/Transactions.js";
 import type { TransactionId } from "../../../transactions/types.js";
 import type { Eip155Rpc, Eip155TransactionReceipt } from "../rpc.js";
 import { calculateEip155ReceiptFeePaid } from "./fees.js";
-import { pendingTransactionHash } from "./transactionHash.js";
 import type { BroadcastOutcome, SignedTransaction, TerminalTransactionState } from "./types.js";
 
+const INITIAL_CHECK_DELAY_MS = 3_000;
 const BLOCK_HEIGHT_POLL_INTERVAL_MS = 20_000;
 const DROP_AFTER_NONCE_CONSUMED_CHECKS = 4;
 
@@ -30,13 +29,18 @@ type TrackedTransaction = {
 
 type PendingNonceGroup = [TrackedTransaction, ...TrackedTransaction[]];
 
+type IncludedTerminalState = Extract<TerminalTransactionState, { status: "confirmed" | "failed" }>;
+
 type NonceGroupInspection =
-  | Readonly<{ transactionId: TransactionId; includedState: TerminalTransactionState }>
+  | Readonly<{ transactionId: TransactionId; includedState: IncludedTerminalState }>
   | Readonly<{ nextNonce: bigint }>;
+
+type TerminalGroupOutcome =
+  | Readonly<{ type: "included"; winner: Eip155PendingTransactionRecord; state: IncludedTerminalState }>
+  | Readonly<{ type: "dropped" }>;
 
 type TransactionMonitorOptions = Readonly<{
   eip155Rpc: Eip155Rpc;
-  transactions: Pick<TransactionsReader, "get">;
   broadcast(signed: SignedTransaction): Promise<BroadcastOutcome>;
   mutations: CoreMutationQueue;
   time: CoreTime;
@@ -48,7 +52,6 @@ const isRpcReadFailure = (error: unknown): boolean =>
 
 export class TransactionMonitor {
   readonly #eip155Rpc: Eip155Rpc;
-  readonly #transactions: TransactionMonitorOptions["transactions"];
   readonly #broadcast: TransactionMonitorOptions["broadcast"];
   readonly #mutations: CoreMutationQueue;
   readonly #time: CoreTime;
@@ -58,10 +61,10 @@ export class TransactionMonitor {
   readonly #recoveringGroups = new Set<string>();
 
   #cancelTimer: (() => void) | undefined;
+  #nextCheckAt: number | undefined;
 
   constructor(options: TransactionMonitorOptions) {
     this.#eip155Rpc = options.eip155Rpc;
-    this.#transactions = options.transactions;
     this.#broadcast = options.broadcast;
     this.#mutations = options.mutations;
     this.#time = options.time;
@@ -78,8 +81,18 @@ export class TransactionMonitor {
   }
 
   track(record: Eip155PendingTransactionRecord): void {
-    this.#pending.set(record.transactionId, { record, nonceConsumedChecks: 0, needsStartupRecovery: false });
-    this.#schedule(0);
+    const existing = this.#pending.get(record.transactionId);
+    this.#pending.set(record.transactionId, {
+      record,
+      nonceConsumedChecks: existing?.nonceConsumedChecks ?? 0,
+      needsStartupRecovery: existing?.needsStartupRecovery ?? false,
+    });
+    this.#schedule(BLOCK_HEIGHT_POLL_INTERVAL_MS);
+  }
+
+  scheduleCheck(): void {
+    if (this.#pending.size === 0) return;
+    this.#scheduleSooner(INITIAL_CHECK_DELAY_MS);
   }
 
   untrack(transactionId: TransactionId): void {
@@ -94,16 +107,26 @@ export class TransactionMonitor {
   #schedule(delayMs: number): void {
     if (this.#pending.size === 0 || this.#cancelTimer) return;
 
+    this.#nextCheckAt = this.#time.now() + delayMs;
     this.#cancelTimer = this.#time.schedule(delayMs, () => {
       this.#cancelTimer = undefined;
+      this.#nextCheckAt = undefined;
       this.#checkPendingChains();
       this.#schedule(BLOCK_HEIGHT_POLL_INTERVAL_MS);
     });
   }
 
+  #scheduleSooner(delayMs: number): void {
+    const targetAt = this.#time.now() + delayMs;
+    if (this.#cancelTimer && this.#nextCheckAt !== undefined && this.#nextCheckAt <= targetAt) return;
+    this.#cancelScheduledInspection();
+    this.#schedule(delayMs);
+  }
+
   #cancelScheduledInspection(): void {
     this.#cancelTimer?.();
     this.#cancelTimer = undefined;
+    this.#nextCheckAt = undefined;
   }
 
   #checkPendingChains(): void {
@@ -143,9 +166,9 @@ export class TransactionMonitor {
         try {
           const inspection = await this.#inspectNonceGroup(chainRef, group, blockNumber, nextNonceRequests);
           if (!inspection) continue;
-          const states = this.#applyInspection(group, blockNumber, inspection);
+          const outcome = this.#applyInspection(group, blockNumber, inspection);
           // Commit this group's receipt before waiting on an unrelated transaction's RPC.
-          if (states.size > 0) await this.#commitTerminalRecords(key, group, states);
+          if (outcome) await this.#commitTerminalRecords(key, group, outcome);
           else if (group.some(({ needsStartupRecovery }) => needsStartupRecovery)) recoveryGroups.set(key, group);
         } catch (error) {
           if (!isRpcReadFailure(error)) throw error;
@@ -172,7 +195,7 @@ export class TransactionMonitor {
   ): Promise<NonceGroupInspection | undefined> {
     let hasUnreadReceipt = false;
     for (const { record } of group) {
-      const hash = pendingTransactionHash(record);
+      const { hash } = record;
 
       try {
         const receipt = await this.#eip155Rpc.getTransactionReceipt({ chainRef, hash });
@@ -199,24 +222,27 @@ export class TransactionMonitor {
     return { nextNonce: await nextNonceRequest };
   }
 
-  #applyInspection(group: PendingNonceGroup, blockNumber: bigint, inspection: NonceGroupInspection) {
-    const states = new Map<Eip155PendingTransactionRecord, TerminalTransactionState>();
+  #applyInspection(
+    group: PendingNonceGroup,
+    blockNumber: bigint,
+    inspection: NonceGroupInspection,
+  ): TerminalGroupOutcome | undefined {
     if ("includedState" in inspection) {
       const { includedState, transactionId } = inspection;
-      const replacedState = { status: "replaced", replacement: { type: "local", transactionId } } as const;
+      let winner: Eip155PendingTransactionRecord | undefined;
       for (const tracked of group) {
-        const { record } = tracked;
         if (tracked.needsStartupRecovery) {
           tracked.needsStartupRecovery = false;
           // Allow another inspection at this height if the receipt cannot be persisted.
           delete tracked.lastInspectedBlock;
         }
-        states.set(record, record.transactionId === transactionId ? includedState : replacedState);
+        if (tracked.record.transactionId === transactionId) winner = tracked.record;
       }
-      return states;
+      return winner ? { type: "included", winner, state: includedState } : undefined;
     }
 
     const nonceConsumed = inspection.nextNonce > BigInt(group[0].record.transaction.nonce);
+    let dropped = false;
     for (const tracked of group) {
       if (nonceConsumed) {
         tracked.needsStartupRecovery = false;
@@ -228,13 +254,13 @@ export class TransactionMonitor {
           tracked.lastCountedBlock = blockNumber;
         }
         if (tracked.nonceConsumedChecks >= DROP_AFTER_NONCE_CONSUMED_CHECKS) {
-          states.set(tracked.record, { status: "dropped" });
+          dropped = true;
           continue;
         }
       }
       tracked.lastInspectedBlock = blockNumber;
     }
-    return states;
+    return dropped ? { type: "dropped" } : undefined;
   }
 
   async #recoverNonceGroup(chainRef: ChainRef, key: string, group: PendingNonceGroup): Promise<void> {
@@ -242,7 +268,7 @@ export class TransactionMonitor {
 
     this.#recoveringGroups.add(key);
     try {
-      const candidate = await this.#findRecoveryCandidate(group);
+      const candidate = this.#findRecoveryCandidate(group);
       if (!samePendingGroup(group, this.#pendingGroups(chainRef).get(key))) return;
       if (!candidate?.needsStartupRecovery) {
         for (const tracked of group) tracked.needsStartupRecovery = false;
@@ -250,7 +276,7 @@ export class TransactionMonitor {
       }
 
       const { record } = candidate;
-      const hash = pendingTransactionHash(record);
+      const { hash } = record;
       const transactionOnNode = await this.#eip155Rpc.getTransactionByHash({ chainRef, hash });
       if (!candidate.needsStartupRecovery || !samePendingGroup(group, this.#pendingGroups(chainRef).get(key))) return;
 
@@ -276,44 +302,62 @@ export class TransactionMonitor {
     }
   }
 
-  async #findRecoveryCandidate(group: PendingNonceGroup): Promise<TrackedTransaction | undefined> {
+  #findRecoveryCandidate(group: PendingNonceGroup): TrackedTransaction | undefined {
     if (group.length === 1) return group[0];
 
-    const pendingById = new Map(group.map(({ record }) => [record.transactionId, record]));
     const replacedIds = new Set<TransactionId>();
     for (const { record } of group) {
-      let parentId = record.replacesTransactionId;
-      while (parentId !== undefined && !replacedIds.has(parentId)) {
-        replacedIds.add(parentId);
-        // A failed intermediate replacement is still part of the recorded intent.
-        const parent = pendingById.get(parentId) ?? (await this.#transactions.get(parentId));
-        parentId = parent?.replacesTransactionId;
-      }
+      if (record.replacesTransactionId !== undefined) replacedIds.add(record.replacesTransactionId);
     }
 
     const candidates = group.filter(({ record }) => !replacedIds.has(record.transactionId));
     return candidates.length === 1 ? candidates[0] : undefined;
   }
 
-  async #commitTerminalRecords(
-    key: string,
-    group: PendingNonceGroup,
-    states: ReadonlyMap<Eip155PendingTransactionRecord, TerminalTransactionState>,
-  ): Promise<void> {
+  async #commitTerminalRecords(key: string, group: PendingNonceGroup, outcome: TerminalGroupOutcome): Promise<void> {
     return await this.#mutations.run(async (commit) => {
-      const current = this.#pendingGroups(group[0].record.chainRef).get(key);
+      const { chainRef } = group[0].record;
+      const current = this.#pendingGroups(chainRef).get(key);
       if (!samePendingGroup(group, current)) return;
-      const now = this.#time.now();
-      const updatedRecords: TransactionRecord[] = [];
-      for (const [record, state] of states) {
-        const { recovery: _recovery, ...transaction } = record;
-        updatedRecords.push({ ...transaction, hash: pendingTransactionHash(record), state, updatedAt: now });
-      }
-      await commit(updatedRecords.map(transactionWrites.put));
 
-      const transactionIds = updatedRecords.map(({ transactionId }) => transactionId);
-      for (const id of transactionIds) this.untrack(id);
-      this.#publishChanged({ type: "transactionsChanged", transactionIds });
+      const now = this.#time.now();
+      const rootEntry = group.find(({ record }) => record.replacesTransactionId === undefined);
+      const writes = [];
+      const changedIds: TransactionId[] = [];
+
+      if (rootEntry) {
+        const { recovery: _recovery, ...rootTx } = rootEntry.record;
+        const finalizedRoot = finalizeRootTransaction(rootTx, outcome, now);
+        writes.push(transactionWrites.put(finalizedRoot));
+        changedIds.push(finalizedRoot.transactionId);
+
+        for (const { record } of group) {
+          if (record.transactionId !== finalizedRoot.transactionId) {
+            writes.push(transactionWrites.remove(record.transactionId));
+          }
+        }
+      } else {
+        for (const { record } of group) {
+          const { recovery: _recovery, ...tx } = record;
+          const state: TerminalTransactionState =
+            outcome.type === "dropped"
+              ? { status: "dropped" }
+              : record.transactionId === outcome.winner.transactionId
+                ? outcome.state
+                : { status: "dropped" };
+          writes.push(transactionWrites.put({ ...tx, state, updatedAt: now }));
+          changedIds.push(record.transactionId);
+        }
+      }
+
+      await commit(writes);
+
+      for (const { record } of group) this.untrack(record.transactionId);
+      this.#publishChanged({
+        type: "transactionsChanged",
+        transactionIds: changedIds,
+        chainRefs: [chainRef],
+      });
     });
   }
 }
@@ -321,7 +365,38 @@ export class TransactionMonitor {
 const samePendingGroup = (checked: PendingNonceGroup, current: PendingNonceGroup | undefined): boolean =>
   checked.length === current?.length && checked.every((tracked, index) => tracked === current[index]);
 
-function stateFromReceipt(chainRef: ChainRef, receipt: Eip155TransactionReceipt): TerminalTransactionState | undefined {
+function finalizeRootTransaction(
+  root: Omit<Eip155PendingTransactionRecord, "recovery">,
+  outcome: TerminalGroupOutcome,
+  now: number,
+): TransactionRecord {
+  if (outcome.type === "dropped") {
+    return { ...root, state: { status: "dropped" }, updatedAt: now };
+  }
+
+  const { winner, state } = outcome;
+  if (winner.replacementType === "cancel") {
+    return {
+      ...root,
+      hash: winner.hash,
+      state:
+        state.status === "confirmed"
+          ? { status: "cancelled", confirmation: state.confirmation }
+          : { status: "dropped" },
+      updatedAt: now,
+    };
+  }
+
+  return {
+    ...root,
+    hash: winner.hash,
+    transaction: winner.transaction,
+    state,
+    updatedAt: now,
+  };
+}
+
+function stateFromReceipt(chainRef: ChainRef, receipt: Eip155TransactionReceipt): IncludedTerminalState | undefined {
   const { status, blockHash, blockNumber, transactionIndex, gasUsed, effectiveGasPrice, contractAddress } = receipt;
   if (status === undefined) return;
 

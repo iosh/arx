@@ -15,13 +15,13 @@ import {
   transactionWrites,
 } from "./persistence.js";
 import type { PreparedTransaction, PrepareTransactionInput } from "./preparedTransaction.js";
+import { collectChainForRoot, findChainTip, getReplacementState, getRootTransactionId } from "./replacementChain.js";
 import type {
   Transaction,
   TransactionId,
   TransactionPage,
   TransactionQuery,
   TransactionReplacementQuote,
-  TransactionReplacementState,
   TransactionReplacementStatus,
   TransactionReplacementType,
   TransactionSubmission,
@@ -30,6 +30,7 @@ import type {
 export type TransactionsChanged = Readonly<{
   type: "transactionsChanged";
   transactionIds: readonly TransactionId[];
+  chainRefs: readonly ChainRef[];
 }>;
 
 export type Transactions = Readonly<{
@@ -56,6 +57,7 @@ type TransactionsOptions = Readonly<{
   monitor: Readonly<{
     track(record: PendingTransactionRecord): void;
     untrack(transactionId: TransactionId): void;
+    scheduleCheck?(): void;
     inspectChain?(chainRef: ChainRef): void;
   }>;
   publishChanged(change: TransactionsChanged): void;
@@ -143,8 +145,12 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
             transactionId: globalThis.crypto.randomUUID(),
             accountId: prepared.accountId,
             initiator: prepared.initiator,
-            ...(replacement
-              ? { replacesTransactionId: replacement.target.transactionId, replacementType: replacement.type }
+            ...(replacement && replacementChain
+              ? {
+                  rootTransactionId: replacementChain.root.transactionId,
+                  replacesTransactionId: replacement.target.transactionId,
+                  replacementType: replacement.type,
+                }
               : {}),
             ...(prepared.transfer === undefined ? {} : { transfer: prepared.transfer }),
             state: { status: "pending" },
@@ -159,7 +165,11 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
             replacementChain && replacementChain.root.transactionId !== record.transactionId
               ? [record.transactionId, replacementChain.root.transactionId]
               : [record.transactionId];
-          params.publishChanged({ type: "transactionsChanged", transactionIds: changedIds });
+          params.publishChanged({
+            type: "transactionsChanged",
+            transactionIds: changedIds,
+            chainRefs: [prepared.chainRef],
+          });
           return { record, signed };
         }),
       replacement,
@@ -167,18 +177,51 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
 
     const broadcast = await adapter.broadcast(signed);
     let transaction: Transaction = record;
-    if (broadcast.status !== "accepted") {
+    if (broadcast.status === "accepted") {
+      params.monitor.scheduleCheck?.();
+    } else {
       const { transactionId } = record;
       transaction = await params.mutations.run(async (commit) => {
-        const current = await readTransaction(params.readers.transactions, transactionId);
+        const current = await params.readers.transactions.get(transactionId);
+        if (!current) {
+          if (replacementChain) {
+            const root = await params.readers.transactions.get(replacementChain.root.transactionId);
+            if (root && root.hash === signed.hash) return root;
+          }
+          return record;
+        }
         if (broadcast.status !== "rejected" || current.state.status !== "pending") return current;
 
         if (replacement) {
-          // A rejected replacement does not add a separate failed entry; the original tx stays pending.
-          await commit([transactionWrites.remove(transactionId)]);
+          const pending = await params.readers.transactions.listPending();
+          const relinkedChildren: PendingTransactionRecord[] = [];
+
+          for (const candidate of pending) {
+            if (candidate.replacesTransactionId !== transactionId) continue;
+            const { replacesTransactionId: _removed, ...rest } = candidate;
+            relinkedChildren.push({
+              ...rest,
+              ...(current.replacesTransactionId !== undefined
+                ? { replacesTransactionId: current.replacesTransactionId }
+                : {}),
+            });
+          }
+
+          await commit([transactionWrites.remove(transactionId), ...relinkedChildren.map(transactionWrites.put)]);
+
+          for (const relinked of relinkedChildren) {
+            params.monitor.track(relinked);
+          }
           params.monitor.untrack(transactionId);
-          const changedIds = replacementChain ? [transactionId, replacementChain.root.transactionId] : [transactionId];
-          params.publishChanged({ type: "transactionsChanged", transactionIds: changedIds });
+
+          if (replacementChain) {
+            params.publishChanged({
+              type: "transactionsChanged",
+              transactionIds: [replacementChain.root.transactionId],
+              chainRefs: [prepared.chainRef],
+            });
+          }
+
           return {
             ...current,
             state: { status: "failed", failure: broadcast.failure },
@@ -195,7 +238,11 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
         await commit([transactionWrites.put(failed)]);
 
         params.monitor.untrack(transactionId);
-        params.publishChanged({ type: "transactionsChanged", transactionIds: [transactionId] });
+        params.publishChanged({
+          type: "transactionsChanged",
+          transactionIds: [transactionId],
+          chainRefs: [prepared.chainRef],
+        });
         return failed;
       });
 
@@ -208,14 +255,10 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
 
   async get(transactionId) {
     const tx = await params.readers.transactions.get(transactionId);
-    if (!tx) return null;
-    if (tx.replacesTransactionId !== undefined) return tx;
+    if (!tx || tx.replacesTransactionId !== undefined || tx.state.status !== "pending") return tx;
 
-    const pending =
-      tx.state.status === "pending"
-        ? (await params.readers.transactions.listPending()).map(transactionRecordToTransaction)
-        : undefined;
-    return withReplacementResolution(params.readers.transactions, tx, pending);
+    const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
+    return withPendingReplacement(tx, groupPendingByRoot(pending));
   },
 
   async list(query) {
@@ -223,15 +266,13 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
     if (!query.excludeReplacements || page.transactions.length === 0) return page;
 
     const hasPending = page.transactions.some((tx) => tx.state.status === "pending");
-    const pending = hasPending
-      ? (await params.readers.transactions.listPending()).map(transactionRecordToTransaction)
-      : undefined;
+    if (!hasPending) return page;
 
-    const transactions = await Promise.all(
-      page.transactions.map((tx) => withReplacementResolution(params.readers.transactions, tx, pending)),
-    );
+    const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
+    const pendingByRoot = groupPendingByRoot(pending);
+
     return {
-      transactions,
+      transactions: page.transactions.map((tx) => withPendingReplacement(tx, pendingByRoot)),
       ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
     };
   },
@@ -240,27 +281,17 @@ export const createTransactions = (params: TransactionsOptions): Transactions =>
     const target = await params.readers.transactions.get(transactionId);
     if (target?.state.status !== "pending") return null;
 
-    const root = await findRootTransaction(params.readers.transactions, target);
+    const rootId = getRootTransactionId(target);
     const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
-    const chain = await collectPendingChain(params.readers.transactions, root, pending);
-    const latest = findLatestInChain(chain) ?? target;
-    const state: TransactionReplacementState =
-      latest.transactionId === root.transactionId
-        ? "none"
-        : latest.replacementType === "cancel"
-          ? "cancelling"
-          : "speeding-up";
+    const chain = collectChainForRoot(rootId, pending);
+    const latest = findChainTip(chain) ?? target;
+    const state = getReplacementState(rootId, latest);
 
-    const capabilities = params.adapters[root.namespace].getReplacementCapabilities({
+    return params.adapters[target.namespace].getReplacementCapabilities({
       target: latest,
       state,
       pending,
     });
-
-    return {
-      state,
-      ...capabilities,
-    };
   },
 });
 
@@ -271,60 +302,6 @@ const readTransaction = async (
   const transaction = await reader.get(transactionId);
   if (!transaction) throw new TransactionNotFoundError(transactionId);
   return transaction;
-};
-
-const findRootTransaction = async (
-  reader: Pick<TransactionsReader, "get">,
-  transaction: Transaction,
-): Promise<Transaction> => {
-  let current = transaction;
-  const visited = new Set<TransactionId>([current.transactionId]);
-
-  while (current.replacesTransactionId !== undefined && !visited.has(current.replacesTransactionId)) {
-    visited.add(current.replacesTransactionId);
-    const parent = await reader.get(current.replacesTransactionId);
-    if (!parent) break;
-    current = parent;
-  }
-
-  return current;
-};
-
-const collectPendingChain = async (
-  reader: Pick<TransactionsReader, "get">,
-  root: Transaction,
-  pending: readonly Transaction[],
-): Promise<Transaction[]> => {
-  const byId = new Map(pending.map((tx) => [tx.transactionId, tx]));
-  const chain: Transaction[] = [];
-
-  for (const tx of pending) {
-    let current: Transaction = tx;
-    const visited = new Set<TransactionId>([current.transactionId]);
-    while (current.transactionId !== root.transactionId && current.replacesTransactionId !== undefined) {
-      if (visited.has(current.replacesTransactionId)) break;
-      visited.add(current.replacesTransactionId);
-      const parent = byId.get(current.replacesTransactionId) ?? (await reader.get(current.replacesTransactionId));
-      if (!parent) break;
-      current = parent;
-    }
-    if (current.transactionId === root.transactionId) chain.push(tx);
-  }
-
-  return chain;
-};
-
-/** Locate the leaf transaction in a replacement chain by topology rather than timestamps. */
-const findLatestInChain = (chain: readonly Transaction[]): Transaction | undefined => {
-  if (chain.length <= 1) return chain[0];
-
-  const replacedIds = new Set<TransactionId>();
-  for (const tx of chain) {
-    if (tx.replacesTransactionId !== undefined) replacedIds.add(tx.replacesTransactionId);
-  }
-
-  const tips = chain.filter((tx) => !replacedIds.has(tx.transactionId));
-  return tips.at(-1) ?? chain.at(-1);
 };
 
 const readReplaceableChain = async (
@@ -339,10 +316,11 @@ const readReplaceableChain = async (
     });
   }
 
-  const root = await findRootTransaction(reader, target);
+  const rootId = getRootTransactionId(target);
+  const root = rootId === target.transactionId ? target : ((await reader.get(rootId)) ?? target);
   const pending = (await reader.listPending()).map(transactionRecordToTransaction);
-  const pendingGroup = await collectPendingChain(reader, root, pending);
-  const latest = findLatestInChain(pendingGroup) ?? target;
+  const pendingGroup = collectChainForRoot(root.transactionId, pending);
+  const latest = findChainTip(pendingGroup) ?? target;
 
   return { root, latest, pendingGroup: pendingGroup.length > 0 ? pendingGroup : [target] };
 };
@@ -362,58 +340,33 @@ const readExactReplaceableTip = async (
   return chain;
 };
 
-const withReplacementResolution = async (
-  reader: Pick<TransactionsReader, "get">,
+const groupPendingByRoot = (pending: readonly Transaction[]): Map<TransactionId, Transaction[]> => {
+  const grouped = new Map<TransactionId, Transaction[]>();
+  for (const tx of pending) {
+    const rootId = getRootTransactionId(tx);
+    const list = grouped.get(rootId);
+    if (list) list.push(tx);
+    else grouped.set(rootId, [tx]);
+  }
+  return grouped;
+};
+
+const withPendingReplacement = (
   root: Transaction,
-  pending: readonly Transaction[] | undefined,
-): Promise<Transaction> => {
-  if (root.state.status === "pending" && pending) {
-    const chain = await collectPendingChain(reader, root, pending);
-    const latest = findLatestInChain(chain);
-    if (latest && latest.transactionId !== root.transactionId) {
-      const status = latest.replacementType === "cancel" ? "cancelling" : "speeding-up";
-      return {
-        ...root,
-        ...(latest.hash !== undefined ? { hash: latest.hash } : {}),
-        resolution: { status },
-      };
-    }
-    return root;
-  }
+  pendingByRoot: ReadonlyMap<TransactionId, readonly Transaction[]>,
+): Transaction => {
+  if (root.state.status !== "pending") return root;
 
-  if (root.state.status === "replaced" && root.state.replacement.type === "local") {
-    const winner = await reader.get(root.state.replacement.transactionId);
-    if (!winner) return root;
+  const chain = pendingByRoot.get(root.transactionId);
+  if (!chain || chain.length <= 1) return root;
 
-    if (winner.state.status === "confirmed") {
-      if (winner.replacementType === "cancel") {
-        return {
-          ...root,
-          ...(winner.hash !== undefined ? { hash: winner.hash } : {}),
-          resolution: {
-            status: "cancelled",
-            confirmation: winner.state.confirmation,
-          },
-          updatedAt: winner.updatedAt,
-        };
-      }
-      return {
-        ...root,
-        ...(winner.hash !== undefined ? { hash: winner.hash } : {}),
-        state: winner.state,
-        updatedAt: winner.updatedAt,
-      };
-    }
+  const latest = findChainTip(chain);
+  if (!latest || latest.transactionId === root.transactionId) return root;
 
-    if (winner.state.status === "failed") {
-      return {
-        ...root,
-        ...(winner.hash !== undefined ? { hash: winner.hash } : {}),
-        state: winner.state,
-        updatedAt: winner.updatedAt,
-      };
-    }
-  }
-
-  return root;
+  const pendingReplacement = latest.replacementType === "cancel" ? "cancelling" : "speeding-up";
+  return {
+    ...root,
+    hash: latest.hash,
+    pendingReplacement,
+  };
 };

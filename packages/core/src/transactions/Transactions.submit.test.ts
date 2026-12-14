@@ -26,7 +26,12 @@ import { PersistenceCommitError } from "../persistence/errors.js";
 import { createCoreMutationQueue } from "../persistence/mutationQueue.js";
 import type { CoreTime } from "../time.js";
 import { WalletLockedError } from "../wallet/errors.js";
-import { isPendingTransactionRecord, type TransactionsReader, transactionRecordToTransaction } from "./persistence.js";
+import {
+  isPendingTransactionRecord,
+  type PendingTransactionRecord,
+  type TransactionsReader,
+  transactionRecordToTransaction,
+} from "./persistence.js";
 import type { PreparedTransaction } from "./preparedTransaction.js";
 import { createTransactions, type TransactionsChanged } from "./Transactions.js";
 import type { Transaction, TransactionId } from "./types.js";
@@ -96,8 +101,9 @@ const createFixture = (target: Transaction | null = null) => {
   const rpcOptions = { endpoints: networks, transport: { request: request as JsonRpcHttpTransport["request"] } };
   const eip155Rpc = createEip155Rpc({ chainJsonRpc: createChainJsonRpc(rpcOptions) });
   const records = new Map<TransactionId, Transaction>();
+  const pendingRecords = new Map<TransactionId, PendingTransactionRecord>();
   if (target) records.set(target.transactionId, target);
-  const listPending = vi.fn<TransactionsReader["listPending"]>(async () => []);
+  const listPending = vi.fn<TransactionsReader["listPending"]>(async () => [...pendingRecords.values()]);
   const reader: TransactionsReader = {
     get: async (id) => records.get(id) ?? null,
     list: async () => ({ transactions: [] }),
@@ -122,8 +128,14 @@ const createFixture = (target: Transaction | null = null) => {
       assert(change.persistenceType === "transaction");
       if (change.operation === "put") {
         records.set(change.value.transactionId, transactionRecordToTransaction(change.value));
+        if (isPendingTransactionRecord(change.value)) {
+          pendingRecords.set(change.value.transactionId, change.value);
+        } else {
+          pendingRecords.delete(change.value.transactionId);
+        }
       } else {
         records.delete(change.key);
+        pendingRecords.delete(change.key);
       }
     }
   });
@@ -134,7 +146,6 @@ const createFixture = (target: Transaction | null = null) => {
   const adapters = { eip155: adapter };
   const monitor = new TransactionMonitor({
     eip155Rpc,
-    transactions: reader,
     broadcast: adapter.broadcast,
     mutations,
     time,
@@ -155,6 +166,7 @@ const createFixture = (target: Transaction | null = null) => {
     transactions,
     accounts,
     networks,
+    records,
     commit,
     request,
     broadcast,
@@ -218,6 +230,7 @@ describe("Transactions.submit", () => {
     expect(fixture.publishChanged).toHaveBeenCalledWith({
       type: "transactionsChanged",
       transactionIds: [submission.transactionId],
+      chainRefs: [CHAIN_REF],
     });
   });
 
@@ -401,8 +414,6 @@ describe("Transactions.submit", () => {
     expect(firstSubmission.status).toBe("accepted");
 
     const firstRecord = committedRecord(fixture.commit);
-    assert(isPendingTransactionRecord(firstRecord));
-    fixture.listPending.mockResolvedValue([firstRecord]);
 
     await expect(fixture.transactions.submit(first.prepared)).rejects.toMatchObject({
       code: "transaction.replacement_unavailable",
@@ -477,5 +488,80 @@ describe("Transactions.submit", () => {
     });
     assert(cancel.status === "ready");
     expect(cancel.prepared.transfer).toBeUndefined();
+  });
+
+  it("recognizes a cancelled replacement settled before its broadcast error returns", async () => {
+    const fixture = createFixture(replacementTarget);
+    const cancel = await fixture.transactions.prepareReplacement({
+      transactionId: replacementTarget.transactionId,
+      type: "cancel",
+    });
+    assert(cancel.status === "ready");
+
+    fixture.broadcast.mockImplementationOnce(async () => {
+      const cancelRecord = committedRecord(fixture.commit);
+      fixture.records.delete(cancelRecord.transactionId);
+      fixture.records.set(replacementTarget.transactionId, {
+        ...replacementTarget,
+        hash: cancelRecord.hash,
+        state: {
+          status: "cancelled",
+          confirmation: {
+            blockHash: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            blockNumber: "0xa",
+            transactionIndex: "0x0",
+            gasUsed: "0x5208",
+          },
+        },
+        updatedAt: 200,
+      });
+      throw new ChainJsonRpcResponseError({ rpcCode: -32000, message: "nonce too low" });
+    });
+
+    const submission = await fixture.transactions.submit(cancel.prepared);
+    expect(submission).toMatchObject({
+      namespace: "eip155",
+      transactionId: replacementTarget.transactionId,
+      status: "accepted",
+    });
+  });
+
+  it("relinks child replacements and removes a rejected intermediate replacement node", async () => {
+    const fixture = createFixture(replacementTarget);
+    const first = await fixture.transactions.prepareReplacement({
+      transactionId: replacementTarget.transactionId,
+      type: "speed-up",
+    });
+    assert(first.status === "ready");
+
+    const firstBroadcastStarted = Promise.withResolvers<void>();
+    const firstBroadcastResult = Promise.withResolvers<Hex.Hex>();
+    fixture.broadcast.mockImplementationOnce(() => {
+      firstBroadcastStarted.resolve();
+      return firstBroadcastResult.promise;
+    });
+
+    const firstPromise = fixture.transactions.submit(first.prepared);
+    await firstBroadcastStarted.promise;
+    const firstRecord = committedRecord(fixture.commit);
+
+    const second = await fixture.transactions.prepareReplacement({
+      transactionId: replacementTarget.transactionId,
+      type: "cancel",
+    });
+    assert(second.status === "ready");
+    const secondSubmission = await fixture.transactions.submit(second.prepared);
+    expect(secondSubmission.status).toBe("accepted");
+
+    firstBroadcastResult.reject(
+      new ChainJsonRpcResponseError({ rpcCode: -32000, message: "replacement transaction underpriced" }),
+    );
+    expect((await firstPromise).status).toBe("rejected");
+
+    expect(fixture.records.get(firstRecord.transactionId)).toBeUndefined();
+    expect(fixture.records.get(secondSubmission.transactionId)).toMatchObject({
+      replacesTransactionId: replacementTarget.transactionId,
+      rootTransactionId: replacementTarget.transactionId,
+    });
   });
 });

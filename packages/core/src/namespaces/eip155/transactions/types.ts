@@ -131,14 +131,13 @@ export type TransactionState =
       confirmation: TransactionConfirmation;
     }>
   | Readonly<{
-      status: "failed";
-      failure: TransactionFailure;
+      /** A local cancellation transaction confirmed on chain before the original transaction. */
+      status: "cancelled";
+      confirmation: TransactionConfirmation;
     }>
   | Readonly<{
-      status: "replaced";
-      replacement:
-        | Readonly<{ type: "local"; transactionId: TransactionId }>
-        | Readonly<{ type: "external"; hash?: Hex }>;
+      status: "failed";
+      failure: TransactionFailure;
     }>
   | Readonly<{
       /** The wallet ended tracking with the on-chain execution result still unknown. */
@@ -147,9 +146,7 @@ export type TransactionState =
 
 export type TerminalTransactionState = Exclude<TransactionState, Readonly<{ status: "pending" }>>;
 
-export type TransactionResolution =
-  | Readonly<{ status: "speeding-up" | "cancelling" }>
-  | Readonly<{ status: "cancelled"; confirmation: TransactionConfirmation }>;
+export type PendingTransactionReplacement = "speeding-up" | "cancelling";
 
 export type Transaction = Readonly<{
   transactionId: TransactionId;
@@ -157,12 +154,12 @@ export type Transaction = Readonly<{
   chainRef: ChainRef;
   accountId: AccountId;
   initiator: TransactionInitiator;
+  rootTransactionId?: TransactionId;
   replacesTransactionId?: TransactionId;
   replacementType?: TransactionReplacementType;
-  /** Projected replacement status on a root transaction; not persisted on storage records. */
-  resolution?: TransactionResolution;
-  /** May be absent for transactions that reached a terminal state before hash persistence. */
-  hash?: Hex;
+  /** Projected active replacement status on a pending root transaction; not persisted on storage records. */
+  pendingReplacement?: PendingTransactionReplacement;
+  hash: Hex;
   transaction: SignableTransaction;
   transfer?: TransactionTransfer;
   state: TransactionState;

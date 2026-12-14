@@ -36,7 +36,6 @@ export type TransactionStatus = Transaction["state"]["status"];
 export type TransactionReplacementState = "none" | "speeding-up" | "cancelling";
 
 export type TransactionReplacementStatus = Readonly<{
-  state: TransactionReplacementState;
   pendingAheadCount: number;
   canSpeedUp: boolean;
   canCancel: boolean;

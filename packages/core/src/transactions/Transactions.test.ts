@@ -26,6 +26,7 @@ const target: Transaction = {
   chainRef: CHAIN_REF,
   accountId: ACCOUNT_ID,
   initiator: { type: "dapp", origin: "https://example.com" },
+  hash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   transaction: {
     from: ADDRESS,
     to: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -148,7 +149,7 @@ describe("Transactions", () => {
       reason: "terminal",
       target: {
         ...target,
-        state: { status: "replaced", replacement: { type: "external" } },
+        state: { status: "dropped" },
       } satisfies Transaction,
       pending: [],
       code: "transaction.replacement_unavailable",

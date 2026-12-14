@@ -3,7 +3,6 @@ import type {
   AssetId,
   ChainRef,
   PrepareTransferInput,
-  Transaction,
   TransactionCursor,
   TransactionId,
   TransactionReplacementType,
@@ -15,9 +14,10 @@ const transactionsKey = ["transactions"] as const;
 const detailKey = [...transactionsKey, "detail"] as const;
 const listKey = [...transactionsKey, "list"] as const;
 const pendingKey = [...transactionsKey, "pending"] as const;
-const allKey = [...transactionsKey, "all"] as const;
+const recentKey = [...transactionsKey, "recent"] as const;
 
-const FULL_SCAN_PAGE_SIZE = 100;
+const RECENT_RECIPIENTS_SCAN_LIMIT = 100;
+const PENDING_TRANSACTIONS_LIMIT = 100;
 const ACTIVITY_PAGE_SIZE = 20;
 
 export function transactionQueryOptions(wallet: WalletClient, transactionId: TransactionId) {
@@ -29,7 +29,7 @@ export function transactionQueryOptions(wallet: WalletClient, transactionId: Tra
 
 export function replacementStatusQueryOptions(wallet: WalletClient, transactionId: TransactionId | undefined) {
   return queryOptions({
-    queryKey: [...detailKey, "replacementStatus", transactionId] as const,
+    queryKey: [...detailKey, transactionId, "replacementStatus"] as const,
     queryFn: transactionId ? () => wallet.transactions.getReplacementStatus(transactionId) : skipToken,
   });
 }
@@ -63,7 +63,7 @@ export function pendingTransactionsQueryOptions(wallet: WalletClient, accountId:
             accountId,
             statuses: ["pending"],
             excludeReplacements: true,
-            limit: FULL_SCAN_PAGE_SIZE,
+            limit: PENDING_TRANSACTIONS_LIMIT,
           });
           return page.transactions;
         }
@@ -71,25 +71,16 @@ export function pendingTransactionsQueryOptions(wallet: WalletClient, accountId:
   });
 }
 
-export function allAccountTransactionsQueryOptions(wallet: WalletClient, accountId: AccountId) {
+export function recentAccountTransactionsQueryOptions(wallet: WalletClient, accountId: AccountId) {
   return queryOptions({
-    queryKey: [...allKey, accountId] as const,
+    queryKey: [...recentKey, accountId] as const,
     queryFn: async () => {
-      const transactions: Transaction[] = [];
-      let cursor: TransactionCursor | undefined;
-
-      do {
-        const page = await wallet.transactions.list({
-          accountId,
-          excludeReplacements: true,
-          cursor,
-          limit: FULL_SCAN_PAGE_SIZE,
-        });
-        transactions.push(...page.transactions);
-        cursor = page.nextCursor;
-      } while (cursor !== undefined);
-
-      return transactions;
+      const page = await wallet.transactions.list({
+        accountId,
+        excludeReplacements: true,
+        limit: RECENT_RECIPIENTS_SCAN_LIMIT,
+      });
+      return page.transactions;
     },
   });
 }
@@ -117,33 +108,12 @@ export function replacementQuoteQueryOptions(
   });
 }
 
-export async function refreshTransactions(
-  queryClient: QueryClient,
-  wallet: WalletClient,
-  transactionIds: readonly TransactionId[],
-): Promise<ChainRef[]> {
-  const affectedChainRefs = new Set<ChainRef>();
-  const missingIds: TransactionId[] = [];
-
+export function refreshTransactions(queryClient: QueryClient, transactionIds: readonly TransactionId[]) {
   for (const transactionId of transactionIds) {
-    const cached = queryClient.getQueryData<Transaction | null>([...detailKey, transactionId]);
-    if (cached) affectedChainRefs.add(cached.chainRef);
-    else missingIds.push(transactionId);
-
-    void queryClient.invalidateQueries({ queryKey: [...detailKey, transactionId], exact: true });
+    void queryClient.invalidateQueries({ queryKey: [...detailKey, transactionId] });
   }
-  void queryClient.invalidateQueries({ queryKey: [...detailKey, "replacementStatus"] });
 
   void queryClient.invalidateQueries({ queryKey: listKey });
   void queryClient.invalidateQueries({ queryKey: pendingKey });
-  void queryClient.invalidateQueries({ queryKey: allKey });
-
-  if (missingIds.length > 0) {
-    const records = await Promise.all(missingIds.map((id) => wallet.transactions.get(id)));
-    for (const record of records) {
-      if (record) affectedChainRefs.add(record.chainRef);
-    }
-  }
-
-  return [...affectedChainRefs];
+  void queryClient.invalidateQueries({ queryKey: recentKey });
 }

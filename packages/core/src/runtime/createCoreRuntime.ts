@@ -167,7 +167,6 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
   });
   const transactionMonitor = new TransactionMonitor({
     eip155Rpc,
-    transactions: input.persistence.readers.transactions,
     broadcast: transactionAdapters[EIP155_NAMESPACE].broadcast,
     mutations,
     time: systemTime,

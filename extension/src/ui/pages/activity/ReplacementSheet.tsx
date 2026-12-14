@@ -6,14 +6,16 @@ import {
   type TransactionReplacementType,
   TransactionReplacementUnavailableError,
 } from "@arx/core/wallet";
-import { isWalletApiError } from "@arx/wallet-api/client";
+import { isWalletApiError, WalletChannelDisconnectedError } from "@arx/wallet-api/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SheetHeader } from "@/ui/components/SheetHeader";
+import { Alert, AlertDescription } from "@/ui/components/ui/alert";
 import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription } from "@/ui/components/ui/sheet";
 import { Spinner } from "@/ui/components/ui/spinner";
 import { formatBaseUnits } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -24,19 +26,21 @@ export function ReplacementSheet({
   network,
   type,
   isAcceleratingCancel,
+  onSubmittedUnknown,
   onClose,
 }: Readonly<{
   transactionId: TransactionId;
   network: Network | undefined;
   type: TransactionReplacementType;
   isAcceleratingCancel: boolean;
+  onSubmittedUnknown(): void;
   onClose(): void;
 }>) {
   const { t } = useTranslation(["wallet", "common"]);
   const { client: wallet } = useWallet();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const feeSymbol = network?.nativeCurrency.symbol ?? "ETH";
+  const feeSymbol = network?.nativeCurrency.symbol ?? "";
   const feeDecimals = network?.nativeCurrency.decimals ?? 18;
 
   const quoteQuery = useQuery(replacementQuoteQueryOptions(wallet, { transactionId, type }));
@@ -80,6 +84,9 @@ export function ReplacementSheet({
   }
 
   function formatKnownError(error: unknown, fallback: string): string {
+    if (isWalletApiError(error, WalletChannelDisconnectedError)) {
+      return t("operationOutcomeUnknown");
+    }
     if (isWalletApiError(error, Eip155CancellationUnavailableError)) {
       return t("cancelUnavailableAccountHasCode");
     }
@@ -100,11 +107,16 @@ export function ReplacementSheet({
           void quoteQuery.refetch();
           return;
         }
+        if (submission.status === "unknown") {
+          onSubmittedUnknown();
+        }
         onClose();
       },
       onError: (error) => {
         setSubmitError(formatKnownError(error, t("replacementFailed")));
-        if (!isUnrecoverableError(error)) void quoteQuery.refetch();
+        if (!isWalletApiError(error, WalletChannelDisconnectedError) && !isUnrecoverableError(error)) {
+          void quoteQuery.refetch();
+        }
       },
     });
   }
@@ -128,21 +140,7 @@ export function ReplacementSheet({
       }}
     >
       <SheetContent className="gap-4 bg-background">
-        <div className="flex items-center justify-between gap-2">
-          <SheetTitle className="text-base font-semibold">{title}</SheetTitle>
-          <SheetClose asChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon-xs"
-              className="size-7 rounded-full"
-              disabled={isSubmitting}
-              aria-label={t("close", { ns: "common" })}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </Button>
-          </SheetClose>
-        </div>
+        <SheetHeader title={title} closeDisabled={isSubmitting} />
 
         <SheetDescription className="text-sm leading-relaxed text-muted-foreground">{description}</SheetDescription>
 
@@ -162,18 +160,21 @@ export function ReplacementSheet({
         </div>
 
         {errorMessage && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-destructive-subtle px-3 py-2.5 text-xs text-destructive-foreground">
-            <p className="min-w-0 flex-1 wrap-anywhere">{errorMessage}</p>
-            {canRetryQuote && (
-              <button
-                type="button"
-                onClick={() => void quoteQuery.refetch()}
-                className="shrink-0 font-medium underline"
-              >
-                {t("retry", { ns: "common" })}
-              </button>
-            )}
-          </div>
+          <Alert variant="destructive" className="rounded-xl border-0 bg-destructive-subtle px-3 py-2.5">
+            <XCircle aria-hidden="true" />
+            <AlertDescription className="flex w-full items-center justify-between gap-2 text-xs text-destructive-foreground">
+              <span className="min-w-0 flex-1 wrap-anywhere">{errorMessage}</span>
+              {canRetryQuote && (
+                <button
+                  type="button"
+                  onClick={() => void quoteQuery.refetch()}
+                  className="shrink-0 font-medium underline"
+                >
+                  {t("retry", { ns: "common" })}
+                </button>
+              )}
+            </AlertDescription>
+          </Alert>
         )}
 
         <Button

@@ -49,6 +49,7 @@ const transaction = (
     chainRef,
     accountId,
     initiator: { type: "wallet" } as const,
+    hash: "0xd4fd4e189132273036449fc9e11198c739161b4c0116a9a2dccdfa1c492006f1" as const,
     transaction: {
       from:
         accountId === ACCOUNT_A

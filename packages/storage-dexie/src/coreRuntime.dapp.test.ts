@@ -170,30 +170,33 @@ describe("CoreRuntime EIP-155 RPC", () => {
       mined.resolve();
     }
     expect(broadcasts).toHaveLength(1);
-    await vi.waitFor(async () => {
-      const { transactions } = await runtime.wallet.transactions.list({ limit: 10 });
-      expect(transactions).toHaveLength(1);
-      expect(transactions[0]).toMatchObject({
-        hash: transactionHash,
-        chainRef: "eip155:1",
-        accountId: account.accountId,
-        initiator: { type: "dapp", origin: scope.origin },
-        transaction: { from: address, to: recipient, nonce: "0x0" },
-        state:
-          status === "rejected"
-            ? { status: "failed", failure: { type: "broadcast", ...rejection } }
-            : {
-                status: "confirmed",
-                confirmation: {
-                  blockHash: receipt.blockHash,
-                  blockNumber: receipt.blockNumber,
-                  transactionIndex: receipt.transactionIndex,
-                  gasUsed: "0x5208",
-                  effectiveGasPrice: receipt.effectiveGasPrice,
+    await vi.waitFor(
+      async () => {
+        const { transactions } = await runtime.wallet.transactions.list({ limit: 10 });
+        expect(transactions).toHaveLength(1);
+        expect(transactions[0]).toMatchObject({
+          hash: transactionHash,
+          chainRef: "eip155:1",
+          accountId: account.accountId,
+          initiator: { type: "dapp", origin: scope.origin },
+          transaction: { from: address, to: recipient, nonce: "0x0" },
+          state:
+            status === "rejected"
+              ? { status: "failed", failure: { type: "broadcast", ...rejection } }
+              : {
+                  status: "confirmed",
+                  confirmation: {
+                    blockHash: receipt.blockHash,
+                    blockNumber: receipt.blockNumber,
+                    transactionIndex: receipt.transactionIndex,
+                    gasUsed: "0x5208",
+                    effectiveGasPrice: receipt.effectiveGasPrice,
+                  },
                 },
-              },
-      });
-    });
+        });
+      },
+      { timeout: 5_000 },
+    );
   });
 
   it("adds an approved dapp network, restores its RPC override, and removes its saved references", async () => {

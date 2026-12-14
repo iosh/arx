@@ -7,9 +7,10 @@ import type { AssetsNamespaceAdapter } from "../../assets/namespaceAdapter.js";
 import { ChainJsonRpcResponseError } from "../../chainJsonRpc/errors.js";
 import type { ChainRef } from "../../networks/chainRef.js";
 
-import { parseAddress } from "./address.js";
+import { parseAddressInput } from "./address.js";
 import { Eip155TokenAddressInvalidError, Eip155TokenMetadataUnavailableError } from "./assetErrors.js";
 import { EIP155_NAMESPACE } from "./constants.js";
+import { erc20BalanceOf, erc20Decimals, erc20Name, erc20Symbol } from "./erc20.js";
 import type { Eip155Rpc } from "./rpc.js";
 
 const ERC20_PREFIX = "erc20:";
@@ -32,13 +33,8 @@ export type Eip155Token = Readonly<{
   decimals: number;
 }>;
 
-const nameFunction = AbiFunction.from("function name() view returns (string)");
-const symbolFunction = AbiFunction.from("function symbol() view returns (string)");
-const decimalsFunction = AbiFunction.from("function decimals() view returns (uint8)");
-const balanceFunction = AbiFunction.from("function balanceOf(address) view returns (uint256)");
-
 const parseTokenAddress = (input: Eip155TokenInput): Address.Address => {
-  const address = parseAddress(input.address.trim());
+  const address = parseAddressInput(input.address);
   if (!address) throw new Eip155TokenAddressInvalidError(input);
   return address;
 };
@@ -92,9 +88,9 @@ export const createEip155AssetsAdapter = ({ eip155Rpc }: { eip155Rpc: Eip155Rpc 
     async readToken(input) {
       const address = parseTokenAddress(input);
       const [name, symbol, decimals] = await Promise.all([
-        readErc20(eip155Rpc, input.chainRef, address, nameFunction),
-        readErc20(eip155Rpc, input.chainRef, address, symbolFunction),
-        readErc20(eip155Rpc, input.chainRef, address, decimalsFunction),
+        readErc20(eip155Rpc, input.chainRef, address, erc20Name),
+        readErc20(eip155Rpc, input.chainRef, address, erc20Symbol),
+        readErc20(eip155Rpc, input.chainRef, address, erc20Decimals),
       ]);
 
       const trimmedSymbol = symbol?.trim() ?? "";
@@ -119,7 +115,7 @@ export const createEip155AssetsAdapter = ({ eip155Rpc }: { eip155Rpc: Eip155Rpc 
       const nativeReading = eip155Rpc.getBalance({ chainRef: network.chainRef, address: accountAddress });
 
       const tokenReadings = tokens.map(async (token) => {
-        const balance = await readErc20(eip155Rpc, token.chainRef, token.address as Address.Address, balanceFunction, [
+        const balance = await readErc20(eip155Rpc, token.chainRef, token.address as Address.Address, erc20BalanceOf, [
           accountAddress,
         ]);
 

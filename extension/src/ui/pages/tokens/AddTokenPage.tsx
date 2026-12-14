@@ -3,13 +3,13 @@ import {
   ChainJsonRpcUnavailableError,
   Eip155TokenMetadataUnavailableError,
   NetworkNotFoundError,
+  parseAddress,
   TokenAlreadyAddedError,
   type TokenInput,
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Address } from "ox";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -50,8 +50,9 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
   const [networkRequired, setNetworkRequired] = useState(false);
 
   const network = networks.find((candidate) => candidate.chainRef === chainRef);
-  const address = addressInput.trim().toLowerCase();
-  const validAddress = Address.validate(address, { strict: false });
+  const parsedAddress = parseAddress({ namespace: network?.namespace ?? "eip155", address: addressInput });
+  const address = parsedAddress?.canonicalAddress ?? "";
+  const validAddress = parsedAddress !== null;
   const existing =
     network && validAddress
       ? catalog.data?.find((token) => token.chainRef === network.chainRef && token.address === address)

@@ -32,7 +32,7 @@ export {
   KeySourceNotFoundError,
 } from "../keyring/errors.js";
 export type { BackupStatus, KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
-export { formatDisplayAddress } from "../namespaces/address.js";
+export { formatDisplayAddress, parseAddress } from "../namespaces/address.js";
 export {
   Eip155TokenAddressInvalidError,
   Eip155TokenMetadataUnavailableError,
@@ -60,16 +60,19 @@ export {
   Eip155TransferFeeInvalidError,
   Eip155TransferRecipientInvalidError,
 } from "../namespaces/eip155/transactions/errors.js";
-export type { Eip155FeeLevel } from "../namespaces/eip155/transactions/fees.js";
 export type {
-  Eip155PrepareTransferInput,
-  Eip155TransferFeeInput,
-  Eip155TransferFeeQuote,
-  Eip155TransferQuote,
+  Eip155FeeAmounts,
+  Eip155FeeInput,
+  Eip155FeeQuote,
   Eip1559FeeOption,
   Eip1559SelectedFee,
   LegacyFeeOption,
   LegacySelectedFee,
+} from "../namespaces/eip155/transactions/feeQuote.js";
+export type { Eip155FeeLevel } from "../namespaces/eip155/transactions/fees.js";
+export type {
+  Eip155PrepareTransferInput,
+  Eip155TransferQuote,
 } from "../namespaces/eip155/transactions/prepareTransfer.js";
 export type { TransactionConfirmation } from "../namespaces/eip155/transactions/types.js";
 export { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";

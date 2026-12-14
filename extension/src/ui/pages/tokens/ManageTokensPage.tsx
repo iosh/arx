@@ -94,12 +94,7 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
         backLabel={t("backToHome")}
         action={
           !empty && (
-            <Button
-              asChild
-              variant="ghost"
-              size="icon-sm"
-              className="size-7.5 rounded-md text-muted-foreground"
-            >
+            <Button asChild variant="ghost" size="icon-sm" className="size-7.5 rounded-md text-muted-foreground">
               <Link ref={addTokenLink} to="/wallet/tokens/add" aria-label={t("addToken")}>
                 <Plus aria-hidden="true" className="size-4.5" />
               </Link>

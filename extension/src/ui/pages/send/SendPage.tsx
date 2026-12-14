@@ -1,4 +1,13 @@
-import type { AssetId, ChainRef, Eip155TransferFeeInput, TransferAmountInput } from "@arx/core/wallet";
+import type {
+  Account,
+  AccountGroup,
+  AssetId,
+  ChainRef,
+  Eip155FeeInput,
+  Network,
+  Token,
+  TransferAmountInput,
+} from "@arx/core/wallet";
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +34,7 @@ type SendDraft = Readonly<{
   amountMode: "exact" | "max";
   rawAmount: string;
   baseUnits: string | null;
-  fee: Eip155TransferFeeInput | undefined;
+  fee: Eip155FeeInput | undefined;
 }>;
 
 export function SendPage({
@@ -40,23 +49,13 @@ export function SendPage({
   const networksQuery = useNetworks();
   const tokensQuery = useTokens();
 
-  const [step, setStep] = useState<SendStep>(initialAssetId ? "recipient" : "asset");
-  const [draft, setDraft] = useState<SendDraft>({
-    assetId: initialAssetId ?? null,
-    to: "",
-    amountMode: "exact",
-    rawAmount: "",
-    baseUnits: null,
-    fee: undefined,
-  });
-
   const accountGroup = selectedAccount.data;
   const { data: mnemonicSource } = useMnemonicSource(accountGroup);
   const defaultAccount = accountGroup?.accounts[0];
 
   if (selectedAccount.isSuccess && !defaultAccount) return <Navigate to="/wallet" replace />;
   if (!accountGroup || !defaultAccount || !networksQuery.isSuccess || !tokensQuery.isSuccess) {
-    const title = step === "asset" ? t("selectAsset") : step === "review" ? t("reviewSend") : t("send");
+    const title = initialAssetId ? t("send") : t("selectAsset");
     return (
       <main className="flex h-full flex-col font-sans">
         <title>{`${title} · ARX`}</title>
@@ -67,8 +66,50 @@ export function SendPage({
 
   const accountName = getAccountName(accountGroup, t);
   const accountContext = mnemonicSource ? `${mnemonicSource.name} · ${accountName}` : accountName;
-  const networks = networksQuery.data;
-  const tokens = tokensQuery.data;
+
+  return (
+    <SendFlow
+      key={accountGroup.accountGroupId}
+      accountGroup={accountGroup}
+      defaultAccount={defaultAccount}
+      accountName={accountName}
+      accountContext={accountContext}
+      networks={networksQuery.data}
+      tokens={tokensQuery.data}
+      initialChainRef={initialChainRef}
+      initialAssetId={initialAssetId}
+    />
+  );
+}
+
+function SendFlow({
+  accountGroup,
+  defaultAccount,
+  accountName,
+  accountContext,
+  networks,
+  tokens,
+  initialChainRef,
+  initialAssetId,
+}: Readonly<{
+  accountGroup: AccountGroup;
+  defaultAccount: Account;
+  accountName: string;
+  accountContext: string;
+  networks: readonly Network[];
+  tokens: readonly Token[];
+  initialChainRef?: ChainRef;
+  initialAssetId?: AssetId;
+}>) {
+  const [step, setStep] = useState<SendStep>(initialAssetId ? "recipient" : "asset");
+  const [draft, setDraft] = useState<SendDraft>({
+    assetId: initialAssetId ?? null,
+    to: "",
+    amountMode: "exact",
+    rawAmount: "",
+    baseUnits: null,
+    fee: undefined,
+  });
 
   if (step === "asset") {
     const compatibleNetworks = networks.filter((network) => network.namespace === defaultAccount.namespace);
@@ -134,7 +175,12 @@ export function SendPage({
             onBack={() => setStep("recipient")}
             onEditRecipient={() => setStep("recipient")}
             onContinue={({ mode, rawAmount, baseUnits }) => {
-              setDraft((current) => ({ ...current, amountMode: mode, rawAmount, baseUnits }));
+              setDraft((current) => {
+                const amountChanged =
+                  current.amountMode !== mode || current.rawAmount !== rawAmount || current.baseUnits !== baseUnits;
+                const fee = amountChanged && current.fee?.type === "custom" ? undefined : current.fee;
+                return { ...current, amountMode: mode, rawAmount, baseUnits, fee };
+              });
               setStep("review");
             }}
           />

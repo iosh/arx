@@ -2,7 +2,6 @@ import type { Network, Token } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Copy } from "lucide-react";
-import { Value } from "ox";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -16,6 +15,8 @@ import { Button } from "@/ui/components/ui/button";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { formatDateTime } from "@/ui/utils/date";
+import { formatBaseUnits } from "@/ui/utils/units";
+import { getExplorerTokenLink } from "@/ui/utils/url";
 import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
 import { getAssetBalanceDisplay } from "@/ui/wallet/assets/assetBalanceDisplay";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
@@ -83,7 +84,7 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
           <div className="flex min-h-10 items-center">
             {reading && reading.balance !== null ? (
               <p dir="ltr" className="min-w-0 text-3xl leading-10 font-semibold wrap-anywhere">
-                {Value.format(Value.from(reading.balance), reading.decimals)} {reading.symbol}
+                {formatBaseUnits(reading.balance, reading.decimals)} {reading.symbol}
               </p>
             ) : !reading && balances.isFetching ? (
               <span aria-hidden="true" className="h-8 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none" />
@@ -155,13 +156,7 @@ function TokenMetadataCard({ token, network }: { token: Token; network: Network 
   const [removalOpen, setRemovalOpen] = useState(false);
   const removeButton = useRef<HTMLButtonElement | null>(null);
   const { GroupedAddress } = getNamespaceUi(token.namespace);
-  const explorer = network.blockExplorers?.[0];
-  let explorerUrl: URL | undefined;
-
-  if (explorer) {
-    explorerUrl = new URL(explorer.url);
-    explorerUrl.pathname = `${explorerUrl.pathname.replace(/\/+$/, "")}/token/${token.displayAddress}`;
-  }
+  const explorerLink = getExplorerTokenLink(network, token.displayAddress);
 
   return (
     <>
@@ -206,9 +201,9 @@ function TokenMetadataCard({ token, network }: { token: Token; network: Network 
         <p role="status" className={clipboard.copyFailed ? "text-xs text-destructive-foreground" : "sr-only"}>
           {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("copyAddressFailed") : ""}
         </p>
-        {explorerUrl && (
+        {explorerLink && (
           <a
-            href={explorerUrl.href}
+            href={explorerLink.href}
             target="_blank"
             rel="noopener noreferrer"
             className="flex w-fit items-center gap-1 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

@@ -1,14 +1,14 @@
-import type { Eip155FeeLevel, Eip155TransferFeeInput, Eip155TransferFeeQuote } from "@arx/core/wallet";
-import { ChevronRight, X } from "lucide-react";
+import type { Eip155FeeInput, Eip155FeeLevel, Eip155FeeQuote } from "@arx/core/wallet";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/ui/components/ui/sheet";
+import { SheetHeader } from "@/ui/components/SheetHeader";
+import { Sheet, SheetContent } from "@/ui/components/ui/sheet";
 import { formatBaseUnits } from "@/ui/utils/units";
 
 import { AdvancedFeeForm } from "./AdvancedFeeForm";
-import { formatFeeLevelLabel } from "./ReviewStep";
+import { formatFeeLevelLabel } from "./formatFeeLevelLabel";
 
 export function FeeSheet({
   open,
@@ -19,11 +19,11 @@ export function FeeSheet({
   onSelectFee,
 }: Readonly<{
   open: boolean;
-  feeQuote: Eip155TransferFeeQuote;
+  feeQuote: Eip155FeeQuote;
   symbol: string;
   decimals: number;
   onOpenChange(open: boolean): void;
-  onSelectFee(fee: Eip155TransferFeeInput): void;
+  onSelectFee(fee: Eip155FeeInput): void;
 }>) {
   const [view, setView] = useState<"options" | "advanced">("options");
 
@@ -32,7 +32,7 @@ export function FeeSheet({
     onOpenChange(nextOpen);
   }
 
-  function applyFee(fee: Eip155TransferFeeInput) {
+  function applyFee(fee: Eip155FeeInput) {
     onSelectFee(fee);
     handleOpenChange(false);
   }
@@ -40,8 +40,6 @@ export function FeeSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent aria-describedby={undefined}>
-        <div aria-hidden="true" className="mx-auto h-1 w-9 shrink-0 rounded-full bg-border" />
-
         {view === "options" ? (
           <FeeOptionsView
             feeQuote={feeQuote}
@@ -71,7 +69,7 @@ function FeeOptionsView({
   onSelectLevel,
   onOpenAdvanced,
 }: Readonly<{
-  feeQuote: Eip155TransferFeeQuote;
+  feeQuote: Eip155FeeQuote;
   symbol: string;
   decimals: number;
   onSelectLevel(level: Eip155FeeLevel): void;
@@ -82,20 +80,7 @@ function FeeOptionsView({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <SheetTitle>{t("networkFee")}</SheetTitle>
-        <SheetClose asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t("close", { ns: "common" })}
-            className="size-7 rounded-full text-muted-foreground"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </Button>
-        </SheetClose>
-      </div>
+      <SheetHeader title={t("networkFee")} />
 
       <div className="flex flex-col gap-2">
         {feeQuote.options.map((option) => (

@@ -9,9 +9,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { ArrowUpRight, Ban, Check, CheckCircle2, Copy, HelpCircle, XCircle, Zap } from "lucide-react";
-import { useState } from "react";
+import { type ComponentType, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
 import { Button } from "@/ui/components/ui/button";
@@ -33,15 +34,7 @@ import {
 } from "@/ui/wallet/transactions/activityDisplay";
 import { replacementStatusQueryOptions, transactionQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 
-type DetailDisplayStatus =
-  | "pending"
-  | "speeding-up"
-  | "cancelling"
-  | "confirmed"
-  | "cancelled"
-  | "failed"
-  | "replaced"
-  | "dropped";
+type DetailDisplayStatus = "pending" | "speeding-up" | "cancelling" | "confirmed" | "cancelled" | "failed" | "dropped";
 
 type SheetDraft = Readonly<{
   type: TransactionReplacementType;
@@ -115,33 +108,21 @@ type ActivityView = Readonly<{
   explorerLink: Readonly<{ href: string; name: string }> | null;
 }>;
 
-function getDetailStatus(
-  tx: Transaction,
-  replacementStatus: TransactionReplacementStatus | undefined,
-): DetailDisplayStatus {
+function getDetailStatus(tx: Transaction): DetailDisplayStatus {
   if (tx.state.status === "pending") {
-    if (replacementStatus) {
-      return replacementStatus.state === "none" ? "pending" : replacementStatus.state;
-    }
-    if (tx.resolution?.status === "speeding-up" || tx.resolution?.status === "cancelling") {
-      return tx.resolution.status;
-    }
-    return "pending";
+    return tx.pendingReplacement ?? "pending";
   }
-
-  if (tx.resolution?.status === "cancelled") return "cancelled";
 
   return tx.state.status;
 }
 
 function buildActivityView(
   tx: Transaction,
-  replacementStatus: TransactionReplacementStatus | undefined,
   network: Network | undefined,
   broadcastUnknown: boolean,
   t: TFunction<"wallet">,
 ): ActivityView {
-  const displayStatus = getDetailStatus(tx, replacementStatus);
+  const displayStatus = getDetailStatus(tx);
   const isActive = tx.state.status === "pending";
   const isDeducted = isDeductedStatus(tx.state.status);
 
@@ -164,8 +145,8 @@ function buildActivityView(
     failureReason: null,
     networkFeeText: null,
     totalCostText: null,
-    timestamp: tx.updatedAt,
-    hash: tx.hash ?? null,
+    timestamp: tx.createdAt,
+    hash: tx.hash,
     explorerLink: getExplorerTxLink(network, tx.hash),
   };
 
@@ -175,9 +156,8 @@ function buildActivityView(
     case "cancelling":
       return {
         ...base,
-        summaryNote: broadcastUnknown && displayStatus === "pending" ? t("broadcastUnknownNotice") : null,
+        summaryNote: broadcastUnknown ? t("broadcastUnknownNotice") : null,
         networkFeeText: t("waitingConfirmation"),
-        timestamp: tx.createdAt,
       };
 
     case "confirmed": {
@@ -195,7 +175,7 @@ function buildActivityView(
     }
 
     case "cancelled": {
-      const feePaid = tx.resolution?.status === "cancelled" ? tx.resolution.confirmation.feePaid : undefined;
+      const feePaid = tx.state.status === "cancelled" ? tx.state.confirmation.feePaid : undefined;
       return {
         ...base,
         summaryNote: t("cancelledSummary"),
@@ -224,12 +204,6 @@ function buildActivityView(
             : null,
       };
 
-    case "replaced":
-      return {
-        ...base,
-        summaryNote: t("replacedSummary"),
-      };
-
     case "dropped":
       return {
         ...base,
@@ -253,9 +227,12 @@ function ActivityDetailContent({
   const recipientClipboard = useCopyToClipboard();
   const hashClipboard = useCopyToClipboard();
   const [sheetDraft, setSheetDraft] = useState<SheetDraft | null>(null);
+  const [replacementUnknown, setReplacementUnknown] = useState(false);
 
   const { GroupedAddress } = getNamespaceUi(tx.namespace);
-  const view = buildActivityView(tx, replacementStatus, network, broadcastUnknown, t);
+  const showBroadcastUnknown =
+    replacementUnknown || (broadcastUnknown && tx.state.status === "pending" && tx.pendingReplacement === undefined);
+  const view = buildActivityView(tx, network, showBroadcastUnknown, t);
   const isCancelling = view.displayStatus === "cancelling";
   const pendingAheadCount = replacementStatus?.pendingAheadCount ?? 0;
   const canCancel = Boolean(replacementStatus?.canCancel);
@@ -323,87 +300,73 @@ function ActivityDetailContent({
           )}
         </section>
 
-        <section className="flex shrink-0 flex-col rounded-2xl bg-card px-4 py-1 text-sm shadow-[0_1px_3px_var(--shadow)]">
-          <dl className="divide-y divide-border">
-            {view.failureReason && (
-              <div className="flex items-start justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("failureReason")}</dt>
-                <dd className="min-w-0 text-right text-xs font-medium text-destructive-foreground wrap-anywhere">
-                  {view.failureReason}
-                </dd>
-              </div>
-            )}
+        <DetailCard>
+          {view.failureReason && (
+            <DetailRow label={t("failureReason")} align="start">
+              <span className="text-xs text-destructive-foreground wrap-anywhere">{view.failureReason}</span>
+            </DetailRow>
+          )}
 
-            {view.networkFeeText && (
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("networkFee")}</dt>
-                <dd
-                  dir={view.isActive ? undefined : "ltr"}
-                  className={`min-w-0 text-right font-medium wrap-anywhere ${
-                    view.isActive ? "text-muted-foreground" : ""
-                  }`}
+          {view.networkFeeText && (
+            <DetailRow label={t("networkFee")}>
+              <span
+                dir={view.isActive ? undefined : "ltr"}
+                className={`wrap-anywhere ${view.isActive ? "text-muted-foreground" : ""}`}
+              >
+                {view.networkFeeText}
+              </span>
+            </DetailRow>
+          )}
+
+          {view.totalCostText && (
+            <DetailRow label={t("totalCost")}>
+              <span dir="ltr" className="font-semibold wrap-anywhere">
+                {view.totalCostText}
+              </span>
+            </DetailRow>
+          )}
+
+          <DetailRow label={t("network")}>
+            <span className="flex items-center justify-end gap-1.5">
+              <span className="truncate">{network ? getNetworkLabel(network) : tx.chainRef}</span>
+              {network?.isTestnet && (
+                <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
+                  {t("testnet")}
+                </span>
+              )}
+            </span>
+          </DetailRow>
+
+          <DetailRow label={t("time")}>{formatDateTime(view.timestamp, i18n.language)}</DetailRow>
+
+          {view.hash && (
+            <DetailRow label={t("transactionId")}>
+              <span className="flex items-center justify-end gap-1.5">
+                <span dir="ltr" className="font-mono text-xs">
+                  {formatShortHex(view.hash)}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="size-6 text-muted-foreground"
+                  aria-label={t("copyTransactionId")}
+                  title={t(hashClipboard.copied ? "transactionIdCopied" : "copyTransactionId")}
+                  disabled={hashClipboard.isCopying}
+                  onClick={() => {
+                    if (view.hash) void hashClipboard.copy(view.hash);
+                  }}
                 >
-                  {view.networkFeeText}
-                </dd>
-              </div>
-            )}
-
-            {view.totalCostText && (
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("totalCost")}</dt>
-                <dd dir="ltr" className="min-w-0 text-right font-semibold wrap-anywhere">
-                  {view.totalCostText}
-                </dd>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="shrink-0 text-muted-foreground">{t("network")}</dt>
-              <dd className="flex min-w-0 items-center gap-1.5 text-right font-medium">
-                <span className="truncate">{network ? getNetworkLabel(network) : tx.chainRef}</span>
-                {network?.isTestnet && (
-                  <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
-                    {t("testnet")}
-                  </span>
-                )}
-              </dd>
-            </div>
-
-            <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="shrink-0 text-muted-foreground">{t("time")}</dt>
-              <dd className="min-w-0 text-right font-medium">{formatDateTime(view.timestamp, i18n.language)}</dd>
-            </div>
-
-            {view.hash && (
-              <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="shrink-0 text-muted-foreground">{t("transactionId")}</dt>
-                <dd className="flex min-w-0 items-center gap-1.5">
-                  <span dir="ltr" className="font-mono text-xs font-medium">
-                    {formatShortHex(view.hash)}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="size-6 text-muted-foreground"
-                    aria-label={t("copyTransactionId")}
-                    title={t(hashClipboard.copied ? "transactionIdCopied" : "copyTransactionId")}
-                    disabled={hashClipboard.isCopying}
-                    onClick={() => {
-                      if (view.hash) void hashClipboard.copy(view.hash);
-                    }}
-                  >
-                    {hashClipboard.copied ? (
-                      <Check aria-hidden="true" className="size-3.5 text-success" />
-                    ) : (
-                      <Copy aria-hidden="true" className="size-3.5" />
-                    )}
-                  </Button>
-                </dd>
-              </div>
-            )}
-          </dl>
-        </section>
+                  {hashClipboard.copied ? (
+                    <Check aria-hidden="true" className="size-3.5 text-success" />
+                  ) : (
+                    <Copy aria-hidden="true" className="size-3.5" />
+                  )}
+                </Button>
+              </span>
+            </DetailRow>
+          )}
+        </DetailCard>
 
         {view.isActive && pendingAheadCount > 0 && (
           <p className="px-1 text-xs leading-4 text-muted-foreground">
@@ -459,6 +422,7 @@ function ActivityDetailContent({
           network={network}
           type={sheetDraft.type}
           isAcceleratingCancel={sheetDraft.isAcceleratingCancel}
+          onSubmittedUnknown={() => setReplacementUnknown(true)}
           onClose={() => setSheetDraft(null)}
         />
       )}
@@ -466,72 +430,45 @@ function ActivityDetailContent({
   );
 }
 
+const STATUS_LINE_CONFIG = {
+  pending: { labelKey: "statusPending", icon: Spinner, tone: "text-muted-foreground" },
+  "speeding-up": { labelKey: "statusSpeedingUp", icon: Spinner, tone: "text-muted-foreground" },
+  cancelling: { labelKey: "statusCancelling", icon: Spinner, tone: "text-muted-foreground" },
+  confirmed: {
+    labelKey: "statusConfirmed",
+    icon: CheckCircle2,
+    tone: "text-muted-foreground",
+    iconClass: "text-success",
+  },
+  cancelled: { labelKey: "statusCancelled", icon: Ban, tone: "text-muted-foreground" },
+  failed: { labelKey: "statusFailed", icon: XCircle, tone: "text-destructive" },
+  dropped: { labelKey: "statusDropped", icon: HelpCircle, tone: "text-muted-foreground" },
+} as const satisfies Record<
+  DetailDisplayStatus,
+  {
+    labelKey:
+      | "statusPending"
+      | "statusSpeedingUp"
+      | "statusCancelling"
+      | "statusConfirmed"
+      | "statusCancelled"
+      | "statusFailed"
+      | "statusDropped";
+    icon: ComponentType<{ className?: string }>;
+    tone: string;
+    iconClass?: string;
+  }
+>;
+
 function StatusLine({ status }: Readonly<{ status: DetailDisplayStatus }>) {
   const { t } = useTranslation("wallet");
+  const config = STATUS_LINE_CONFIG[status];
+  const Icon = config.icon;
 
-  switch (status) {
-    case "pending":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Spinner aria-hidden="true" className="size-3.5" />
-          <span>{t("statusPending")}</span>
-        </p>
-      );
-
-    case "speeding-up":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Spinner aria-hidden="true" className="size-3.5" />
-          <span>{t("statusSpeedingUp")}</span>
-        </p>
-      );
-
-    case "cancelling":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Spinner aria-hidden="true" className="size-3.5" />
-          <span>{t("statusCancelling")}</span>
-        </p>
-      );
-
-    case "confirmed":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
-          <span>{t("statusConfirmed")}</span>
-        </p>
-      );
-
-    case "cancelled":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Ban aria-hidden="true" className="size-3.5" />
-          <span>{t("statusCancelled")}</span>
-        </p>
-      );
-
-    case "failed":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
-          <XCircle aria-hidden="true" className="size-3.5" />
-          <span>{t("statusFailed")}</span>
-        </p>
-      );
-
-    case "replaced":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Ban aria-hidden="true" className="size-3.5" />
-          <span>{t("statusReplaced")}</span>
-        </p>
-      );
-
-    case "dropped":
-      return (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <HelpCircle aria-hidden="true" className="size-3.5" />
-          <span>{t("statusDropped")}</span>
-        </p>
-      );
-  }
+  return (
+    <p className={`flex items-center gap-1.5 text-xs font-medium ${config.tone}`}>
+      <Icon aria-hidden="true" className={`size-3.5 ${"iconClass" in config ? config.iconClass : ""}`} />
+      <span>{t(config.labelKey)}</span>
+    </p>
+  );
 }

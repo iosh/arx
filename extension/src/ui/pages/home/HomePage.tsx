@@ -7,6 +7,7 @@ import browser from "webextension-polyfill";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { ActivityList } from "@/ui/components/activity/ActivityList";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
+import { NetworkFilter } from "@/ui/components/networks/NetworkFilter";
 import { Button } from "@/ui/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +25,6 @@ import { pendingTransactionsQueryOptions } from "@/ui/wallet/transactions/transa
 import { AssetRow } from "./AssetRow";
 import { BalanceStatus } from "./BalanceStatus";
 import { HomeHeader } from "./HomeHeader";
-import { HomeNetworkFilter } from "./HomeNetworkFilter";
 import { useHomeAssets } from "./useHomeAssets";
 
 export function HomePage() {
@@ -166,7 +166,7 @@ export function HomePage() {
         </div>
 
         <div className="flex items-center gap-1">
-          <HomeNetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
+          <NetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
 
           {tab === "assets" && (
             <DropdownMenu>

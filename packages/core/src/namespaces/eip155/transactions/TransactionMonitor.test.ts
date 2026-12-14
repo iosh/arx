@@ -7,7 +7,7 @@ import type { JsonRpcHttpRequest, JsonRpcHttpTransport } from "../../../chainJso
 import type { ChainRef } from "../../../networks/chainRef.js";
 import { createCoreMutationQueue } from "../../../persistence/mutationQueue.js";
 import { systemTime } from "../../../time.js";
-import type { PendingTransactionRecord, Transaction, TransactionRecord } from "../../../transactions/persistence.js";
+import type { PendingTransactionRecord, TransactionRecord } from "../../../transactions/persistence.js";
 import { createEip155RawTransactionBroadcaster } from "../broadcastRawTransaction.js";
 import { createEip155Rpc } from "../rpc.js";
 import { createEip155TransactionSubmitter } from "./submitTransaction.js";
@@ -50,15 +50,10 @@ const replacementRecord = {
   updatedAt: 2,
 } satisfies PendingTransactionRecord;
 
-const { recovery: _recovery, ...replacement } = replacementRecord;
-const failedReplacement = {
-  ...replacement,
-  state: { status: "failed", failure: { type: "broadcast", code: -32000, message: "replacement underpriced" } },
-} satisfies Transaction;
 const cancellation = {
   ...replacementRecord,
   transactionId: "transaction-3",
-  replacesTransactionId: replacementRecord.transactionId,
+  replacesTransactionId: pendingRecord.transactionId,
   replacementType: "cancel",
   transaction: { ...replacementRecord.transaction, to: pendingRecord.transaction.from, gasPrice: "0x3" },
   recovery: { rawTransaction: "0xfeedface" },
@@ -83,12 +78,10 @@ const receipt = (hash: string, status: "0x0" | "0x1" = "0x1") => ({
 
 const rpcEndpoint = (chainRef: ChainRef) => `https://rpc.example/${chainRef}`;
 
-const createHarness = (
-  respond: (input: JsonRpcHttpRequest) => unknown,
-  savedTransactions: readonly Transaction[] = [],
-) => {
+const createHarness = (respond: (input: JsonRpcHttpRequest) => unknown) => {
   const events: string[][] = [];
   const commits: TransactionRecord[][] = [];
+  const removedIds: string[][] = [];
   let blockNumber = 1;
   const request = vi.fn(async (input: JsonRpcHttpRequest) =>
     input.method === "eth_blockNumber" ? Hex.fromNumber(blockNumber) : respond(input),
@@ -107,17 +100,19 @@ const createHarness = (
   });
   const mutations = createCoreMutationQueue({
     commit: async (changes) => {
-      commits.push(
-        changes.map((change) => {
-          assert(change.persistenceType === "transaction" && change.operation === "put");
-          return change.value;
-        }),
-      );
+      const puts: TransactionRecord[] = [];
+      const removals: string[] = [];
+      for (const change of changes) {
+        assert(change.persistenceType === "transaction");
+        if (change.operation === "put") puts.push(change.value);
+        else removals.push(change.key);
+      }
+      commits.push(puts);
+      if (removals.length > 0) removedIds.push(removals);
     },
   });
   const monitor = new TransactionMonitor({
     eip155Rpc: createEip155Rpc({ chainJsonRpc: createChainJsonRpc(rpcOptions) }),
-    transactions: { get: async (id) => savedTransactions.find(({ transactionId }) => transactionId === id) ?? null },
     broadcast,
     mutations,
     time: systemTime,
@@ -133,7 +128,7 @@ const createHarness = (
     blockNumber++;
     await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
   };
-  return { monitor, request, commits, events, rpcParams, setBlockNumber, advanceBlock };
+  return { monitor, request, commits, removedIds, events, rpcParams, setBlockNumber, advanceBlock };
 };
 
 describe("TransactionMonitor", () => {
@@ -146,28 +141,24 @@ describe("TransactionMonitor", () => {
     vi.restoreAllMocks();
   });
 
-  it("recovers only the latest intent across a failed replacement and settles while its broadcast is pending", async () => {
-    const { hash: originalHash, ...olderPendingRecord } = pendingRecord;
+  it("recovers only the latest replacement intent and settles while its broadcast is pending", async () => {
     const broadcast = Promise.withResolvers<Hex.Hex>();
     let hashLookups = 0;
     let mined = false;
-    const { monitor, commits, events, rpcParams, advanceBlock } = createHarness(
-      ({ method, params }) => {
-        if (method === "eth_getTransactionReceipt") {
-          return mined && Array.isArray(params) && params[0] === cancellation.hash ? receipt(cancellation.hash) : null;
-        }
-        if (method === "eth_getTransactionCount") return "0x1";
-        if (method === "eth_getTransactionByHash") {
-          expect(params).toEqual([cancellation.hash]);
-          if (++hashLookups === 1) throw new ChainJsonRpcResponseError({ rpcCode: -32000, message: "RPC unavailable" });
-          return null;
-        }
-        if (method === "eth_sendRawTransaction") return broadcast.promise;
-        throw new Error(`Unexpected RPC method: ${method}`);
-      },
-      [failedReplacement],
-    );
-    monitor.restore([olderPendingRecord, cancellation]);
+    const { monitor, commits, removedIds, events, rpcParams, advanceBlock } = createHarness(({ method, params }) => {
+      if (method === "eth_getTransactionReceipt") {
+        return mined && Array.isArray(params) && params[0] === cancellation.hash ? receipt(cancellation.hash) : null;
+      }
+      if (method === "eth_getTransactionCount") return "0x1";
+      if (method === "eth_getTransactionByHash") {
+        expect(params).toEqual([cancellation.hash]);
+        if (++hashLookups === 1) throw new ChainJsonRpcResponseError({ rpcCode: -32000, message: "RPC unavailable" });
+        return null;
+      }
+      if (method === "eth_sendRawTransaction") return broadcast.promise;
+      throw new Error(`Unexpected RPC method: ${method}`);
+    });
+    monitor.restore([pendingRecord, cancellation]);
     await vi.advanceTimersByTimeAsync(0);
     expect(rpcParams("eth_sendRawTransaction")).toEqual([]);
 
@@ -182,19 +173,14 @@ describe("TransactionMonitor", () => {
       [
         {
           transactionId: pendingRecord.transactionId,
-          hash: originalHash,
-          state: { status: "replaced", replacement: { type: "local", transactionId: cancellation.transactionId } },
-        },
-        {
-          transactionId: cancellation.transactionId,
           hash: cancellation.hash,
-          replacementType: "cancel",
-          state: { status: "confirmed", confirmation },
+          state: { status: "cancelled", confirmation },
         },
       ],
     ]);
+    expect(removedIds).toEqual([[cancellation.transactionId]]);
     expect(commits[0]?.every((record) => !("recovery" in record))).toBe(true);
-    expect(events).toEqual([[pendingRecord.transactionId, cancellation.transactionId]]);
+    expect(events).toEqual([[pendingRecord.transactionId]]);
     expect(rpcParams("eth_sendRawTransaction")).toEqual([[cancellation.recovery.rawTransaction]]);
     broadcast.resolve(cancellation.hash);
   });
@@ -210,18 +196,15 @@ describe("TransactionMonitor", () => {
       updatedAt: 4,
     } satisfies PendingTransactionRecord;
     let mined = false;
-    const { monitor, commits, rpcParams, advanceBlock } = createHarness(
-      ({ method, params }) => {
-        if (method === "eth_getTransactionReceipt") {
-          return mined && Array.isArray(params) && params[0] === otherSpeedUp.hash ? receipt(otherSpeedUp.hash) : null;
-        }
-        if (method === "eth_getTransactionCount") return "0x1";
-        if (method === "eth_getTransactionByHash") return null;
-        if (method === "eth_sendRawTransaction") return otherSpeedUp.hash;
-        throw new Error(`Unexpected RPC method: ${method}`);
-      },
-      [failedReplacement],
-    );
+    const { monitor, commits, removedIds, rpcParams, advanceBlock } = createHarness(({ method, params }) => {
+      if (method === "eth_getTransactionReceipt") {
+        return mined && Array.isArray(params) && params[0] === otherSpeedUp.hash ? receipt(otherSpeedUp.hash) : null;
+      }
+      if (method === "eth_getTransactionCount") return "0x1";
+      if (method === "eth_getTransactionByHash") return null;
+      if (method === "eth_sendRawTransaction") return otherSpeedUp.hash;
+      throw new Error(`Unexpected RPC method: ${method}`);
+    });
 
     monitor.restore([pendingRecord, cancellation, otherSpeedUp]);
     await vi.advanceTimersByTimeAsync(0);
@@ -229,7 +212,17 @@ describe("TransactionMonitor", () => {
 
     mined = true;
     await advanceBlock();
-    expect(commits[0]?.map(({ state }) => state.status)).toEqual(["replaced", "replaced", "confirmed"]);
+    expect(commits).toMatchObject([
+      [
+        {
+          transactionId: pendingRecord.transactionId,
+          hash: otherSpeedUp.hash,
+          transaction: otherSpeedUp.transaction,
+          state: { status: "confirmed", confirmation },
+        },
+      ],
+    ]);
+    expect(removedIds).toEqual([[cancellation.transactionId, otherSpeedUp.transactionId]]);
   });
 
   it("ends the startup attempt on rejection and keeps tracking the original hash", async () => {
@@ -367,7 +360,7 @@ describe("TransactionMonitor", () => {
 
     monitor.track(pendingRecord);
     monitor.track(replacementRecord);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
     indexAvailable = true;
     await advanceBlock();
     await advanceBlock();
@@ -380,11 +373,9 @@ describe("TransactionMonitor", () => {
     expect(commits).toMatchObject([
       [
         {
-          hash: pendingRecord.hash,
-          state: { status: "replaced", replacement: { type: "local", transactionId: replacementRecord.transactionId } },
-        },
-        {
+          transactionId: pendingRecord.transactionId,
           hash: replacementRecord.hash,
+          transaction: replacementRecord.transaction,
           state: { status: "failed", failure: { type: "execution", inclusion: confirmation } },
         },
       ],
@@ -411,7 +402,7 @@ describe("TransactionMonitor", () => {
 
     monitor.track(pendingRecord);
     monitor.track(nextNonceRecord);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
 
     expect(commits).toMatchObject([[{ transactionId: nextNonceRecord.transactionId, state: { status: "confirmed" } }]]);
     expect(rpcParams("eth_getTransactionCount")).toEqual([]);
@@ -432,7 +423,7 @@ describe("TransactionMonitor", () => {
     });
 
     monitor.track(pendingRecord);
-    await vi.advanceTimersByTimeAsync(3 * BLOCK_POLL_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(4 * BLOCK_POLL_INTERVAL_MS);
     expect(rpcParams("eth_getTransactionReceipt")).toEqual([[pendingRecord.hash]]);
     expect(rpcParams("eth_blockNumber")).toHaveLength(4);
 
@@ -491,7 +482,7 @@ describe("TransactionMonitor", () => {
       transaction: { ...replacementRecord.transaction, nonce: "0x2" },
     } satisfies PendingTransactionRecord;
     const response = Promise.withResolvers<ReturnType<typeof receipt>>();
-    const { monitor, commits, rpcParams } = createHarness(({ method, params }) => {
+    const { monitor, commits, removedIds, rpcParams } = createHarness(({ method, params }) => {
       if (method === "eth_getTransactionReceipt" && Array.isArray(params)) {
         if (params[0] === pendingRecord.hash) return receipt(pendingRecord.hash);
         if (params[0] === nextTransaction.hash) return response.promise;
@@ -500,7 +491,7 @@ describe("TransactionMonitor", () => {
     });
     monitor.track(pendingRecord);
     monitor.track(nextTransaction);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
     expect(rpcParams("eth_getTransactionReceipt")).toEqual([[pendingRecord.hash], [nextTransaction.hash]]);
     expect(commits).toMatchObject([[{ transactionId: pendingRecord.transactionId, state: { status: "confirmed" } }]]);
 
@@ -511,12 +502,9 @@ describe("TransactionMonitor", () => {
 
     await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
     expect(commits[1]).toMatchObject([
-      { transactionId: nextTransaction.transactionId, state: { status: "confirmed" } },
-      {
-        transactionId: nextReplacement.transactionId,
-        state: { status: "replaced", replacement: { type: "local", transactionId: nextTransaction.transactionId } },
-      },
+      { transactionId: nextTransaction.transactionId, hash: nextTransaction.hash, state: { status: "confirmed" } },
     ]);
+    expect(removedIds).toEqual([[nextReplacement.transactionId]]);
   });
 
   it("confirms transactions on a healthy chain while another chain is still waiting for a receipt", async () => {
@@ -541,7 +529,7 @@ describe("TransactionMonitor", () => {
 
     monitor.track(pendingRecord);
     monitor.track(otherChainRecord);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(BLOCK_POLL_INTERVAL_MS);
     expect(commits).toEqual([]);
 
     otherChainMined = true;

@@ -232,9 +232,7 @@ export const wallet = {
   recentlyUsed: "Recently used",
   firstTransferHint: "First time sending to this address. Check the address carefully.",
   similarAddressWarning:
-    "Same start and end as {{address}} (sent {{count}} times), but different in the middle. This may be a spoofed address. Copy it again from a trusted source.",
-  similarAddressWarning_one:
-    "Same start and end as {{address}} (sent {{count}} time), but different in the middle. This may be a spoofed address. Copy it again from a trusted source.",
+    "Same start and end as {{address}} you've sent to before, but different in the middle. This may be a spoofed address. Copy it again from a trusted source.",
   similarAddressConfirm: "I've verified the address and want to send here",
   tokenContractAddressError:
     "This is a token contract address, not a wallet address. Assets sent here cannot be recovered.",
@@ -301,13 +299,11 @@ export const wallet = {
   statusConfirmed: "Confirmed",
   statusCancelled: "Cancelled",
   statusFailed: "Failed",
-  statusReplaced: "Replaced",
   statusDropped: "Status unknown",
   broadcastUnknownNotice: "Broadcast outcome unknown. Checking status on chain.",
   executionFailedSummary: "Assets weren't transferred. Network fee wasn't refunded.",
   broadcastRejectedSummary: "Transaction wasn't sent. No network fee was charged.",
   cancelledSummary: "Assets weren't transferred.",
-  replacedSummary: "Replaced by another transaction.",
   droppedSummary: "Transaction wasn't confirmed on chain.",
   pendingAheadNotice: "{{count}} earlier transaction(s) pending. This one will process after they complete.",
   speedUpAction: "Speed up",

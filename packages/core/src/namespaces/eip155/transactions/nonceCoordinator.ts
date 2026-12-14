@@ -44,18 +44,18 @@ const withSenderQueue = async <T>(
   }
 };
 
-const getSenderKey = (input: Eip155NonceInput): string => `${input.chainRef}/${input.transaction.from.toLowerCase()}`;
+const getSenderKey = (input: Eip155NonceInput): string => `${input.chainRef}/${input.transaction.from}`;
 
 const getNextNonce = (
   networkNonce: bigint,
   records: readonly PendingTransactionRecord[],
   input: Eip155NonceInput,
 ): Hex => {
-  const sender = input.transaction.from.toLowerCase();
+  const sender = input.transaction.from;
   const occupied = new Set<bigint>();
 
   for (const record of records) {
-    if (record.chainRef !== input.chainRef || record.transaction.from.toLowerCase() !== sender) continue;
+    if (record.chainRef !== input.chainRef || record.transaction.from !== sender) continue;
     occupied.add(BigInt(record.transaction.nonce));
   }
 

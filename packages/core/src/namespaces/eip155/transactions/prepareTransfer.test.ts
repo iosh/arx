@@ -10,7 +10,8 @@ import { ACCOUNT_ID, ADDRESS, createAccounts, createNetworks } from "../__tests_
 import { createEip155AssetsAdapter } from "../assets.js";
 import { createEip155Rpc } from "../rpc.js";
 import { Eip155FeeModelUnsupportedError, Eip155PriorityFeeExceedsMaxFeeError } from "./errors.js";
-import { createEip155TransferPreparer, type Eip155TransferFeeInput } from "./prepareTransfer.js";
+import type { Eip155FeeInput } from "./feeQuote.js";
+import { createEip155TransferPreparer } from "./prepareTransfer.js";
 
 const RECIPIENT = "0x52908400098527886e0f7030069857d2e4169ee7";
 const TOKEN = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -91,7 +92,7 @@ const createFixture = ({
     }: {
       amount: TransferAmountInput;
       assetId?: AssetId;
-      fee?: Eip155TransferFeeInput;
+      fee?: Eip155FeeInput;
     }) =>
       prepareTransfer({
         namespace: "eip155",

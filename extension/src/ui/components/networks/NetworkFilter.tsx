@@ -2,6 +2,7 @@ import { type ChainRef, chainIdFromChainRef, type Network } from "@arx/core/wall
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -13,15 +14,15 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 
-export function HomeNetworkFilter({
+export function NetworkFilter({
   networks,
   selectedNetwork,
   onSelect,
-}: {
+}: Readonly<{
   networks: readonly Network[];
   selectedNetwork?: Network;
   onSelect(chainRef: ChainRef | null): void;
-}) {
+}>) {
   const { t } = useTranslation("wallet");
   const [open, setOpen] = useState(false);
 

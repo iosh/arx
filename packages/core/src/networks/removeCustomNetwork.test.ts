@@ -70,6 +70,7 @@ const pendingTransaction = (chainRef: ChainRef = CUSTOM_CHAIN_REF): PendingTrans
   chainRef,
   accountId: ACCOUNT_ID,
   initiator: { type: "wallet" },
+  hash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   transaction: {
     from: ADDRESS,
     to: null,

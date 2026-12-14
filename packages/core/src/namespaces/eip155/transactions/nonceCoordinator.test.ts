@@ -35,6 +35,7 @@ const pendingRecord = (input: {
   chainRef: input.chainRef ?? CHAIN_REF,
   accountId: `eip155:${(input.from ?? FROM).slice(2)}`,
   initiator: { type: "wallet" },
+  hash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   ...(input.replacesTransactionId === undefined ? {} : { replacesTransactionId: input.replacesTransactionId }),
   transaction: { ...transaction(input.from ?? FROM), nonce: input.nonce },
   state: { status: "pending" },

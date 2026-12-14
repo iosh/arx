@@ -37,7 +37,7 @@ export type Eip155FeeRate =
   | (LegacyFeeRate & Readonly<{ feeMarket: "legacy" }>);
 
 export type Eip155FeeEstimateInput = Readonly<{
-  transaction: Readonly<{ to: Address; value: bigint; data?: Hex }>;
+  transaction: Readonly<{ to: Address | null; value: bigint; data?: Hex }>;
   estimatedGasLimit: bigint;
   gasLimit: bigint;
   rate: Eip155FeeRate;
@@ -231,7 +231,14 @@ const createOptimismFeeEstimator = ({
   const readL1Fee = async ({ transaction, gasLimit, rate }: Eip155FeeEstimateInput): Promise<bigint> => {
     // Pending nonce is only used for RLP sizing; submit allocates the actual nonce.
     pendingNonce ??= eip155Rpc.getTransactionCount({ chainRef, address: from, block: "pending" });
-    const baseEnvelope = { ...transaction, chainId, gas: gasLimit, nonce: await pendingNonce };
+    const baseEnvelope = {
+      ...(transaction.to === null ? {} : { to: transaction.to }),
+      value: transaction.value,
+      ...(transaction.data === undefined ? {} : { data: transaction.data }),
+      chainId,
+      gas: gasLimit,
+      nonce: await pendingNonce,
+    };
     const serialized =
       rate.feeMarket === "eip1559"
         ? TxEnvelopeEip1559.serialize({

@@ -183,15 +183,11 @@ describe("CoreRuntime persistence", () => {
       accounts: ["0x9858effd232b4033e47d90003d41ec34ecaeda94"],
     });
 
-    const switching = runtime.dappConnections.request({
+    await runtime.dappConnections.request({
       scope,
       method: "wallet_switchEthereumChain",
       params: [{ chainId: "0xa" }],
     });
-    const [approval] = await runtime.wallet.approvals.list();
-    assert(approval?.type === "switchNetwork");
-    await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    await switching;
     await runtime.wallet.permissions.disconnectOrigin({ origin: scope.origin });
     await runtime.wallet.lock();
     await persistence.close();

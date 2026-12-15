@@ -53,15 +53,12 @@ export const createEip155TransactionsAdapter = (params: {
 
   return {
     namespace: EIP155_NAMESPACE,
-    async prepare({ request, from }) {
-      const transaction = await prepareTransaction({
-        chainRef: request.chainRef,
+    prepare({ request, from }) {
+      return prepareTransaction({
+        request,
         // Accounts supplies the canonical address for this namespace.
         from: from as Address,
-        transaction: request.transaction,
       });
-
-      return { ...request, transaction };
     },
     async prepareReplacement({ target, type, pendingGroup }) {
       await checkReplacementOnChain(target, type);

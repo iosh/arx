@@ -1,177 +1,107 @@
 import { describe, expect, it, vi } from "vitest";
 import { createChainJsonRpc } from "../../../chainJsonRpc/ChainJsonRpc.js";
 import type { JsonRpcHttpRequest, JsonRpcHttpTransport } from "../../../chainJsonRpc/JsonRpcHttpTransport.js";
+import { ACCOUNT_ID, ADDRESS, createNetworks } from "../__tests__/fixtures.js";
 import { createEip155Rpc } from "../rpc.js";
-import { Eip155PriorityFeeExceedsMaxFeeError, Eip155TransactionInvalidError } from "./errors.js";
 import { createEip155TransactionPreparer } from "./prepareTransaction.js";
 
 const CHAIN_REF = "eip155:1";
-const FROM = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const TO = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const RECIPIENT = "0x0000000000000000000000000000000000000001";
 
-const createRpc = (handler: (input: JsonRpcHttpRequest) => unknown | Promise<unknown>) => {
-  const request = vi.fn(async (input: JsonRpcHttpRequest) => handler(input));
-  const chainJsonRpc = createChainJsonRpc({
-    endpoints: { getRpcEndpoints: () => ["https://rpc.example"] },
-    transport: { request: request as JsonRpcHttpTransport["request"] },
+const createPreparer = (handler: (request: JsonRpcHttpRequest) => Promise<unknown>) => {
+  const request = vi.fn(handler);
+  const rpc = createEip155Rpc({
+    chainJsonRpc: createChainJsonRpc({
+      endpoints: createNetworks(),
+      transport: { request: request as JsonRpcHttpTransport["request"] },
+    }),
   });
-
-  return { eip155Rpc: createEip155Rpc({ chainJsonRpc }), request };
+  return {
+    prepare: createEip155TransactionPreparer({ eip155Rpc: rpc }),
+    request,
+  };
 };
 
-describe("EIP-155 transaction preparation", () => {
-  it("fills an EIP-1559 request from the latest block", async () => {
-    const { eip155Rpc, request } = createRpc(({ method }) => {
-      if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
-      if (method === "eth_maxPriorityFeePerGas") return "0x2";
-      if (method === "eth_estimateGas") return "0x5208";
-      throw new Error(`Unexpected RPC method: ${method}`);
+describe("createEip155TransactionPreparer", () => {
+  it("quotes EIP-1559 fees and returns a ready prepared transaction", async () => {
+    const { prepare } = createPreparer(async ({ method }) => {
+      switch (method) {
+        case "eth_getBalance":
+          return "0xde0b6b3a7640000";
+        case "eth_getBlockByNumber":
+          return { baseFeePerGas: "0x3b9aca00" };
+        case "eth_feeHistory":
+          return {
+            baseFeePerGas: ["0x3b9aca00", "0x3b9aca00"],
+            reward: [["0x3b9aca00", "0x77359400", "0xb2d05e00"]],
+          };
+        case "eth_estimateGas":
+          return "0xc350";
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
     });
-    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
-    await expect(
-      prepare({
+    const quote = await prepare({
+      from: ADDRESS,
+      request: {
+        namespace: "eip155",
         chainRef: CHAIN_REF,
-        from: FROM,
-        transaction: {
-          type: "auto",
-          to: TO,
-          value: "0x00",
-          data: "0xabcd",
-        },
-      }),
-    ).resolves.toEqual({
-      from: FROM,
-      to: TO,
-      value: "0x00",
-      data: "0xabcd",
-      gas: "0x5208",
-      type: "eip1559",
-      maxFeePerGas: "0x22",
-      maxPriorityFeePerGas: "0x2",
-      accessList: [],
+        accountId: ACCOUNT_ID,
+        transaction: { type: "auto", to: RECIPIENT, data: "0x1234" },
+      },
     });
-    expect(request.mock.calls.map(([input]) => input.method)).toEqual([
-      "eth_getBlockByNumber",
-      "eth_maxPriorityFeePerGas",
-      "eth_estimateGas",
-    ]);
-    expect(request).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        method: "eth_estimateGas",
-        params: [
-          {
-            from: FROM,
-            to: TO,
-            value: "0x0",
-            data: "0xabcd",
-            type: "0x2",
-            maxFeePerGas: "0x22",
-            maxPriorityFeePerGas: "0x2",
-            accessList: [],
-          },
-        ],
-      }),
-    );
+
+    expect(quote).toMatchObject({
+      namespace: "eip155",
+      status: "ready",
+      fee: {
+        feeMarket: "eip1559",
+        estimatedGasLimit: "50000",
+        recommendedLevel: "standard",
+      },
+      transaction: {
+        type: "eip1559",
+        from: ADDRESS,
+        to: RECIPIENT,
+        value: "0x0",
+        data: "0x1234",
+        gas: "0xc350",
+      },
+    });
   });
 
-  it("does not query RPC for a complete legacy request", async () => {
-    const { eip155Rpc, request } = createRpc(({ method }) => {
-      throw new Error(`Unexpected RPC method: ${method}`);
+  it("reports insufficient_balance when native balance cannot cover value plus fee reserve", async () => {
+    const { prepare } = createPreparer(async ({ method }) => {
+      switch (method) {
+        case "eth_getBalance":
+          return "0x1";
+        case "eth_getBlockByNumber":
+          return { gasLimit: "0x1c9c380" };
+        case "eth_feeHistory":
+          return { baseFeePerGas: [], reward: [] };
+        case "eth_gasPrice":
+          return "0x10";
+        case "eth_estimateGas":
+          return "0x5208";
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
     });
-    const prepare = createEip155TransactionPreparer({ eip155Rpc });
 
-    await expect(
-      prepare({
+    const quote = await prepare({
+      from: ADDRESS,
+      request: {
+        namespace: "eip155",
         chainRef: CHAIN_REF,
-        from: FROM,
-        transaction: {
-          type: "legacy",
-          to: TO,
-          value: "0x01",
-          data: "0x",
-          gas: "0x5208",
-          gasPrice: "0x03",
-        },
-      }),
-    ).resolves.toEqual({
-      from: FROM,
-      to: TO,
-      value: "0x01",
-      data: "0x",
-      gas: "0x5208",
-      type: "legacy",
-      gasPrice: "0x03",
+        accountId: ACCOUNT_ID,
+        transaction: { type: "auto", to: RECIPIENT, value: "0x1" },
+      },
     });
-    expect(request).not.toHaveBeenCalled();
-  });
 
-  it("fills only the missing EIP-1559 fee field", async () => {
-    const { eip155Rpc, request } = createRpc(({ method }) => {
-      if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
-      if (method === "eth_maxPriorityFeePerGas") return "0x2";
-      throw new Error(`Unexpected RPC method: ${method}`);
-    });
-    const prepare = createEip155TransactionPreparer({ eip155Rpc });
-
-    await expect(
-      prepare({
-        chainRef: CHAIN_REF,
-        from: FROM,
-        transaction: {
-          type: "eip1559",
-          gas: "0x5208",
-          maxFeePerGas: "0x40",
-        },
-      }),
-    ).resolves.toEqual({
-      from: FROM,
-      to: null,
-      value: "0x0",
-      data: "0x",
-      gas: "0x5208",
-      type: "eip1559",
-      maxFeePerGas: "0x40",
-      maxPriorityFeePerGas: "0x2",
-      accessList: [],
-    });
-    expect(request.mock.calls.map(([input]) => input.method)).toEqual([
-      "eth_getBlockByNumber",
-      "eth_maxPriorityFeePerGas",
-    ]);
-  });
-
-  it("rejects EIP-1559 fees whose priority exceeds their maximum", async () => {
-    const { eip155Rpc } = createRpc(({ method }) => {
-      if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0x10" };
-      throw new Error(`Unexpected RPC method: ${method}`);
-    });
-    const prepare = createEip155TransactionPreparer({ eip155Rpc });
-
-    await expect(
-      prepare({
-        chainRef: CHAIN_REF,
-        from: FROM,
-        transaction: {
-          type: "eip1559",
-          gas: "0x5208",
-          maxFeePerGas: "0x1",
-          maxPriorityFeePerGas: "0x2",
-        },
-      }),
-    ).rejects.toBeInstanceOf(Eip155PriorityFeeExceedsMaxFeeError);
-
-    await expect(
-      prepare({
-        chainRef: CHAIN_REF,
-        from: FROM,
-        transaction: {
-          type: "eip1559",
-          gas: "0x5208",
-          maxFeePerGas: `0x1${"0".repeat(64)}`,
-          maxPriorityFeePerGas: "0x1",
-        },
-      }),
-    ).rejects.toBeInstanceOf(Eip155TransactionInvalidError);
+    expect(quote.status).toBe("insufficient_balance");
+    if (quote.status === "insufficient_balance") {
+      expect(quote.shortfall.available).toBe("1");
+    }
   });
 });

@@ -11,19 +11,23 @@ export {
 export type { Account, AccountAddress, AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
 export { ApprovalCancelledError, ApprovalNotFoundError, ApprovalRejectedError } from "../approvals/errors.js";
 export type {
+  AccountAccessApprovalRequest,
   Approval,
   ApprovalId,
   ApprovalInput,
   ApprovalRequest,
   ApprovalRequestWithInput,
+  ApprovalResult,
   ApprovalsChanged,
   ApproveInput,
   ConfirmationRequest,
+  SendTransactionApprovalRequest,
 } from "../approvals/types.js";
 export { type AssetId, formatNativeAssetId, isNativeAssetId } from "../assets/assetId.js";
 export { TokenAlreadyAddedError } from "../assets/errors.js";
 export type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
 export { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
+export type { DappNetworkSelection, DappNetworkSelectionsChanged } from "../dappConnections/DappConnections.js";
 export type { ArxErrorDetails, JsonObject, JsonValue } from "../errors.js";
 export { ArxBaseError, isArxBaseError } from "../errors.js";
 export {
@@ -33,6 +37,7 @@ export {
 } from "../keyring/errors.js";
 export type { BackupStatus, KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 export { formatDisplayAddress, parseAddress } from "../namespaces/address.js";
+export type { Eip155AddressType } from "../namespaces/eip155/address.js";
 export {
   Eip155TokenAddressInvalidError,
   Eip155TokenMetadataUnavailableError,
@@ -52,6 +57,7 @@ export type {
   Eip155TypedDataField,
   Eip155TypedDataValue,
 } from "../namespaces/eip155/signingRequest.js";
+export type { Eip155TransactionApprovalRequest } from "../namespaces/eip155/transactionApproval.js";
 export {
   Eip155CancellationUnavailableError,
   Eip155FeeModelUnsupportedError,
@@ -70,6 +76,10 @@ export type {
   LegacySelectedFee,
 } from "../namespaces/eip155/transactions/feeQuote.js";
 export type { Eip155FeeLevel } from "../namespaces/eip155/transactions/fees.js";
+export type {
+  Eip155PrepareTransactionInput,
+  Eip155TransactionQuote,
+} from "../namespaces/eip155/transactions/prepareTransaction.js";
 export type {
   Eip155PrepareTransferInput,
   Eip155TransferQuote,
@@ -103,7 +113,7 @@ export type {
   NonEmptyRpcEndpoints,
   RpcEndpoint,
 } from "../networks/types.js";
-export type { UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
+export type { UnlockRequest, UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
 export { PermissionAccountAccessUnavailableError, PermissionRequestPendingError } from "../permissions/errors.js";
 export type {
   AccountAccessRequest,
@@ -118,6 +128,7 @@ export type {
   WalletApiEvent,
   WalletApprovalsApi,
   WalletAssetsApi,
+  WalletDappConnectionsApi,
   WalletKeySourcesApi,
   WalletNetworksApi,
   WalletPermissionsApi,
@@ -132,7 +143,8 @@ export {
 export type {
   Eip155PreparedTransaction,
   PreparedTransaction,
-  WalletPrepareTransactionInput,
+  PrepareTransactionInput,
+  TransactionQuote,
 } from "../transactions/preparedTransaction.js";
 export type { TransactionsChanged } from "../transactions/Transactions.js";
 export type {

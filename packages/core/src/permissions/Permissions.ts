@@ -110,6 +110,17 @@ export class Permissions implements PermissionsReader {
     );
   }
 
+  prepareRevokeAll(): PreparedUpdate | null {
+    const removed = this.list();
+    if (removed.length === 0) return null;
+
+    return this.#prepareUpdate(
+      new Map(),
+      removed.map((permission) => permissionWrites.remove(permissionScope(permission))),
+      removed.map(permissionScope),
+    );
+  }
+
   prepareRemoveAccountReferences(accountIds: readonly AccountId[]): PreparedUpdate | null {
     if (accountIds.length === 0) return null;
 

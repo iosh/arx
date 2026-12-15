@@ -14,7 +14,7 @@ import {
   transactionRecordToTransaction,
   transactionWrites,
 } from "./persistence.js";
-import type { PreparedTransaction, PrepareTransactionInput } from "./preparedTransaction.js";
+import type { PreparedTransaction, PrepareTransactionInput, TransactionQuote } from "./preparedTransaction.js";
 import { collectChainForRoot, findChainTip, getReplacementState, getRootTransactionId } from "./replacementChain.js";
 import type {
   Transaction,
@@ -34,7 +34,7 @@ export type TransactionsChanged = Readonly<{
 }>;
 
 export type Transactions = Readonly<{
-  prepare(input: PrepareTransactionInput): Promise<PreparedTransaction>;
+  prepare(input: PrepareTransactionInput): Promise<TransactionQuote>;
   submit(prepared: PreparedTransaction): Promise<TransactionSubmission>;
   prepareReplacement(input: {
     transactionId: TransactionId;

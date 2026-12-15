@@ -5,10 +5,9 @@ import type {
   ApprovalId,
   ApprovalInput,
   ApprovalRequest,
-  ApprovalRequestWithInput,
+  ApprovalResult,
   ApprovalsChanged,
   ApproveInput,
-  ConfirmationRequest,
 } from "./types.js";
 
 export type ApprovalsOptions = Readonly<{
@@ -41,14 +40,12 @@ export class Approvals {
     return Array.from(this.#pending.values(), ({ approval }) => approval);
   }
 
-  request(request: ConfirmationRequest): Promise<void>;
-  request(request: ApprovalRequestWithInput): Promise<ApprovalInput>;
-  request(request: ApprovalRequest) {
+  request<TRequest extends ApprovalRequest>(request: TRequest): Promise<ApprovalResult<TRequest>> {
     return new Promise((resolve, reject) => {
       const approvalId = globalThis.crypto.randomUUID();
       this.#pending.set(approvalId, {
         approval: { ...request, approvalId, createdAt: this.#time.now() },
-        resolve,
+        resolve: resolve as (input?: ApprovalInput) => void,
         reject,
       });
       this.#publishChanged({ type: "approvalsChanged", approvalIds: [approvalId] });
@@ -58,13 +55,18 @@ export class Approvals {
   approve(response: ApproveInput): void {
     const pending = this.#getPending(response.approvalId);
     this.#remove([response.approvalId]);
-    pending.resolve(response.type === "accountAccess" ? response.input : undefined);
+    pending.resolve("input" in response ? response.input : undefined);
   }
 
   reject(approvalId: ApprovalId): void {
     const pending = this.#getPending(approvalId);
     this.#remove([approvalId]);
     pending.reject(new ApprovalRejectedError());
+  }
+
+  rejectAll(): void {
+    const ids = [...this.#pending.keys()];
+    for (const pending of this.#remove(ids)) pending.reject(new ApprovalRejectedError());
   }
 
   cancel(approvalIds: readonly ApprovalId[]): void {

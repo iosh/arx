@@ -52,6 +52,7 @@ export const createDappConnections = (
     wallet,
     mutations,
     publishStateChanged: (change) => stateChanges.push(change),
+    publishNetworkSelectionsChanged: () => {},
   });
 
   return {

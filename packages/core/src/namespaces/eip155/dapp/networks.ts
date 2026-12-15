@@ -56,15 +56,6 @@ export const createEip155DappNetworkHandlers = (
 
   const switchToInstalledNetwork = async (origin: string, currentChainRef: Eip155ChainRef, targetNetwork: Network) => {
     if (currentChainRef === targetNetwork.chainRef) return null;
-    const currentNetwork = options.networks.get(currentChainRef);
-    if (!currentNetwork) throw new Error("The active EIP-155 network is unavailable.");
-
-    await options.requestApproval({
-      type: "switchNetwork",
-      namespace: EIP155_NAMESPACE,
-      origin,
-      request: { currentNetwork, targetNetwork },
-    });
     return selectNetwork(origin, targetNetwork.chainRef);
   };
 

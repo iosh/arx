@@ -12,6 +12,13 @@ import type { DappConnectionsBootstrap } from "./bootstrap.js";
 import { RpcUserRejectedRequestError } from "./errors.js";
 import { type DappNetworkSelectionRecord, dappNetworkSelectionWrites } from "./persistence.js";
 
+export type DappNetworkSelection = DappNetworkSelectionRecord;
+
+export type DappNetworkSelectionsChanged = Readonly<{
+  type: "dappNetworkSelectionsChanged";
+  scopes: readonly DappScope[];
+}>;
+
 export type DappConnectionState = Readonly<{
   chainRef: ChainRef;
   accounts: readonly string[];
@@ -32,12 +39,12 @@ export type DappConnectionsOptions = Readonly<{
   wallet: WalletStatusReader;
   mutations: CoreMutationQueue;
   publishStateChanged(change: DappConnectionStateChanged): void;
+  publishNetworkSelectionsChanged(change: DappNetworkSelectionsChanged): void;
 }>;
 
 type ActiveConnection = Readonly<{
   scope: DappScope;
   state: DappConnectionState;
-  abortController: AbortController;
 }>;
 
 const closedConnectionError = () => new RpcUserRejectedRequestError({ message: "The site connection closed." });
@@ -60,6 +67,7 @@ export class DappConnections {
   readonly #wallet: WalletStatusReader;
   readonly #mutations: CoreMutationQueue;
   readonly #publishStateChanged: DappConnectionsOptions["publishStateChanged"];
+  readonly #publishNetworkSelectionsChanged: DappConnectionsOptions["publishNetworkSelectionsChanged"];
   #networkSelections: ReadonlyMap<string, DappNetworkSelectionRecord>;
   #activeConnections = new Map<string, ActiveConnection>();
 
@@ -71,6 +79,7 @@ export class DappConnections {
     this.#wallet = options.wallet;
     this.#mutations = options.mutations;
     this.#publishStateChanged = options.publishStateChanged;
+    this.#publishNetworkSelectionsChanged = options.publishNetworkSelectionsChanged;
 
     this.#networkSelections = new Map(
       options.bootstrap.networkSelections.map((selection) => [dappScopeKey(selection), selection]),
@@ -95,7 +104,7 @@ export class DappConnections {
     if (active) return this.#createConnectionState(scope, active.state.chainRef);
 
     const state = this.getConnectionState(scope);
-    this.#activeConnections.set(key, { scope, state, abortController: new AbortController() });
+    this.#activeConnections.set(key, { scope, state });
     return state;
   }
 
@@ -109,27 +118,12 @@ export class DappConnections {
     );
   }
 
-  /** A request that waits for external work can recheck this connection before prompting. */
-  requireOpenConnection(scope: DappScope): AbortSignal {
-    const active = this.#activeConnections.get(dappScopeKey(scope));
-    if (!active) throw closedConnectionError();
-    return active.abortController.signal;
+  requireOpenConnection(scope: DappScope): void {
+    if (!this.#activeConnections.has(dappScopeKey(scope))) throw closedConnectionError();
   }
 
   closeConnection(scope: DappScope): void {
-    const key = dappScopeKey(scope);
-    const active = this.#activeConnections.get(key);
-    this.#activeConnections.delete(key);
-    active?.abortController.abort(closedConnectionError());
-  }
-
-  /** A wallet disconnect leaves the site's tabs open, so subsequent requests need a fresh signal. */
-  resetOriginConnections(origin: string): void {
-    for (const [key, active] of this.#activeConnections) {
-      if (active.scope.origin !== origin) continue;
-      this.#activeConnections.set(key, { ...active, abortController: new AbortController() });
-      active.abortController.abort(closedConnectionError());
-    }
+    this.#activeConnections.delete(dappScopeKey(scope));
   }
 
   /** Complete commands call this after changing accounts, permissions, or the wallet session. */
@@ -165,7 +159,13 @@ export class DappConnections {
         const change = this.#replaceOpenConnectionState(selection, selection.chainRef);
         stateChanges = change ? [change] : [];
       },
-      publish: () => this.#publishStateChanges(stateChanges),
+      publish: () => {
+        this.#publishStateChanges(stateChanges);
+        this.#publishNetworkSelectionsChanged({
+          type: "dappNetworkSelectionsChanged",
+          scopes: [{ origin: selection.origin, namespace: selection.namespace }],
+        });
+      },
     };
   }
 
@@ -198,7 +198,15 @@ export class DappConnections {
 
         stateChanges = changes;
       },
-      publish: () => this.#publishStateChanges(stateChanges),
+      publish: () => {
+        this.#publishStateChanges(stateChanges);
+        if (removedSelections.length > 0) {
+          this.#publishNetworkSelectionsChanged({
+            type: "dappNetworkSelectionsChanged",
+            scopes: removedSelections.map(({ origin, namespace }) => ({ origin, namespace })),
+          });
+        }
+      },
     };
   }
 

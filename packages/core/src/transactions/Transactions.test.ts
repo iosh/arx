@@ -16,7 +16,6 @@ const input: PrepareTransactionInput = {
   namespace: "eip155",
   chainRef: CHAIN_REF,
   accountId: ACCOUNT_ID,
-  initiator: { type: "wallet" },
   transaction: { type: "auto", gas: "0x5208" },
 };
 
@@ -48,6 +47,7 @@ const createFixture = (transaction: Transaction | null = null, pending: readonly
     if (method === "eth_feeHistory") return { baseFeePerGas: [], reward: [] };
     if (method === "eth_getTransactionCount") return "0x1";
     if (method === "eth_gasPrice") return "0x1";
+    if (method === "eth_estimateGas") return "0x5208";
     if (method === "eth_getBalance") return "0xde0b6b3a7640000";
     throw new Error(`Unexpected RPC method: ${method}`);
   });
@@ -86,16 +86,15 @@ describe("Transactions", () => {
   it("prepares the requested member independently of the selected wallet group", async () => {
     const { transactions } = createFixture();
 
-    await expect(transactions.prepare(input)).resolves.toEqual({
-      ...input,
-      transaction: {
-        from: ADDRESS,
-        to: null,
-        value: "0x0",
-        data: "0x",
-        gas: "0x5208",
-        type: "legacy",
-        gasPrice: "0x1",
+    await expect(transactions.prepare(input)).resolves.toMatchObject({
+      namespace: "eip155",
+      accountId: ACCOUNT_ID,
+      chainRef: CHAIN_REF,
+      status: "ready",
+      fee: {
+        feeMarket: "legacy",
+        estimatedGasLimit: "21000",
+        selected: { gasLimit: "21000", gasPrice: "1" },
       },
     });
   });

@@ -17,12 +17,21 @@ const other: DappScope = { origin: "https://other.example", namespace: "eip155" 
 const grant = { ...site, accountIds: [EIP155_ACCOUNT_A] } as const;
 const otherGrant = { ...other, accountIds: [EIP155_ACCOUNT_B] } as const;
 const optimism = { ...site, chainRef: "eip155:10" } as const;
+const baseNetworkRequest = {
+  definition: {
+    chainRef: "eip155:8453" as const,
+    name: "Base",
+    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  },
+  defaultRpcEndpoints: ["https://mainnet.base.org"] as const,
+};
 
 const createHarness = (input: Parameters<typeof createDappConnections>[0] = {}) => {
   const fixture = createDappConnections(input);
   const { accounts, dappConnections, mutations, permissions, wallet } = fixture;
   const approvals = new Approvals({ time: systemTime, publishChanged: () => {} });
   const authorization = createDappAuthorization({
+    time: systemTime,
     accounts,
     dappConnections,
     mutations,
@@ -124,7 +133,9 @@ describe("dapp account authorization", () => {
       code: "permission.request_pending",
     });
     vi.advanceTimersByTime(10 * 60_000);
-    expect(harness.authorization.listUnlockRequests()).toEqual([other]);
+    expect(harness.authorization.listUnlockRequests()).toEqual([
+      expect.objectContaining({ ...other, createdAt: expect.any(Number) }),
+    ]);
     harness.setWalletStatus("unlocked");
     harness.authorization.onWalletUnlocked();
     harness.approveAccounts();
@@ -142,13 +153,10 @@ describe("dapp account authorization", () => {
       accountId: account.accountId,
       request: { account, type: "personalMessage", message: { format: "utf8", value: "hello" } },
     });
-    const currentNetwork = harness.networks.get(optimism.chainRef);
-    const targetNetwork = harness.networks.get("eip155:1");
-    assert(currentNetwork && targetNetwork);
-    const switching = harness.approvals.request({
+    const adding = harness.approvals.request({
       ...site,
-      type: "switchNetwork",
-      request: { currentNetwork, targetNetwork },
+      type: "addNetwork",
+      request: baseNetworkRequest,
     });
     const reauthorization = harness.authorization.requestAccountPermission(site);
     await expect(harness.authorization.requestAccounts(site)).resolves.toEqual([ADDRESS]);
@@ -160,9 +168,34 @@ describe("dapp account authorization", () => {
     expect(harness.dappConnections.getConnectionState(site)).toEqual({ chainRef: optimism.chainRef, accounts: [] });
     expect(harness.permissions.get(site)).toBeNull();
     const [approval] = harness.approvals.list();
-    assert(approval?.type === "switchNetwork");
+    assert(approval?.type === "addNetwork");
     harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    await switching;
+    await adding;
+  });
+
+  it("rejects unlock requests individually or with rejectAll and disconnects all origins while keeping network selections", async () => {
+    const harness = createHarness({
+      walletStatus: "locked",
+      permissions: [grant, otherGrant],
+      networkSelections: [optimism],
+    });
+    const unlockSite = harness.authorization.requestAccounts(site);
+    const unlockOther = harness.authorization.requestAccounts(other);
+
+    harness.authorization.rejectUnlockRequest(site);
+    await expect(unlockSite).rejects.toMatchObject({ code: "global.rpc.user_rejected_request" });
+    expect(harness.authorization.listUnlockRequests()).toHaveLength(1);
+
+    const pendingApproval = harness.approvals.request({ ...other, type: "addNetwork", request: baseNetworkRequest });
+    harness.authorization.rejectAll();
+    await expect(unlockOther).rejects.toMatchObject({ code: "global.rpc.user_rejected_request" });
+    await expect(pendingApproval).rejects.toMatchObject({ code: "approval.rejected" });
+    expect(harness.authorization.listUnlockRequests()).toEqual([]);
+    expect(harness.approvals.list()).toEqual([]);
+
+    await harness.authorization.permissions.disconnectAll();
+    expect(harness.permissions.list()).toEqual([]);
+    expect(harness.dappConnections.getNetworkSelection(site)).toEqual(optimism);
   });
 
   it("cancels a pending first grant when the site is revoked", async () => {

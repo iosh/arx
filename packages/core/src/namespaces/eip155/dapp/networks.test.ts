@@ -19,7 +19,7 @@ const createHarness = () => {
   const handlers = createEip155DappNetworkHandlers({
     networks,
     dappConnections,
-    requestApproval: (request) => approvals.request(request),
+    requestApproval: approvals.request.bind(approvals),
   });
   dappConnections.openConnection(scope);
   const chain = () => dappConnections.getConnectionState(scope).chainRef;
@@ -30,18 +30,13 @@ const createHarness = () => {
       method,
       params,
     });
-  const switchApproval = () => {
-    const [approval] = approvals.list();
-    assert(approval?.type === "switchNetwork");
-    return approval;
-  };
-  return { approvals, networks, chain, request, switchApproval };
+  return { approvals, networks, chain, request };
 };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("EIP-155 dapp networks", () => {
-  it("switches only known networks after approval", async () => {
+  it("switches known networks silently without approval", async () => {
     const harness = createHarness();
 
     await expect(harness.request("wallet_switchEthereumChain", [{ chainId: "0x1" }])).resolves.toBeNull();
@@ -57,14 +52,8 @@ describe("EIP-155 dapp networks", () => {
     });
     expect(harness.approvals.list()).toEqual([]);
 
-    const pending = harness.request("wallet_switchEthereumChain", [{ chainId: "0xa" }]);
-    const approval = harness.switchApproval();
-    expect(approval.request).toEqual({
-      currentNetwork: harness.networks.get("eip155:1"),
-      targetNetwork: harness.networks.get("eip155:10"),
-    });
-    harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    await expect(pending).resolves.toBeNull();
+    await expect(harness.request("wallet_switchEthereumChain", [{ chainId: "0xa" }])).resolves.toBeNull();
+    expect(harness.approvals.list()).toEqual([]);
     expect(harness.chain()).toBe("eip155:10");
   });
 
@@ -73,21 +62,17 @@ describe("EIP-155 dapp networks", () => {
     await expect(harness.request("wallet_addEthereumChain", [{ chainId: "0x1" }])).resolves.toBeNull();
     expect(harness.approvals.list()).toEqual([]);
 
-    const pending = harness.request("wallet_addEthereumChain", [
-      {
-        chainId: "0xa",
-        chainName: "Site-provided name",
-        rpcUrls: ["not a URL"],
-        nativeCurrency: { decimals: 6 },
-      },
-    ]);
-    const approval = harness.switchApproval();
-    expect(approval.request).toEqual({
-      currentNetwork: harness.networks.get("eip155:1"),
-      targetNetwork: harness.networks.get("eip155:10"),
-    });
-    harness.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    await expect(pending).resolves.toBeNull();
+    await expect(
+      harness.request("wallet_addEthereumChain", [
+        {
+          chainId: "0xa",
+          chainName: "Site-provided name",
+          rpcUrls: ["not a URL"],
+          nativeCurrency: { decimals: 6 },
+        },
+      ]),
+    ).resolves.toBeNull();
+    expect(harness.approvals.list()).toEqual([]);
     expect(harness.chain()).toBe("eip155:10");
   });
 

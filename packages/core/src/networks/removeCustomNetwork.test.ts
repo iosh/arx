@@ -166,6 +166,7 @@ const createFixture = (
     wallet: { getStatus: () => "unlocked" },
     mutations,
     publishStateChanged: (change) => connectionChanges.push(change),
+    publishNetworkSelectionsChanged: () => {},
   });
 
   const removal = createCustomNetworkRemoval({

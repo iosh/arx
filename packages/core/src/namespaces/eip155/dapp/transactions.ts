@@ -1,42 +1,37 @@
+import type { Address } from "ox/Address";
 import * as Hex from "ox/Hex";
 import { z } from "zod";
 import { AccountNotFoundError } from "../../../accounts/errors.js";
 import { ChainJsonRpcHttpTransportError } from "../../../chainJsonRpc/JsonRpcHttpTransport.js";
-import type { DappConnections } from "../../../dappConnections/DappConnections.js";
 import { defineDappMethod, invalidDappParams } from "../../../dappConnections/defineDappMethod.js";
 import {
-  RpcInvalidParamsError,
   RpcJsonRpcResponseError,
   RpcOutcomeUnknownError,
   RpcUnauthorizedError,
 } from "../../../dappConnections/errors.js";
 import type { DappRequestMethod } from "../../../dappConnections/requestTypes.js";
 import type { DappAuthorization } from "../../../permissions/createDappAuthorization.js";
-import type { PreparedTransaction } from "../../../transactions/preparedTransaction.js";
 import type { Transactions } from "../../../transactions/Transactions.js";
 import type { TransactionSubmission } from "../../../transactions/types.js";
 import type { BroadcastEip155RawTransaction } from "../broadcastRawTransaction.js";
 import { chainIdFromChainRef } from "../chainId.js";
 import { EIP155_NAMESPACE } from "../constants.js";
-import {
-  Eip155FeeModelUnsupportedError,
-  Eip155PriorityFeeExceedsMaxFeeError,
-  Eip155TransactionInvalidError,
-  Eip155TransactionSigningUnavailableError,
-} from "../transactions/errors.js";
+import { Eip155TransactionSigningUnavailableError } from "../transactions/errors.js";
 import { type AuthorizedAccountDependencies, getAuthorizedAccount } from "./authorizedAccount.js";
 import { decodeSendTransactionParams } from "./transactionParams.js";
 
 type CreateEip155DappTransactionHandlersOptions = AuthorizedAccountDependencies &
   Readonly<{
-    dappConnections: Pick<DappConnections, "requireOpenConnection">;
     requestApproval: DappAuthorization["requestApproval"];
-    transactions: Pick<Transactions, "prepare" | "submit">;
+    transactions: Pick<Transactions, "submit">;
   }>;
 
-export const createEip155DappTransactionHandlers = (
-  options: CreateEip155DappTransactionHandlersOptions,
-): Readonly<{ sendTransaction: DappRequestMethod }> => ({
+export const createEip155DappTransactionHandlers = ({
+  accounts,
+  permissions,
+  requestApproval,
+  transactions,
+}: CreateEip155DappTransactionHandlersOptions): Readonly<{ sendTransaction: DappRequestMethod }> => ({
   sendTransaction: defineDappMethod({
     decode: decodeSendTransactionParams,
     execute: async ({ origin, chainRef, params }) => {
@@ -44,49 +39,32 @@ export const createEip155DappTransactionHandlers = (
         throw invalidDappParams("eth_sendTransaction", "chainId must match the active chain.");
       }
 
-      const authorization = {
-        origin,
-        chainRef,
-        address: params.from,
-      };
-      const account = getAuthorizedAccount(options, authorization);
-      const connectionSignal = options.dappConnections.requireOpenConnection({ origin, namespace: EIP155_NAMESPACE });
+      const authorization = { origin, chainRef, address: params.from };
+      const account = getAuthorizedAccount({ accounts, permissions }, authorization);
 
-      let prepared: PreparedTransaction;
+      const preparedTransaction = await requestApproval({
+        type: "sendTransaction",
+        namespace: EIP155_NAMESPACE,
+        origin,
+        accountId: account.accountId,
+        request: {
+          chainRef,
+          from: account.canonicalAddress as Address,
+          transaction: params.transaction,
+        },
+      });
+
+      getAuthorizedAccount({ accounts, permissions }, authorization);
+
+      let submission: TransactionSubmission;
       try {
-        prepared = await options.transactions.prepare({
+        submission = await transactions.submit({
           namespace: EIP155_NAMESPACE,
           chainRef,
           accountId: account.accountId,
           initiator: { type: "dapp", origin },
-          transaction: params.transaction,
+          transaction: preparedTransaction,
         });
-      } catch (error) {
-        if (error instanceof AccountNotFoundError) throw new RpcUnauthorizedError();
-        if (
-          error instanceof Eip155FeeModelUnsupportedError ||
-          error instanceof Eip155PriorityFeeExceedsMaxFeeError ||
-          error instanceof Eip155TransactionInvalidError
-        ) {
-          throw new RpcInvalidParamsError({ message: error.message });
-        }
-        throw error;
-      }
-
-      connectionSignal.throwIfAborted();
-      getAuthorizedAccount(options, authorization);
-      await options.requestApproval({
-        type: "sendTransaction",
-        namespace: EIP155_NAMESPACE,
-        origin,
-        accountId: prepared.accountId,
-        request: prepared,
-      });
-
-      getAuthorizedAccount(options, authorization);
-      let submission: TransactionSubmission;
-      try {
-        submission = await options.transactions.submit(prepared);
       } catch (error) {
         if (error instanceof AccountNotFoundError || error instanceof Eip155TransactionSigningUnavailableError) {
           throw new RpcUnauthorizedError();

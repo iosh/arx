@@ -26,7 +26,7 @@ it("approves only signed typed-data fields and rejects inconsistent request data
   const { signTypedDataV4 } = createEip155DappSigningHandlers({
     accounts,
     permissions,
-    requestApproval: (request) => approvals.request(request),
+    requestApproval: approvals.request.bind(approvals),
     accountSigning: {
       signDigest: async (input) => {
         signedDigest = input.digest;

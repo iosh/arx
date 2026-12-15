@@ -1,11 +1,17 @@
 import type { Accounts } from "../accounts/Accounts.js";
 import type { Approvals } from "../approvals/Approvals.js";
-import type { Approval, ConfirmationRequest } from "../approvals/types.js";
+import type {
+  Approval,
+  ApprovalResult,
+  ConfirmationRequest,
+  SendTransactionApprovalRequest,
+} from "../approvals/types.js";
 import type { DappConnections } from "../dappConnections/DappConnections.js";
 import { RpcUserRejectedRequestError } from "../dappConnections/errors.js";
 import type { PersistenceWriter } from "../persistence/corePersistence.js";
 import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
 import { commitUpdates } from "../persistence/preparedUpdate.js";
+import type { CoreTime } from "../time.js";
 import type { WalletStatusReader } from "../wallet/Wallet.js";
 import { assertWalletUnlocked } from "../wallet/walletStatus.js";
 import { PermissionAccountAccessUnavailableError, PermissionRequestPendingError } from "./errors.js";
@@ -17,43 +23,53 @@ export type PermissionsApi = PermissionsReader &
     setAccounts(permission: Permission): Promise<void>;
     revoke(scope: DappScope): Promise<void>;
     disconnectOrigin(input: Readonly<{ origin: string }>): Promise<void>;
+    disconnectAll(): Promise<void>;
   }>;
+
+export type UnlockRequest = DappScope & Readonly<{ createdAt: number }>;
 
 export type UnlockRequestsChanged = Readonly<{ type: "unlockRequestsChanged" }>;
 
+export type DappApprovalRequest = ConfirmationRequest | SendTransactionApprovalRequest;
+
 export type DappAuthorization = Readonly<{
   permissions: PermissionsApi;
-  requestApproval(request: ConfirmationRequest): Promise<void>;
+  requestApproval<TRequest extends DappApprovalRequest>(request: TRequest): Promise<ApprovalResult<TRequest>>;
   requestAccounts(scope: DappScope): Promise<readonly string[]>;
   requestAccountPermission(scope: DappScope): Promise<readonly string[]>;
   closeConnection(scope: DappScope): void;
-  listUnlockRequests(): readonly DappScope[];
+  listUnlockRequests(): readonly UnlockRequest[];
+  rejectUnlockRequest(scope: DappScope): void;
+  rejectAll(): void;
   onWalletUnlocked(): void;
 }>;
 
 export type CreateDappAuthorizationOptions = Readonly<{
+  time: Pick<CoreTime, "now">;
   publishUnlockRequestsChanged(change: UnlockRequestsChanged): void;
   mutations: CoreMutationQueue;
   wallet: WalletStatusReader;
   accounts: Pick<Accounts, "listSelectableAddresses">;
   permissions: Pick<
     Permissions,
-    "get" | "list" | "listByOrigin" | "prepareSetAccounts" | "prepareRevoke" | "prepareRevokeOrigin"
+    | "get"
+    | "list"
+    | "listByOrigin"
+    | "prepareSetAccounts"
+    | "prepareRevoke"
+    | "prepareRevokeOrigin"
+    | "prepareRevokeAll"
   >;
   dappConnections: Pick<
     DappConnections,
-    | "getConnectionState"
-    | "requireOpenConnection"
-    | "refreshAccountsForOpenConnections"
-    | "closeConnection"
-    | "resetOriginConnections"
+    "getConnectionState" | "requireOpenConnection" | "refreshAccountsForOpenConnections" | "closeConnection"
   >;
-  approvals: Pick<Approvals, "request" | "list" | "cancel">;
+  approvals: Pick<Approvals, "request" | "list" | "cancel" | "rejectAll">;
 }>;
 
 type PendingAccountRequest = {
   scope: DappScope;
-  waitingForUnlock: { resume(): void; cancel(): void } | null;
+  waitingForUnlock: { createdAt: number; resume(): void; cancel(): void } | null;
 };
 
 export const createDappAuthorization = (options: CreateDappAuthorizationOptions): DappAuthorization => {
@@ -111,6 +127,7 @@ export const createDappAuthorization = (options: CreateDappAuthorizationOptions)
   const waitForUnlock = (request: PendingAccountRequest) =>
     new Promise<void>((resolve, reject) => {
       request.waitingForUnlock = {
+        createdAt: options.time.now(),
         resume: resolve,
         cancel: () => reject(new RpcUserRejectedRequestError({ message: "Account request cancelled." })),
       };
@@ -160,12 +177,52 @@ export const createDappAuthorization = (options: CreateDappAuthorizationOptions)
       const permissionUpdate = options.permissions.prepareRevokeOrigin(origin);
       await commitUpdates(commit, [permissionUpdate]);
       if (permissionUpdate) options.dappConnections.refreshAccountsForOpenConnections();
-      options.dappConnections.resetOriginConnections(origin);
       cancelRequests(
         options.approvals.list().filter((approval) => approval.origin === origin),
         [...pendingAccountRequests.values()].filter((request) => request.scope.origin === origin),
       );
     });
+  };
+
+  const disconnectAll = async (): Promise<void> => {
+    await options.mutations.run(async (commit) => {
+      const permissionUpdate = options.permissions.prepareRevokeAll();
+      await commitUpdates(commit, [permissionUpdate]);
+      if (permissionUpdate) options.dappConnections.refreshAccountsForOpenConnections();
+      cancelRequests(options.approvals.list(), [...pendingAccountRequests.values()]);
+    });
+  };
+
+  const requestApproval = <TRequest extends DappApprovalRequest>(
+    request: TRequest,
+  ): Promise<ApprovalResult<TRequest>> => {
+    options.dappConnections.requireOpenConnection(request);
+    return options.approvals.request(request);
+  };
+
+  const rejectUnlockRequest = (scope: DappScope): void => {
+    const key = dappScopeKey(scope);
+    const request = pendingAccountRequests.get(key);
+    if (!request?.waitingForUnlock) return;
+    pendingAccountRequests.delete(key);
+    const { cancel } = request.waitingForUnlock;
+    request.waitingForUnlock = null;
+    cancel();
+    options.publishUnlockRequestsChanged({ type: "unlockRequestsChanged" });
+  };
+
+  const rejectAll = (): void => {
+    let rejectedUnlock = false;
+    for (const [key, request] of [...pendingAccountRequests.entries()]) {
+      if (!request.waitingForUnlock) continue;
+      pendingAccountRequests.delete(key);
+      const { cancel } = request.waitingForUnlock;
+      request.waitingForUnlock = null;
+      cancel();
+      rejectedUnlock = true;
+    }
+    options.approvals.rejectAll();
+    if (rejectedUnlock) options.publishUnlockRequestsChanged({ type: "unlockRequestsChanged" });
   };
 
   return {
@@ -178,11 +235,9 @@ export const createDappAuthorization = (options: CreateDappAuthorizationOptions)
       },
       revoke,
       disconnectOrigin,
+      disconnectAll,
     },
-    async requestApproval(request) {
-      options.dappConnections.requireOpenConnection(request);
-      return options.approvals.request(request);
-    },
+    requestApproval,
     requestAccounts,
     requestAccountPermission,
     closeConnection(scope) {
@@ -194,7 +249,18 @@ export const createDappAuthorization = (options: CreateDappAuthorizationOptions)
       cancelRequests(approvals, request && (request.waitingForUnlock || waitingForSelection) ? [request] : []);
     },
     listUnlockRequests: () =>
-      [...pendingAccountRequests.values()].filter((request) => request.waitingForUnlock).map(({ scope }) => scope),
+      [...pendingAccountRequests.values()]
+        .filter(
+          (
+            request,
+          ): request is PendingAccountRequest & {
+            waitingForUnlock: NonNullable<PendingAccountRequest["waitingForUnlock"]>;
+          } => request.waitingForUnlock !== null,
+        )
+        .map(({ scope, waitingForUnlock }) => ({ ...scope, createdAt: waitingForUnlock.createdAt }))
+        .sort((left, right) => left.createdAt - right.createdAt),
+    rejectUnlockRequest,
+    rejectAll,
     onWalletUnlocked() {
       let resumed = false;
       for (const request of pendingAccountRequests.values()) {

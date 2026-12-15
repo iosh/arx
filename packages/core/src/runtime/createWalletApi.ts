@@ -1,6 +1,7 @@
 import type { Accounts } from "../accounts/Accounts.js";
 import type { Approvals } from "../approvals/Approvals.js";
 import type { Assets } from "../assets/Assets.js";
+import type { DappConnections } from "../dappConnections/DappConnections.js";
 import { generateBip39Mnemonic } from "../keyring/bip39.js";
 import type { Keyring } from "../keyring/Keyring.js";
 import type { Networks } from "../networks/Networks.js";
@@ -22,7 +23,11 @@ type CreateWalletApiOptions = Readonly<{
   networks: Networks;
   assets: Assets;
   customNetworkRemoval: CustomNetworkRemoval;
-  dappAuthorization: Pick<DappAuthorization, "permissions" | "listUnlockRequests">;
+  dappConnections: Pick<DappConnections, "listNetworkSelections" | "selectNetwork">;
+  dappAuthorization: Pick<
+    DappAuthorization,
+    "permissions" | "listUnlockRequests" | "rejectUnlockRequest" | "rejectAll"
+  >;
   approvals: Pick<Approvals, "get" | "list" | "approve" | "reject">;
   transactions: Transactions;
   prepareTransfer: TransferPreparer;
@@ -37,7 +42,8 @@ export const createWalletApi = ({
   networks,
   assets,
   customNetworkRemoval,
-  dappAuthorization: { permissions, listUnlockRequests },
+  dappConnections,
+  dappAuthorization: { permissions, listUnlockRequests, rejectUnlockRequest, rejectAll },
   approvals,
   transactions,
   prepareTransfer,
@@ -45,7 +51,6 @@ export const createWalletApi = ({
   subscribe,
 
   getStatus: async () => coordinator.getStatus(),
-  listUnlockRequests: async () => listUnlockRequests(),
   createFromMnemonic: async (input) => coordinator.createFromMnemonic(input),
   restoreFromMnemonic: async (input) => coordinator.restoreFromMnemonic(input),
   createFromPrivateKey: async (input) => coordinator.createFromPrivateKey(input),
@@ -113,27 +118,35 @@ export const createWalletApi = ({
     setAccounts: async (input) => permissions.setAccounts(input),
     revoke: async (scope) => permissions.revoke(scope),
     disconnectOrigin: async (input) => permissions.disconnectOrigin(input),
+    disconnectAll: async () => permissions.disconnectAll(),
+  },
+
+  dappConnections: {
+    listNetworkSelections: async () => dappConnections.listNetworkSelections(),
+    selectNetwork: async (input) => dappConnections.selectNetwork(input),
   },
 
   approvals: {
     get: async (approvalId) => approvals.get(approvalId),
     list: async () => approvals.list(),
+    listUnlockRequests: async () => listUnlockRequests(),
     approve: async (input) => {
       assertWalletUnlocked(coordinator.getStatus());
       approvals.approve(input);
     },
     reject: async ({ approvalId }) => {
-      assertWalletUnlocked(coordinator.getStatus());
       approvals.reject(approvalId);
+    },
+    rejectUnlockRequest: async (scope) => {
+      rejectUnlockRequest(scope);
+    },
+    rejectAll: async () => {
+      rejectAll();
     },
   },
 
   transactions: {
-    prepare: async (input) =>
-      transactions.prepare({
-        ...input,
-        initiator: { type: "wallet" },
-      }),
+    prepare: async (input) => transactions.prepare(input),
     prepareTransfer,
     submit: (prepared) => transactions.submit(prepared),
     prepareReplacement: async (input) => transactions.prepareReplacement(input),

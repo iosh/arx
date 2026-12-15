@@ -164,7 +164,19 @@ describe("CoreRuntime EIP-155 RPC", () => {
         ? expect(sending).resolves.toBe(transactionHash)
         : expect(sending).rejects.toMatchObject(siteError);
     try {
-      await runtime.wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
+      await runtime.wallet.approvals.approve({
+        approvalId: approval.approvalId,
+        type: approval.type,
+        input: {
+          type: "legacy",
+          from: address,
+          to: recipient,
+          value: "0x1",
+          data: "0x",
+          gas: "0x5208",
+          gasPrice: "0x2",
+        },
+      });
       await feedback;
     } finally {
       mined.resolve();
@@ -320,14 +332,13 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await wallet.lock();
     const accounts = dappConnections.request({ scope, method: "eth_requestAccounts" });
     await expect(wallet.getStatus()).resolves.toBe("locked");
-    await expect(wallet.listUnlockRequests()).resolves.toEqual([scope]);
+    await expect(wallet.approvals.listUnlockRequests()).resolves.toEqual([
+      expect.objectContaining({ ...scope, createdAt: expect.any(Number) }),
+    ]);
     await expect(wallet.approvals.list()).resolves.toEqual([approval]);
     await expect(
       wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type }),
     ).rejects.toMatchObject({ code: "wallet.locked" });
-    await expect(wallet.approvals.reject({ approvalId: approval.approvalId })).rejects.toMatchObject({
-      code: "wallet.locked",
-    });
 
     await expect(wallet.unlock({ password: "password" })).resolves.toBe(true);
     await expect(accounts).resolves.toEqual([address]);

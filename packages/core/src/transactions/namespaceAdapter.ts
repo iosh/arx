@@ -1,5 +1,5 @@
 import type { Namespace } from "../namespaces/types.js";
-import type { PreparedTransaction, PrepareTransactionInput } from "./preparedTransaction.js";
+import type { PreparedTransaction, PrepareTransactionInput, TransactionQuote } from "./preparedTransaction.js";
 import type { TransferBalanceShortfall } from "./transfer.js";
 import type {
   SignedTransaction,
@@ -33,7 +33,7 @@ export type ReplacementCapabilities = Readonly<{
 
 export type TransactionsNamespaceAdapter = Readonly<{
   namespace: Namespace;
-  prepare(input: { request: PrepareTransactionInput; from: string }): Promise<PreparedTransaction>;
+  prepare(input: { request: PrepareTransactionInput; from: string }): Promise<TransactionQuote>;
   /** Adapters without replacement support must reject explicitly instead of returning an unchanged transaction. */
   prepareReplacement(input: {
     target: Transaction;

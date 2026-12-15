@@ -127,6 +127,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     wallet: walletStatusReader,
     mutations,
     publishStateChanged: publishDappConnectionStateChanged,
+    publishNetworkSelectionsChanged: publishWalletEvent,
   });
   const approvals = new Approvals({
     time: systemTime,
@@ -184,6 +185,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
   });
 
   const dappAuthorization = createDappAuthorization({
+    time: systemTime,
     publishUnlockRequestsChanged: publishWalletEvent,
     mutations,
     wallet: walletStatusReader,
@@ -216,6 +218,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
       permissions,
       accountSigning: eip155AccountSigning,
       networks,
+      assets,
       transactions,
     }),
   } satisfies DappNamespaces;
@@ -240,6 +243,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     networks,
     customNetworkRemoval,
     assets,
+    dappConnections,
     dappAuthorization,
     approvals,
     transactions,

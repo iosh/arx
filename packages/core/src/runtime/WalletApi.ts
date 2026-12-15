@@ -4,6 +4,7 @@ import type { AccountGroup, AccountPreview, AccountsChanged } from "../accounts/
 import type { Approval, ApprovalId, ApprovalsChanged, ApproveInput } from "../approvals/types.js";
 import type { AssetId } from "../assets/assetId.js";
 import type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
+import type { DappNetworkSelection, DappNetworkSelectionsChanged } from "../dappConnections/DappConnections.js";
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
@@ -16,10 +17,14 @@ import type {
   NetworkUrlUpdate,
   RpcEndpoint,
 } from "../networks/types.js";
-import type { UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
+import type { UnlockRequest, UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
 import type { Permission, PermissionsChanged } from "../permissions/Permissions.js";
 import type { DappScope } from "../permissions/scope.js";
-import type { PreparedTransaction, WalletPrepareTransactionInput } from "../transactions/preparedTransaction.js";
+import type {
+  PreparedTransaction,
+  PrepareTransactionInput,
+  TransactionQuote,
+} from "../transactions/preparedTransaction.js";
 import type { TransactionsChanged } from "../transactions/Transactions.js";
 import type { PrepareTransferInput, TransferQuote } from "../transactions/transfer.js";
 import type {
@@ -63,6 +68,7 @@ export type WalletApiEvent =
   | NetworksChanged
   | AssetsChanged
   | PermissionsChanged
+  | DappNetworkSelectionsChanged
   | ApprovalsChanged
   | UnlockRequestsChanged
   | TransactionsChanged;
@@ -141,17 +147,27 @@ export type WalletPermissionsApi = Readonly<{
   setAccounts(input: Permission): Promise<void>;
   revoke(scope: DappScope): Promise<void>;
   disconnectOrigin(input: { origin: string }): Promise<void>;
+  disconnectAll(): Promise<void>;
+}>;
+
+export type WalletDappConnectionsApi = Readonly<{
+  listNetworkSelections(): Promise<readonly DappNetworkSelection[]>;
+  selectNetwork(input: DappNetworkSelection): Promise<void>;
 }>;
 
 export type WalletApprovalsApi = Readonly<{
   get(approvalId: ApprovalId): Promise<Approval | null>;
   list(): Promise<readonly Approval[]>;
+  /** Lists authorized sites waiting for unlock to receive their accounts. */
+  listUnlockRequests(): Promise<readonly UnlockRequest[]>;
   approve(input: ApproveInput): Promise<void>;
   reject(input: { approvalId: ApprovalId }): Promise<void>;
+  rejectUnlockRequest(scope: DappScope): Promise<void>;
+  rejectAll(): Promise<void>;
 }>;
 
 export type WalletTransactionsApi = Readonly<{
-  prepare(input: WalletPrepareTransactionInput): Promise<PreparedTransaction>;
+  prepare(input: PrepareTransactionInput): Promise<TransactionQuote>;
   prepareTransfer(input: PrepareTransferInput): Promise<TransferQuote>;
   submit(prepared: PreparedTransaction): Promise<TransactionSubmission>;
   prepareReplacement(input: {
@@ -172,8 +188,6 @@ export type WalletApi = Readonly<{
   subscribe(listener: (event: WalletApiEvent) => void): () => void;
 
   getStatus(): Promise<WalletStatus>;
-  /** Lists authorized sites waiting for unlock to receive their accounts. */
-  listUnlockRequests(): Promise<readonly DappScope[]>;
   createFromMnemonic(input: CreateFromMnemonicInput): Promise<WalletInitializationResult>;
   restoreFromMnemonic(input: RestoreFromMnemonicInput): Promise<WalletInitializationResult>;
   createFromPrivateKey(input: CreateFromPrivateKeyInput): Promise<WalletInitializationResult>;
@@ -195,6 +209,7 @@ export type WalletApi = Readonly<{
   networks: WalletNetworksApi;
   assets: WalletAssetsApi;
   permissions: WalletPermissionsApi;
+  dappConnections: WalletDappConnectionsApi;
   approvals: WalletApprovalsApi;
   transactions: WalletTransactionsApi;
 }>;

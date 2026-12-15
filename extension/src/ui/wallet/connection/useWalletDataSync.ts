@@ -5,8 +5,10 @@ import { useEffect } from "react";
 import { useHomeView } from "@/ui/hooks/useHomeView";
 
 import { accountsQueryOptions, refreshAccounts } from "../accounts/useAccounts";
+import { refreshApprovals, refreshUnlockRequests } from "../approvals/approvalQueries";
 import { invalidateAssetBalances, removeAssetBalances } from "../assets/assetBalanceQueries";
 import { refreshTokenPreviews, refreshTokens } from "../assets/useTokens";
+import { refreshDappNetworkSelections, refreshPermissions } from "../dappConnections/dappConnectionQueries";
 import { refreshMnemonicSources } from "../keyring/useMnemonicSources";
 import { refreshNetworkRpcConfigurations } from "../networks/useNetworkRpcConfiguration";
 import { networksQueryOptions, refreshNetworks } from "../networks/useNetworks";
@@ -40,7 +42,17 @@ export function useWalletDataSync(wallet: WalletClient) {
 
   useWalletEvents(
     wallet,
-    ["accountsChanged", "keyringChanged", "networksChanged", "assetsChanged", "transactionsChanged"],
+    [
+      "accountsChanged",
+      "keyringChanged",
+      "networksChanged",
+      "assetsChanged",
+      "permissionsChanged",
+      "dappNetworkSelectionsChanged",
+      "approvalsChanged",
+      "unlockRequestsChanged",
+      "transactionsChanged",
+    ],
     (event) => {
       switch (event.type) {
         case "accountsChanged":
@@ -61,6 +73,22 @@ export function useWalletDataSync(wallet: WalletClient) {
         case "assetsChanged":
           void invalidateAssetBalances(queryClient, event.chainRefs);
           refreshTokens(queryClient);
+          break;
+
+        case "permissionsChanged":
+          refreshPermissions(queryClient);
+          break;
+
+        case "dappNetworkSelectionsChanged":
+          refreshDappNetworkSelections(queryClient);
+          break;
+
+        case "approvalsChanged":
+          refreshApprovals(queryClient);
+          break;
+
+        case "unlockRequestsChanged":
+          refreshUnlockRequests(queryClient);
           break;
 
         case "transactionsChanged":

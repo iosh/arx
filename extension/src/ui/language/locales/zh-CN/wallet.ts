@@ -323,4 +323,15 @@ export const wallet = {
   transactionIdCopied: "已复制交易 ID",
   viewInExplorerNamed: "在 {{name}} 查看",
   transactionNotFound: "找不到这笔交易。",
+
+  reject: "拒绝",
+  rejectAll: "全部拒绝",
+  previousRequest: "上一条请求",
+  nextRequest: "下一条请求",
+  unlockToReviewRequest: "解锁 ARX 后查看此请求",
+  approvalRequestConnect: "请求连接钱包",
+  approvalRequestAddNetwork: "请求添加网络",
+  approvalRequestAddToken: "请求添加代币",
+  approvalRequestSign: "请求签名",
+  approvalRequestTransaction: "请求发送交易",
 } as const satisfies WalletMessages;

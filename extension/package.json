@@ -42,6 +42,7 @@
     "react-hook-form": "7.89.0",
     "react-i18next": "17.0.15",
     "sonner": "2.0.8",
+    "tldts": "^7.6.6",
     "webextension-polyfill": "catalog:",
     "zod": "catalog:",
     "zustand": "5.1.0"

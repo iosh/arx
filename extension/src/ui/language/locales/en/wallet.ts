@@ -333,6 +333,17 @@ export const wallet = {
   transactionIdCopied: "Transaction ID copied",
   viewInExplorerNamed: "View on {{name}}",
   transactionNotFound: "Transaction not found.",
+
+  reject: "Reject",
+  rejectAll: "Reject all",
+  previousRequest: "Previous request",
+  nextRequest: "Next request",
+  unlockToReviewRequest: "Unlock ARX to review this request",
+  approvalRequestConnect: "Requests to connect wallet",
+  approvalRequestAddNetwork: "Requests to add a network",
+  approvalRequestAddToken: "Requests to add a token",
+  approvalRequestSign: "Requests your signature",
+  approvalRequestTransaction: "Requests a transaction",
 } as const;
 
 export type WalletMessages = { [Key in keyof typeof wallet]: string };

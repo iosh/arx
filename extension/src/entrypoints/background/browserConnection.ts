@@ -11,9 +11,9 @@ type BackgroundHosts = Readonly<{
 }>;
 
 type BrowserClient =
-  | Readonly<{ kind: "wallet-ui" }>
+  | Readonly<{ type: "wallet-ui" }>
   | Readonly<{
-      kind: "dapp";
+      type: "dapp";
       origin: string;
     }>;
 
@@ -22,6 +22,7 @@ export type HandleBrowserConnectionOptions = Readonly<{
   hosts: Promise<BackgroundHosts>;
   extensionUrl: string;
   runtimeId: string;
+  onDappConnected?: (input: Readonly<{ origin: string; favIconUrl: string | undefined }>) => void;
 }>;
 
 const parseUrl = (value: string | undefined): URL | null => {
@@ -55,7 +56,7 @@ const identifyBrowserClient = (
       return null;
     }
 
-    return { kind: "wallet-ui" };
+    return { type: "wallet-ui" };
   }
 
   if (connection.name === DAPP_PROVIDER_PORT_NAME) {
@@ -63,14 +64,14 @@ const identifyBrowserClient = (
       return null;
     }
 
-    return { kind: "dapp", origin: senderUrl.origin };
+    return { type: "dapp", origin: senderUrl.origin };
   }
 
   return null;
 };
 
 const attachBrowserClient = (client: BrowserClient, hosts: BackgroundHosts, channel: DuplexChannel): void => {
-  if (client.kind === "wallet-ui") {
+  if (client.type === "wallet-ui") {
     hosts.wallet.attach(channel);
     return;
   }
@@ -83,11 +84,16 @@ export const handleBrowserConnection = async ({
   hosts,
   extensionUrl,
   runtimeId,
+  onDappConnected,
 }: HandleBrowserConnectionOptions): Promise<void> => {
   const client = identifyBrowserClient(connection, { extensionUrl, runtimeId });
   if (!client) {
     connection.disconnect();
     return;
+  }
+
+  if (client.type === "dapp") {
+    onDappConnected?.({ origin: client.origin, favIconUrl: connection.sender?.tab?.favIconUrl });
   }
 
   let waitingForHosts = true;

@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { useEffect, useId } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { PasswordInput } from "@/ui/components/PasswordInput";
@@ -7,7 +7,21 @@ import { Button } from "@/ui/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
-export function UnlockForm({ focusPassword = false }: { focusPassword?: boolean }) {
+type UnlockFormProps = Readonly<{
+  focusPassword?: boolean;
+  className?: string;
+  contentClassName?: string;
+  header?: ReactNode;
+  renderFooter?: (state: { canSubmit: boolean; pending: boolean }) => ReactNode;
+}>;
+
+export function UnlockForm({
+  focusPassword = false,
+  className,
+  contentClassName,
+  header,
+  renderFooter,
+}: UnlockFormProps) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("wallet");
   const id = useId();
@@ -31,8 +45,9 @@ export function UnlockForm({ focusPassword = false }: { focusPassword?: boolean 
     }
   }
 
-  return (
-    <form className="flex w-full flex-col gap-4" aria-busy={pending} onSubmit={handleSubmit(unlock)}>
+  const fieldBlock = (
+    <>
+      {header}
       <Field className="gap-2">
         <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
           {t("unlockPassword")}
@@ -58,9 +73,19 @@ export function UnlockForm({ focusPassword = false }: { focusPassword?: boolean 
           </FieldDescription>
         )}
       </Field>
-      <Button type="submit" disabled={!isValid || pending} loading={pending} className="w-full aria-busy:opacity-70">
-        {t("unlock")}
-      </Button>
+    </>
+  );
+
+  return (
+    <form className={className ?? "flex w-full flex-col gap-4"} aria-busy={pending} onSubmit={handleSubmit(unlock)}>
+      {contentClassName ? <div className={contentClassName}>{fieldBlock}</div> : fieldBlock}
+      {renderFooter ? (
+        renderFooter({ canSubmit: isValid && !pending, pending })
+      ) : (
+        <Button type="submit" disabled={!isValid || pending} loading={pending} className="w-full aria-busy:opacity-70">
+          {t("unlock")}
+        </Button>
+      )}
     </form>
   );
 }

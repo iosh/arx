@@ -1,3 +1,6 @@
+import { chainRefFromChainId } from "@arx/core/wallet";
+import { formatShortHex } from "@/ui/utils/units";
+
 export function EvmNamespaceIcon({ compact = false }: { compact?: boolean }) {
   return (
     <span
@@ -33,14 +36,17 @@ function EvmGroupedAddress({ address }: { address: string }) {
 }
 
 function EvmCompactAddress({ address }: { address: string }) {
-  return <span dir="ltr">{`EVM · ${address.slice(0, 6)}…${address.slice(-4)}`}</span>;
+  return <span dir="ltr">{`EVM · ${formatShortHex(address)}`}</span>;
 }
 
 export const eip155Ui = {
   labelKey: "common:evmNetworks",
+  defaultChainRef: chainRefFromChainId(1n),
+  supportsSiteNetworkSwitch: true,
   Icon: EvmNamespaceIcon,
   GroupedAddress: EvmGroupedAddress,
   CompactAddress: EvmCompactAddress,
+  shortAddress: formatShortHex,
   privateKeyImport: {
     descriptionKey: "onboarding:importPrivateKeyDescription",
     formatHintKey: "onboarding:privateKeyFormat",

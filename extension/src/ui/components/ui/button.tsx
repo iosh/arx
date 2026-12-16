@@ -73,7 +73,7 @@ function Button({
               <Spinner aria-hidden="true" className="size-[1em]" />
             </span>
           )}
-          <span className="col-start-2 row-start-1">{children}</span>
+          <span className="col-start-2 row-start-1 inline-flex items-center justify-center gap-2">{children}</span>
         </>
       ) : (
         children

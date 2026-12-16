@@ -32,3 +32,12 @@ export function groupAccountsBySource(
     (left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id),
   );
 }
+
+export function orderAccountsBySource(
+  accountGroups: readonly AccountGroup[],
+  wallets: readonly MnemonicSource[] | undefined,
+): AccountGroup[] {
+  return groupAccountsBySource(accountGroups, wallets).flatMap((section) =>
+    section.type === "private-key" ? [section.accountGroup] : section.accountGroups,
+  );
+}

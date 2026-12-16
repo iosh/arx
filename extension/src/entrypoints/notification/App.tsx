@@ -14,13 +14,14 @@ import type { WalletConnectionResult } from "@/ui/wallet/connection/connectWalle
 import { WalletConnection, WalletLockBoundary } from "@/ui/wallet/connection/WalletConnection";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
+import { ConnectApproval } from "./ConnectApproval";
 
-type QueueItem =
+type PendingRequest =
   | Readonly<{ type: "approval"; key: string; origin: string; createdAt: number; approval: Approval }>
   | Readonly<{ type: "unlock"; key: string; origin: string; createdAt: number; unlockRequest: UnlockRequest }>;
 
-const buildQueue = (approvals: readonly Approval[], unlockRequests: readonly UnlockRequest[]): QueueItem[] => {
-  const items: QueueItem[] = [
+const buildQueue = (approvals: readonly Approval[], unlockRequests: readonly UnlockRequest[]): PendingRequest[] => {
+  const requests: PendingRequest[] = [
     ...approvals.map((approval) => ({
       type: "approval" as const,
       key: `approval:${approval.approvalId}`,
@@ -37,14 +38,14 @@ const buildQueue = (approvals: readonly Approval[], unlockRequests: readonly Unl
     })),
   ];
 
-  items.sort((left, right) => left.createdAt - right.createdAt);
-  return items;
+  requests.sort((left, right) => left.createdAt - right.createdAt);
+  return requests;
 };
 
-const getRequestSubtitleKey = (item: QueueItem) => {
-  if (item.type === "unlock") return "approvalRequestConnect" as const;
+const getRequestSubtitleKey = (request: PendingRequest) => {
+  if (request.type === "unlock") return "approvalRequestConnect" as const;
 
-  switch (item.approval.type) {
+  switch (request.approval.type) {
     case "accountAccess":
       return "approvalRequestConnect" as const;
     case "addNetwork":
@@ -60,8 +61,8 @@ const getRequestSubtitleKey = (item: QueueItem) => {
 
 function ApprovalHeader({ origin, subtitle }: { origin: string; subtitle: string }) {
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
-      <SiteIcon origin={origin} />
+    <header className="flex h-14 shrink-0 items-center gap-2.5 px-4">
+      <SiteIcon origin={origin} className="size-7 rounded-lg border-0 bg-card text-xs" />
       <div className="min-w-0 flex-1">
         <OriginDisplay origin={origin} className="block text-[15px] leading-tight font-semibold text-foreground" />
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
@@ -152,8 +153,27 @@ function LockedApprovalBody({ onReject, rejecting }: { onReject: () => void; rej
   );
 }
 
-function UnlockedApprovalShell({ onReject, rejecting }: { onReject: () => void; rejecting: boolean }) {
+function UnlockedApprovalBody({
+  request,
+  onReject,
+  rejecting,
+}: {
+  request: PendingRequest;
+  onReject: () => void;
+  rejecting: boolean;
+}) {
   const { t } = useTranslation("wallet");
+
+  if (request.type === "approval" && request.approval.type === "accountAccess") {
+    return (
+      <ConnectApproval
+        key={request.approval.approvalId}
+        approval={request.approval}
+        onReject={onReject}
+        rejecting={rejecting}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -176,13 +196,13 @@ function NotificationContent() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const rejectCurrentMutation = useWalletMutation({
-    mutationFn: async (item: QueueItem) => {
-      if (item.type === "approval") {
-        await wallet.approvals.reject({ approvalId: item.approval.approvalId });
+    mutationFn: async (request: PendingRequest) => {
+      if (request.type === "approval") {
+        await wallet.approvals.reject({ approvalId: request.approval.approvalId });
       } else {
         await wallet.approvals.rejectUnlockRequest({
-          origin: item.unlockRequest.origin,
-          namespace: item.unlockRequest.namespace,
+          origin: request.unlockRequest.origin,
+          namespace: request.unlockRequest.namespace,
         });
       }
     },
@@ -213,12 +233,12 @@ function NotificationContent() {
     return null;
   }
 
-  const foundIndex = selectedKey ? queue.findIndex((item) => item.key === selectedKey) : -1;
+  const foundIndex = selectedKey ? queue.findIndex((request) => request.key === selectedKey) : -1;
   const currentIndex = foundIndex >= 0 ? foundIndex : 0;
-  const currentItem = queue[currentIndex];
-  if (!currentItem) return null;
+  const currentRequest = queue[currentIndex];
+  if (!currentRequest) return null;
 
-  const subtitle = t(getRequestSubtitleKey(currentItem));
+  const subtitle = t(getRequestSubtitleKey(currentRequest));
 
   return (
     <main className="flex h-full flex-col bg-background font-sans text-foreground">
@@ -233,15 +253,16 @@ function NotificationContent() {
           rejectingAll={rejectAllMutation.isPending}
         />
       )}
-      <ApprovalHeader origin={currentItem.origin} subtitle={subtitle} />
+      <ApprovalHeader origin={currentRequest.origin} subtitle={subtitle} />
       {status === "locked" ? (
         <LockedApprovalBody
-          onReject={() => rejectCurrentMutation.mutate(currentItem)}
+          onReject={() => rejectCurrentMutation.mutate(currentRequest)}
           rejecting={rejectCurrentMutation.isPending}
         />
       ) : (
-        <UnlockedApprovalShell
-          onReject={() => rejectCurrentMutation.mutate(currentItem)}
+        <UnlockedApprovalBody
+          request={currentRequest}
+          onReject={() => rejectCurrentMutation.mutate(currentRequest)}
           rejecting={rejectCurrentMutation.isPending}
         />
       )}

@@ -360,4 +360,18 @@ export const wallet = {
   connectAccountsCount_other: "连接 {{count}} 个账户",
   connectionPermissionNotice: "网站可查看所选账户的地址和余额。签名和交易仍需逐次确认。",
   connectionDetailPermissionNotice: "网站可查看以上账户的地址和余额。签名和交易仍需逐次确认。",
+
+  nativeCurrency: "原生代币",
+  contractAddress: "合约地址",
+  retry: "重试",
+  approvalCheckingRpc: "正在验证 RPC 节点…",
+  approvalAddNetworkPrivacyNotice: "网络信息由网站提供。RPC 节点可以看到此网络上的地址和交易。",
+  approvalAddNetworkNameConflict:
+    "与已添加的 {{networkName}} 同名，但不是同一个网络。要使用 {{networkName}}，请拒绝此请求。",
+  approvalAddNetworkRpcUnreachable: "RPC 节点无法连接，暂时不能添加此网络。",
+  approvalAddNetworkChainIdMismatch:
+    "RPC 节点返回的 Chain ID 是 {{actualChainId}}，与请求的 {{expectedChainId}} 不符。无法添加此网络。",
+  approvalAddTokenSymbolConflict:
+    "与已有的 {{symbol}} 同名但合约地址不同，是另一个代币。除非确认需要此代币，否则请拒绝。",
+  approvalAddTokenSharedNotice: "添加后，所有账户的资产列表都会显示此代币。",
 } as const satisfies WalletMessages;

@@ -372,6 +372,21 @@ export const wallet = {
     "The site can view addresses and balances of selected accounts. Signatures and transactions still require your approval.",
   connectionDetailPermissionNotice:
     "The site can view addresses and balances of these accounts. Signatures and transactions still require your approval.",
+
+  nativeCurrency: "Native token",
+  contractAddress: "Contract address",
+  retry: "Retry",
+  approvalCheckingRpc: "Verifying RPC node…",
+  approvalAddNetworkPrivacyNotice:
+    "Network details are provided by the site. RPC nodes can see addresses and transactions on this network.",
+  approvalAddNetworkNameConflict:
+    "Same name as your existing {{networkName}}, but a different network. To use {{networkName}}, reject this request.",
+  approvalAddNetworkRpcUnreachable: "Could not connect to the RPC node. This network can't be added right now.",
+  approvalAddNetworkChainIdMismatch:
+    "The RPC node returned Chain ID {{actualChainId}}, which doesn't match the requested {{expectedChainId}}. This network can't be added.",
+  approvalAddTokenSymbolConflict:
+    "Same symbol as an existing {{symbol}}, but a different contract address. Reject unless you're sure you need this token.",
+  approvalAddTokenSharedNotice: "Once added, this token will appear in the asset list for all accounts.",
 } as const;
 
 export type WalletMessages = { [Key in keyof typeof wallet]: string };

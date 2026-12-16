@@ -14,6 +14,8 @@ import type { WalletConnectionResult } from "@/ui/wallet/connection/connectWalle
 import { WalletConnection, WalletLockBoundary } from "@/ui/wallet/connection/WalletConnection";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
+import { AddNetworkApproval } from "./AddNetworkApproval";
+import { AddTokenApproval } from "./AddTokenApproval";
 import { ConnectApproval } from "./ConnectApproval";
 
 type PendingRequest =
@@ -164,15 +166,38 @@ function UnlockedApprovalBody({
 }) {
   const { t } = useTranslation("wallet");
 
-  if (request.type === "approval" && request.approval.type === "accountAccess") {
-    return (
-      <ConnectApproval
-        key={request.approval.approvalId}
-        approval={request.approval}
-        onReject={onReject}
-        rejecting={rejecting}
-      />
-    );
+  if (request.type === "approval") {
+    switch (request.approval.type) {
+      case "accountAccess":
+        return (
+          <ConnectApproval
+            key={request.approval.approvalId}
+            approval={request.approval}
+            onReject={onReject}
+            rejecting={rejecting}
+          />
+        );
+      case "addNetwork":
+        return (
+          <AddNetworkApproval
+            key={request.approval.approvalId}
+            approval={request.approval}
+            onReject={onReject}
+            rejecting={rejecting}
+          />
+        );
+      case "addToken":
+        return (
+          <AddTokenApproval
+            key={request.approval.approvalId}
+            approval={request.approval}
+            onReject={onReject}
+            rejecting={rejecting}
+          />
+        );
+      default:
+        break;
+    }
   }
 
   return (

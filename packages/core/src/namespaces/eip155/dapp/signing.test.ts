@@ -141,3 +141,52 @@ it("approves only signed typed-data fields and rejects inconsistent request data
     expect(signedDigest).toEqual(domainOnlyDigest);
   }
 });
+
+it("refuses to sign a SIWE personal_sign request when domain mismatches origin", async () => {
+  const chainRef = chainRefFromChainId(1n);
+  const origin = "https://claim-opensea.xyz";
+  const accounts = createAccounts();
+  const permissions = new Permissions({
+    accounts,
+    bootstrap: { records: [{ origin, namespace: "eip155", accountIds: [ACCOUNT_ID] }] },
+    publishChanged: () => undefined,
+  });
+  const approvals = new Approvals({
+    time: { now: () => 1 },
+    publishChanged: () => {},
+  });
+  let signCalled = false;
+  const { personalSign } = createEip155DappSigningHandlers({
+    accounts,
+    permissions,
+    requestApproval: approvals.request.bind(approvals),
+    accountSigning: {
+      signDigest: async () => {
+        signCalled = true;
+        throw new Error("should not sign mismatched SIWE");
+      },
+    },
+  });
+
+  const siwe = `opensea.io wants you to sign in with your Ethereum account:
+${ADDRESS}
+
+URI: https://opensea.io/login
+Version: 1
+Chain ID: 1
+Nonce: 32891756
+Issued At: 2026-09-20T10:42:00.000Z`;
+
+  const pending = personalSign({
+    origin,
+    chainRef,
+    method: "personal_sign",
+    params: [Hex.fromString(siwe), ADDRESS],
+  });
+  const [approval] = approvals.list();
+  assert(approval?.type === "sign");
+  approvals.approve({ approvalId: approval.approvalId, type: approval.type });
+
+  await expect(pending).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
+  expect(signCalled).toBe(false);
+});

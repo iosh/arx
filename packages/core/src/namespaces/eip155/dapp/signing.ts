@@ -8,7 +8,7 @@ import { isAccountSigningUnavailableError } from "../../../wallet/accountKeys.js
 import type { Eip155AccountSigning } from "../accountSigning.js";
 import { chainIdFromChainRef } from "../chainId.js";
 import { EIP155_NAMESPACE } from "../constants.js";
-import type { Eip155SignPayload, Eip155SignRequest } from "../signingRequest.js";
+import { type Eip155SignPayload, type Eip155SignRequest, parseEip155SignIntent } from "../signingRequest.js";
 import { type AuthorizedAccountDependencies, getAuthorizedAccount } from "./authorizedAccount.js";
 import { decodePersonalSignParams, personalMessageDigest } from "./personalSign.js";
 import { decodeSignTypedDataV4Params } from "./typedData.js";
@@ -43,6 +43,13 @@ export const createEip155DappSigningHandlers = (
     });
 
     getAuthorizedAccount(options, input);
+
+    const intent = parseEip155SignIntent({ request: input.payload, origin: input.origin });
+    if (intent.type === "siwe" && !intent.domainMatches) {
+      throw new RpcInvalidParamsError({
+        message: "personal_sign: SIWE domain does not match request origin.",
+      });
+    }
 
     try {
       const signature = await options.accountSigning.signDigest({

@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { OriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
 import { PopupErrorScreen } from "@/ui/components/PopupErrorScreen";
 import { PopupLoadingScreen } from "@/ui/components/PopupLoadingScreen";
 import { Button } from "@/ui/components/ui/button";
@@ -16,7 +15,9 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { AddNetworkApproval } from "./AddNetworkApproval";
 import { AddTokenApproval } from "./AddTokenApproval";
+import { ApprovalHeader } from "./ApprovalHeader";
 import { ConnectApproval } from "./ConnectApproval";
+import { Eip155SignApproval } from "./eip155/Eip155SignApproval";
 
 type PendingRequest =
   | Readonly<{ type: "approval"; key: string; origin: string; createdAt: number; approval: Approval }>
@@ -60,18 +61,6 @@ const getRequestSubtitleKey = (request: PendingRequest) => {
       return "approvalRequestTransaction" as const;
   }
 };
-
-function ApprovalHeader({ origin, subtitle }: { origin: string; subtitle: string }) {
-  return (
-    <header className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-      <SiteIcon origin={origin} className="size-7 rounded-lg border-0 bg-card text-xs" />
-      <div className="min-w-0 flex-1">
-        <OriginDisplay origin={origin} className="block text-[15px] leading-tight font-semibold text-foreground" />
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
-      </div>
-    </header>
-  );
-}
 
 function ApprovalQueueBar({
   index,
@@ -195,6 +184,19 @@ function UnlockedApprovalBody({
             rejecting={rejecting}
           />
         );
+      case "sign":
+        switch (request.approval.namespace) {
+          case "eip155":
+            return (
+              <Eip155SignApproval
+                key={request.approval.approvalId}
+                approval={request.approval}
+                onReject={onReject}
+                rejecting={rejecting}
+              />
+            );
+        }
+        break;
       default:
         break;
     }
@@ -264,10 +266,11 @@ function NotificationContent() {
   if (!currentRequest) return null;
 
   const subtitle = t(getRequestSubtitleKey(currentRequest));
+  const isUnlockedSign =
+    status === "unlocked" && currentRequest.type === "approval" && currentRequest.approval.type === "sign";
 
   return (
     <main className="flex h-full flex-col bg-background font-sans text-foreground">
-      <title>{`${subtitle} · ARX`}</title>
       {queue.length > 1 && (
         <ApprovalQueueBar
           index={currentIndex}
@@ -278,7 +281,7 @@ function NotificationContent() {
           rejectingAll={rejectAllMutation.isPending}
         />
       )}
-      <ApprovalHeader origin={currentRequest.origin} subtitle={subtitle} />
+      {!isUnlockedSign && <ApprovalHeader origin={currentRequest.origin} subtitle={subtitle} />}
       {status === "locked" ? (
         <LockedApprovalBody
           onReject={() => rejectCurrentMutation.mutate(currentRequest)}

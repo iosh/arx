@@ -24,6 +24,7 @@ import { createEip155TransferPreparer } from "../namespaces/eip155/transactions/
 import { TransactionMonitor } from "../namespaces/eip155/transactions/TransactionMonitor.js";
 import { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
+import { createGetAddressType } from "../networks/getAddressType.js";
 import { Networks } from "../networks/Networks.js";
 import type { NetworksNamespaceAdapters } from "../networks/namespaceAdapter.js";
 import { createCustomNetworkRemoval } from "../networks/removeCustomNetwork.js";
@@ -140,6 +141,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     transport: jsonRpcHttpTransport,
   });
   const eip155Rpc = createEip155Rpc({ chainJsonRpc });
+  const getAddressType = createGetAddressType({ eip155Rpc });
   const broadcastRawTransaction = createEip155RawTransactionBroadcaster({
     endpoints: networks,
     transport: jsonRpcHttpTransport,
@@ -241,6 +243,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     keyring,
     accounts,
     networks,
+    getAddressType,
     customNetworkRemoval,
     assets,
     dappConnections,

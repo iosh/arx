@@ -50,13 +50,17 @@ export {
 } from "../namespaces/eip155/chainId.js";
 export { EIP155_NAMESPACE } from "../namespaces/eip155/constants.js";
 export { Eip155InvalidChainIdError } from "../namespaces/eip155/errors.js";
-export type {
-  Eip155PersonalMessage,
-  Eip155SignRequest,
-  Eip155TypedData,
-  Eip155TypedDataField,
-  Eip155TypedDataValue,
+export type { Eip155Permit, Eip155PermitAllowance } from "../namespaces/eip155/permit.js";
+export {
+  type Eip155PersonalMessage,
+  type Eip155SignIntent,
+  type Eip155SignRequest,
+  type Eip155TypedData,
+  type Eip155TypedDataField,
+  type Eip155TypedDataValue,
+  parseEip155SignIntent,
 } from "../namespaces/eip155/signingRequest.js";
+export type { Eip155SiweMessage } from "../namespaces/eip155/siwe.js";
 export type { Eip155TransactionApprovalRequest } from "../namespaces/eip155/transactionApproval.js";
 export {
   Eip155CancellationUnavailableError,
@@ -100,6 +104,7 @@ export {
   NetworkRpcEndpointReadError,
   NetworkRpcEndpointRequiredError,
 } from "../networks/errors.js";
+export { type AddressTypeResult, type GetAddressTypeInput, InvalidAddressError } from "../networks/getAddressType.js";
 export type {
   BlockExplorer,
   ChainDefinition,

@@ -5,6 +5,7 @@ export const wallet = {
   defaultWalletName: "Wallet {{number}}",
   accountName: "Account {{number}}",
   accountUnavailable: "Account information unavailable",
+  account: "Account",
   accounts: "Accounts",
   manageAccounts: "Manage accounts",
   switchAccount: "Switch account",
@@ -343,6 +344,10 @@ export const wallet = {
   approvalRequestAddNetwork: "Requests to add a network",
   approvalRequestAddToken: "Requests to add a token",
   approvalRequestSign: "Requests your signature",
+  approvalRequestSignMessage: "Requests to sign a message",
+  approvalRequestSignIn: "Requests to sign in",
+  approvalRequestSignTypedData: "Requests to sign data",
+  approvalRequestPermit: "Requests token approval",
   approvalRequestTransaction: "Requests a transaction",
 
   connected: "Connected",
@@ -387,6 +392,46 @@ export const wallet = {
   approvalAddTokenSymbolConflict:
     "Same symbol as an existing {{symbol}}, but a different contract address. Reject unless you're sure you need this token.",
   approvalAddTokenSharedNotice: "Once added, this token will appear in the asset list for all accounts.",
+
+  approvalMessageSection: "Message",
+  approvalSignAction: "Sign",
+  approvalSignInAction: "Sign in",
+  approvalApproveAction: "Approve",
+  approvalNonReadableMessageWarning:
+    "This message isn't readable text, so the wallet can't show what it means. Only sign if you know what it's for.",
+  approvalSignInTitle: "Sign in to {{domain}}",
+  approvalSignInBlockedTitle: "Sign-in request blocked",
+  approvalSignInBlockedDescription:
+    "{{originHost}} is requesting a sign-in signature for {{targetDomain}}, which could be used to log into {{targetDomain}} with this account. This request was blocked to protect your account.",
+  approvalExpiration: "Expires",
+  approvalExpiresAt: "Until {{date}}",
+  approvalExpiresInDays: "{{days}}d · Until {{date}}",
+  approvalNoExpiration: "Never",
+  approvalAnyNetwork: "Any network",
+  approvalViewRawMessage: "View raw message",
+  approvalViewRawData: "View raw data",
+  approvalRawMessageTitle: "Raw message",
+  approvalRawDataTitle: "Raw data",
+  approvalPermitLimitCaption: "Spending limit",
+  approvalPermitUnlimited: "Unlimited {{symbol}}",
+  approvalPermitSpender: "Spender",
+  approvalSpenderPersonalWallet: "Personal wallet address",
+  approvalSpenderUnknownContract: "Unknown contract",
+  approvalSpenderUnknownAddress: "Unknown address",
+  approvalPermitUpToAmount: "up to {{amount}} {{symbol}}",
+  approvalPermitAllAmount: "all {{symbol}}",
+  approvalPermitBatchAmount: "these tokens",
+  approvalPermitUnknownContractWarning:
+    "This spender isn't a known app. Once signed, it can transfer {{scope}} from this account at any time.",
+  approvalPermitPersonalWalletWarning:
+    "This spender isn't a known app—it's a personal wallet address. Once signed, it can transfer {{scope}} from this account at any time.",
+  approvalPermitInspectFailedWarning:
+    "Couldn't verify this spender's address type. Once signed, it can transfer {{scope}} from this account at any time.",
+  approvalPermitNote:
+    "Signing doesn't cost a network fee. Once signed, the spender can transfer {{scope}} while valid without asking again.",
+  approvalPermitNoteNoExpiration:
+    "Signing doesn't cost a network fee. Once signed, the spender can transfer {{scope}} without asking again.",
+  approvalTrustSpenderAcknowledge: "I confirm this address is trustworthy",
 } as const;
 
 export type WalletMessages = { [Key in keyof typeof wallet]: string };

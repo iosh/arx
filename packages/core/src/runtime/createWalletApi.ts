@@ -4,6 +4,7 @@ import type { Assets } from "../assets/Assets.js";
 import type { DappConnections } from "../dappConnections/DappConnections.js";
 import { generateBip39Mnemonic } from "../keyring/bip39.js";
 import type { Keyring } from "../keyring/Keyring.js";
+import type { GetAddressType } from "../networks/getAddressType.js";
 import type { Networks } from "../networks/Networks.js";
 import type { CustomNetworkRemoval } from "../networks/removeCustomNetwork.js";
 import type { DappAuthorization } from "../permissions/createDappAuthorization.js";
@@ -21,6 +22,7 @@ type CreateWalletApiOptions = Readonly<{
   keyring: Keyring;
   accounts: Accounts;
   networks: Networks;
+  getAddressType: GetAddressType;
   assets: Assets;
   customNetworkRemoval: CustomNetworkRemoval;
   dappConnections: Pick<DappConnections, "listNetworkSelections" | "selectNetwork">;
@@ -40,6 +42,7 @@ export const createWalletApi = ({
   keyring,
   accounts,
   networks,
+  getAddressType,
   assets,
   customNetworkRemoval,
   dappConnections,
@@ -91,6 +94,7 @@ export const createWalletApi = ({
     list: async () => networks.list(),
     getRpcConfiguration: async (chainRef) => networks.getRpcConfiguration(chainRef),
     queryChainRef: async (input) => networks.queryChainRef(input),
+    getAddressType: async (input) => getAddressType(input),
     addCustom: async (input) => networks.addCustom(input),
     updateCustom: async (input) => networks.updateCustom(input),
     updateBlockExplorers: async (input) => networks.updateBlockExplorers(input),

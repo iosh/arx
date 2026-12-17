@@ -8,6 +8,7 @@ import type { DappNetworkSelection, DappNetworkSelectionsChanged } from "../dapp
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
 import type { ChainRef } from "../networks/chainRef.js";
+import type { AddressTypeResult, GetAddressTypeInput } from "../networks/getAddressType.js";
 import type {
   CustomNetworkInput,
   CustomNetworkUpdate,
@@ -116,6 +117,8 @@ export type WalletNetworksApi = Readonly<{
   getRpcConfiguration(chainRef: ChainRef): Promise<NetworkRpcConfiguration>;
   /** Reads the chain reference reported by this endpoint using the given namespace's RPC protocol. */
   queryChainRef(input: { namespace: Namespace; endpoint: RpcEndpoint }): Promise<ChainRef>;
+  /** Resolves an address's on-chain type (for example EOA vs. contract on EVM). */
+  getAddressType(input: GetAddressTypeInput): Promise<AddressTypeResult>;
   addCustom(input: CustomNetworkInput): Promise<void>;
   updateCustom(input: CustomNetworkUpdate): Promise<Network>;
   updateBlockExplorers(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<Network>;

@@ -3,6 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
+import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { Button } from "@/ui/components/ui/button";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
@@ -105,16 +106,7 @@ export function AddTokenApproval({
         )}
 
         <DetailCard>
-          <DetailRow label={t("network")}>
-            <span className="inline-flex items-center justify-end gap-1.5">
-              <span className="wrap-anywhere">{network?.name ?? token.chainRef}</span>
-              {network?.isTestnet && (
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  {t("testnet")}
-                </span>
-              )}
-            </span>
-          </DetailRow>
+          <DetailRow label={t("network")}>{network && <NetworkLabel network={network} />}</DetailRow>
           <DetailRow label={t("currencyDecimals")}>{token.decimals}</DetailRow>
         </DetailCard>
 

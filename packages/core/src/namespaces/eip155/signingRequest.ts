@@ -1,8 +1,11 @@
-import type { Hex } from "ox/Hex";
+import { Hex } from "ox";
 import type { AccountAddress } from "../../accounts/types.js";
+import { chainRefFromChainId, type Eip155ChainRef } from "./chainId.js";
+import { type Eip155Permit, parseEip155Permit } from "./permit.js";
+import { type Eip155SiweMessage, isSiweDomainMatch, parseSiweMessage } from "./siwe.js";
 
 export type Eip155PersonalMessage =
-  | Readonly<{ format: "hex"; value: Hex }>
+  | Readonly<{ format: "hex"; value: Hex.Hex }>
   | Readonly<{ format: "utf8"; value: string }>;
 
 export type Eip155TypedDataField = Readonly<{
@@ -36,3 +39,77 @@ export type Eip155SignPayload =
     }>;
 
 export type Eip155SignRequest = Eip155SignPayload & Readonly<{ account: AccountAddress }>;
+
+export type Eip155SignIntent =
+  | Readonly<{ type: "textMessage"; text: string }>
+  | Readonly<{ type: "binaryMessage"; hex: Hex.Hex }>
+  | Readonly<{ type: "siwe"; message: Eip155SiweMessage; domainMatches: boolean; rawMessage: string }>
+  | Readonly<{ type: "permit"; permit: Eip155Permit; typedData: Eip155TypedData }>
+  | Readonly<{ type: "typedData"; typedData: Eip155TypedData; chainRef?: Eip155ChainRef }>;
+
+// Reject C0 control characters (except tab, LF, CR) and DEL so binary payloads are never shown as readable text.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional check for unreadable ASCII control bytes
+const DISALLOWED_CONTROL_CHAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+
+const decodeUtf8 = (message: Eip155PersonalMessage): string | null => {
+  if (message.format === "utf8") return message.value;
+
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Hex.toBytes(message.value));
+  } catch {
+    return null;
+  }
+};
+
+const parseDomainChainRef = (value: Eip155TypedDataValue | undefined): Eip155ChainRef | undefined => {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  try {
+    const chainId = BigInt(value);
+    return chainId > 0n ? chainRefFromChainId(chainId) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Classifies an EIP-155 signing payload into its domain-level intent for security checks and UI rendering. */
+export const parseEip155SignIntent = ({
+  request,
+  origin,
+}: Readonly<{
+  request: Eip155SignPayload;
+  origin: string;
+}>): Eip155SignIntent => {
+  if (request.type === "personalMessage") {
+    const decoded = decodeUtf8(request.message);
+    if (decoded !== null) {
+      const siwe = parseSiweMessage(decoded);
+      if (siwe !== null) {
+        return {
+          type: "siwe",
+          message: siwe,
+          domainMatches: isSiweDomainMatch(siwe.domain, origin),
+          rawMessage: decoded,
+        };
+      }
+
+      if (!DISALLOWED_CONTROL_CHAR.test(decoded)) {
+        return { type: "textMessage", text: decoded };
+      }
+    }
+
+    const hex = request.message.format === "hex" ? request.message.value : Hex.fromString(request.message.value);
+    return { type: "binaryMessage", hex };
+  }
+
+  const chainRef = parseDomainChainRef(request.typedData.domain.chainId);
+  const permit = parseEip155Permit(request.typedData, chainRef);
+  if (permit !== null) {
+    return { type: "permit", permit, typedData: request.typedData };
+  }
+
+  return {
+    type: "typedData",
+    typedData: request.typedData,
+    ...(chainRef !== undefined ? { chainRef } : {}),
+  };
+};

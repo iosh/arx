@@ -7,6 +7,7 @@ import {
 } from "@arx/core/wallet";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { Button } from "@/ui/components/ui/button";
@@ -15,7 +16,6 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetwork } from "@/ui/wallet/networks/useNetworks";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { RawDataSheet } from "../RawDataSheet";
-import { SignerAccountRow } from "../SignerAccountRow";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
 
@@ -208,7 +208,7 @@ export function TypedDataApproval({
               network && <NetworkLabel network={network} />
             )}
           </DetailRow>
-          <SignerAccountRow
+          <AccountRow
             accountId={approval.accountId}
             account={approval.request.account}
             namespace={approval.namespace}

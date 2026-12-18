@@ -1,6 +1,6 @@
 import {
+  type Account,
   type AccountGroupId,
-  type AccountId,
   type Eip155FeeInput,
   formatDisplayAddress,
   type PreparedTransaction,
@@ -10,18 +10,20 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { ChevronRight, XCircle } from "lucide-react";
+import { XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { FeeSheet } from "@/ui/components/fees/FeeSheet";
-import { formatFeeLevelLabel } from "@/ui/components/fees/formatFeeLevelLabel";
+import { NetworkFeeRow } from "@/ui/components/fees/NetworkFeeRow";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
+import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
+import { TotalCostRow, TransferSummaryCard } from "@/ui/components/transactions/TransferSummaryCard";
 import { Alert, AlertDescription } from "@/ui/components/ui/alert";
 import { Button } from "@/ui/components/ui/button";
-import { getNamespaceUi } from "@/ui/namespaces";
 import { formatBaseUnits } from "@/ui/utils/units";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -30,24 +32,20 @@ import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function ReviewStep({
   accountGroupId,
-  accountId,
-  accountName,
+  account,
   asset,
   to,
   amountInput,
   selectedFee,
-  subtitle,
   onBack,
   onSelectFee,
 }: Readonly<{
   accountGroupId: AccountGroupId;
-  accountId: AccountId;
-  accountName: string;
+  account: Account;
   asset: ResolvedAsset;
   to: string;
   amountInput: TransferAmountInput;
   selectedFee: Eip155FeeInput | undefined;
-  subtitle: string;
   onBack: () => void;
   onSelectFee: (fee: Eip155FeeInput) => void;
 }>) {
@@ -56,7 +54,6 @@ export function ReviewStep({
   const { client: wallet } = useWallet();
   const { assetId, network } = asset;
   const isToken = asset.token !== undefined;
-  const { GroupedAddress } = getNamespaceUi(network.namespace);
   const { symbol: assetSymbol, decimals: assetDecimals } = asset.metadata;
   const { symbol: feeSymbol, decimals: feeDecimals } = network.nativeCurrency;
 
@@ -68,7 +65,7 @@ export function ReviewStep({
   const quoteQuery = useQuery(
     transferQuoteQueryOptions(wallet, {
       namespace: network.namespace,
-      accountId,
+      accountId: account.accountId,
       assetId,
       to,
       amount: amountInput,
@@ -117,22 +114,17 @@ export function ReviewStep({
 
   const sendAmount = resolveSendAmount(quote, amountInput, isToken);
 
-  const feeSelected = quote?.fee.selected;
-  const feeLabel = feeSelected
-    ? feeSelected.type === "level"
-      ? formatFeeLevelLabel(feeSelected.level, t)
-      : t("feeCustom")
-    : null;
-
   const nativeTotalCost =
     !isToken && readyQuote !== null
       ? (BigInt(readyQuote.sendAmount) + BigInt(readyQuote.fee.selected.estimatedFee)).toString()
       : null;
 
+  const sendAmountText = sendAmount !== null ? `${formatBaseUnits(sendAmount, assetDecimals)} ${assetSymbol}` : null;
+
   return (
     <>
       <title>{`${t("reviewSend")} · ARX`}</title>
-      <PageHeader title={t("reviewSend")} subtitle={subtitle} onBack={onBack} />
+      <PageHeader title={t("reviewSend")} onBack={onBack} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
@@ -178,7 +170,7 @@ export function ReviewStep({
                       {" "}
                       <Link
                         to="/wallet/receive/$accountGroupId/$accountId"
-                        params={{ accountGroupId, accountId }}
+                        params={{ accountGroupId, accountId: account.accountId }}
                         search={{ chainRef: network.chainRef }}
                         className="font-medium text-brand hover:underline"
                       >
@@ -191,96 +183,49 @@ export function ReviewStep({
             </Alert>
           ))}
 
-          <section
-            aria-label={t("send")}
-            className="flex shrink-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]"
-          >
-            <div className="flex flex-col gap-1">
-              <p className="text-xs text-muted-foreground">{t("send")}</p>
-              {sendAmount !== null ? (
-                <p dir="ltr" className="text-3xl leading-10 font-semibold wrap-anywhere">
-                  {formatBaseUnits(sendAmount, assetDecimals)} {assetSymbol}
-                </p>
-              ) : isQuoting ? (
-                <span
-                  aria-hidden="true"
-                  className="h-9 w-36 animate-pulse rounded bg-muted motion-reduce:animate-none"
-                />
-              ) : (
-                <p className="text-3xl leading-10 font-semibold">—</p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-              <p className="text-xs text-muted-foreground">{t("recipientAddress")}</p>
-              <div dir="ltr">
-                <GroupedAddress address={displayRecipient} />
-              </div>
-            </div>
-          </section>
+          <TransferSummaryCard
+            namespace={network.namespace}
+            amountText={sendAmountText}
+            loading={isQuoting}
+            displayRecipient={displayRecipient}
+          />
 
           <DetailCard>
-            <DetailRow label={t("network")}>
-              <span className="flex items-center justify-end gap-1.5">
-                <span className="truncate">{getNetworkLabel(network)}</span>
-                {network.isTestnet && (
-                  <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
-                    {t("testnet")}
-                  </span>
-                )}
-              </span>
-            </DetailRow>
-
-            <DetailRow label={t("sendingAccount")}>
-              <span className="block truncate">{accountName}</span>
-            </DetailRow>
-
-            <div className="py-2">
-              <button
-                type="button"
-                disabled={!quote || isQuoting || submitMutation.isPending}
-                onClick={() => setFeeSheetOpen(true)}
-                className="flex w-full items-center justify-between gap-4 rounded-xl py-1 text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-              >
-                <span className="shrink-0 text-muted-foreground">{t("networkFee")}</span>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="min-w-0 text-right">
-                    {feeSelected ? (
-                      <>
-                        <span dir="ltr" className="block font-medium wrap-anywhere">
-                          {formatBaseUnits(feeSelected.estimatedFee, feeDecimals)} {feeSymbol}
-                        </span>
-                        {feeLabel && <span className="block text-xs text-muted-foreground">{feeLabel}</span>}
-                      </>
-                    ) : isQuoting ? (
-                      <span className="block text-xs text-muted-foreground">{t("calculatingFee")}</span>
-                    ) : (
-                      <span className="block">—</span>
-                    )}
-                  </span>
-                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                </span>
-              </button>
-            </div>
+            <NetworkFeeRow
+              feeQuote={quote?.fee}
+              isQuoting={isQuoting}
+              feeSymbol={feeSymbol}
+              feeDecimals={feeDecimals}
+              disabled={!quote || isQuoting || submitMutation.isPending}
+              onClick={() => setFeeSheetOpen(true)}
+            />
 
             {readyQuote !== null && (
-              <DetailRow label={t("totalCost")} align="start">
-                {nativeTotalCost !== null ? (
-                  <span dir="ltr" className="font-semibold wrap-anywhere">
-                    {formatBaseUnits(nativeTotalCost, feeDecimals)} {feeSymbol}
-                  </span>
-                ) : (
-                  <span dir="ltr" className="block wrap-anywhere">
-                    <span className="block font-semibold">
-                      {formatBaseUnits(readyQuote.sendAmount, assetDecimals)} {assetSymbol}
-                    </span>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      + {formatBaseUnits(readyQuote.fee.selected.estimatedFee, feeDecimals)} {feeSymbol}
-                    </span>
-                  </span>
-                )}
-              </DetailRow>
+              <TotalCostRow
+                assetAmountText={
+                  nativeTotalCost === null
+                    ? `${formatBaseUnits(readyQuote.sendAmount, assetDecimals)} ${assetSymbol}`
+                    : undefined
+                }
+                nativeTotalAmount={nativeTotalCost ?? undefined}
+                feeEstimated={readyQuote.fee.selected.estimatedFee}
+                feeSymbol={feeSymbol}
+                feeDecimals={feeDecimals}
+              />
             )}
+
+            <DetailRow label={t("network")}>
+              <NetworkLabel network={network} />
+            </DetailRow>
+
+            <AccountRow
+              accountId={account.accountId}
+              account={{
+                canonicalAddress: account.defaultAddress,
+                displayAddress: formatDisplayAddress({ namespace: network.namespace, address: account.defaultAddress }),
+              }}
+              namespace={network.namespace}
+            />
           </DetailCard>
         </div>
 

@@ -2,15 +2,19 @@ import { Value } from "ox";
 
 const UNSIGNED_DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 
-export function parseDecimalToBaseUnits(raw: string, decimals: number): string | null {
+export type ParsedDecimal =
+  | Readonly<{ value: bigint; error: null }>
+  | Readonly<{ value: null; error: "empty" | "invalid" | "too_many_decimals" }>;
+
+export function parseDecimal(raw: string, decimals: number): ParsedDecimal {
   const trimmed = raw.trim();
-  if (!trimmed || !UNSIGNED_DECIMAL.test(trimmed)) return null;
+  if (!trimmed) return { value: null, error: "empty" };
+  if (!UNSIGNED_DECIMAL.test(trimmed)) return { value: null, error: "invalid" };
 
-  const [wholePart = "0", fractionalPart = ""] = trimmed.split(".");
-  if (fractionalPart.length > decimals) return null;
+  const fractional = trimmed.split(".")[1] ?? "";
+  if (fractional.length > decimals) return { value: null, error: "too_many_decimals" };
 
-  const combined = `${wholePart}${fractionalPart.padEnd(decimals, "0")}`.replace(/^0+(?=\d)/, "");
-  return combined || "0";
+  return { value: Value.from(trimmed, decimals), error: null };
 }
 
 export function formatBaseUnits(value: string, decimals: number): string {

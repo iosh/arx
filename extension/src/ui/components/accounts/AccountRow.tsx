@@ -1,18 +1,19 @@
 import type { AccountAddress, AccountId, Namespace } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
+
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { DetailRow } from "@/ui/components/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
 
-export function SignerAccountRow({
+export function AccountRow({
   accountId,
   account,
   namespace,
 }: Readonly<{
   accountId: AccountId;
-  account: AccountAddress;
+  account: Pick<AccountAddress, "canonicalAddress" | "displayAddress">;
   namespace: Namespace;
 }>) {
   const { t } = useTranslation("wallet");

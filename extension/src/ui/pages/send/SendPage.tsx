@@ -72,7 +72,6 @@ export function SendPage({
       key={accountGroup.accountGroupId}
       accountGroup={accountGroup}
       defaultAccount={defaultAccount}
-      accountName={accountName}
       accountContext={accountContext}
       networks={networksQuery.data}
       tokens={tokensQuery.data}
@@ -85,7 +84,6 @@ export function SendPage({
 function SendFlow({
   accountGroup,
   defaultAccount,
-  accountName,
   accountContext,
   networks,
   tokens,
@@ -94,7 +92,6 @@ function SendFlow({
 }: Readonly<{
   accountGroup: AccountGroup;
   defaultAccount: Account;
-  accountName: string;
   accountContext: string;
   networks: readonly Network[];
   tokens: readonly Token[];
@@ -195,13 +192,11 @@ function SendFlow({
         <main className="flex h-full flex-col font-sans">
           <ReviewStep
             accountGroupId={accountGroup.accountGroupId}
-            accountId={account.accountId}
-            accountName={accountName}
+            account={account}
             asset={asset}
             to={draft.to}
             amountInput={amountInput}
             selectedFee={draft.fee}
-            subtitle={subtitle}
             onBack={() => setStep("amount")}
             onSelectFee={(fee) => setDraft((current) => ({ ...current, fee }))}
           />

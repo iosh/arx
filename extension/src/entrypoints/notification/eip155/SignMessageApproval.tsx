@@ -1,11 +1,11 @@
 import type { Approval } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
+import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { DetailCard } from "@/ui/components/DetailCard";
 import { Button } from "@/ui/components/ui/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { ApprovalMessage } from "../ApprovalMessage";
-import { SignerAccountRow } from "../SignerAccountRow";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
 
@@ -58,7 +58,7 @@ export function SignMessageApproval({
         )}
 
         <DetailCard>
-          <SignerAccountRow
+          <AccountRow
             accountId={approval.accountId}
             account={approval.request.account}
             namespace={approval.namespace}

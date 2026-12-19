@@ -262,7 +262,6 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
       const scope = parseDappConnectionScope(inputScope);
       const { chainRef } = dappConnections.getConnectionState(scope);
       return routeDappRequest({
-        namespace: scope.namespace,
         namespaceRequests: dappNamespaces[scope.namespace],
         chainJsonRpc,
         request: {

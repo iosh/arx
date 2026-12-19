@@ -45,9 +45,9 @@ type ParsedRequestArguments = Readonly<{
 const REQUEST_ARGUMENTS_SCHEMA = z.pipe(
   z.object({
     method: z.string().check(z.minLength(1)),
-    params: z.optional(z.union([z.array(z.json()), z.record(z.string(), z.json())])),
+    params: z.optional(z.nullable(z.union([z.array(z.json()), z.record(z.string(), z.json())]))),
   }),
-  z.transform(({ method, params }) => (params === undefined ? { method } : { method, params })),
+  z.transform(({ method, params }) => (params === undefined || params === null ? { method } : { method, params })),
 );
 
 const parseRequestArguments = (input: unknown): ParsedRequestArguments | null => {

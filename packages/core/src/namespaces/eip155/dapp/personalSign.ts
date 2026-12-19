@@ -5,10 +5,11 @@ import type { Eip155PersonalMessage } from "../signingRequest.js";
 import { addHexPrefix } from "./hexPrefix.js";
 
 const decodePersonalMessage = (value: string, method: string): Eip155PersonalMessage => {
-  const hex = value.replace(/^(?:0x)?/i, "0x");
-
-  if (value.length > 0 && Hex.validate(hex, { strict: true })) {
-    if (hex.length % 2 !== 0) throw invalidDappParams(method, "message must contain complete hexadecimal bytes.");
+  if (value.startsWith("0x") || value.startsWith("0X")) {
+    const hex = `0x${value.slice(2).toLowerCase()}` as Hex.Hex;
+    if (!Hex.validate(hex, { strict: true, even: true })) {
+      throw invalidDappParams(method, "message must contain complete hexadecimal bytes.");
+    }
     return { format: "hex", value: hex };
   }
 

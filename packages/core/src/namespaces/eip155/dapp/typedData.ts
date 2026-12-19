@@ -1,4 +1,4 @@
-import { Hex, Solidity, TypedData } from "ox";
+import { type Address, Hex, Solidity, TypedData } from "ox";
 import { z } from "zod";
 import { invalidDappParams, invalidDappParamsFromZod } from "../../../dappConnections/defineDappMethod.js";
 import { RpcInvalidParamsError } from "../../../dappConnections/errors.js";
@@ -37,21 +37,56 @@ function decodeTypedData(value: unknown, method: string) {
   if (!parsed.success) throw invalidDappParamsFromZod(method, parsed.error, "typedData");
 
   try {
-    const signedData = projectTypedDataForSigning(parsed.data, method);
-    const domainChainId = decodeDomainChainId(signedData.domain.chainId, method);
+    const projected = projectTypedDataForSigning(parsed.data, method);
+    const domainFields = projected.types.EIP712Domain ?? [];
+    const domainChainId = hasIntegerDomainField(domainFields, "chainId")
+      ? decodeDomainChainId(projected.domain.chainId, method)
+      : undefined;
+    const verifyingContract = decodeDomainVerifyingContract(projected.domain.verifyingContract, domainFields);
+    const signedData = normalizeDomainForSigning(projected, verifyingContract);
 
     const digest = TypedData.getSignPayload({
       ...signedData,
-      domain: domainForSigning(signedData.domain, domainChainId),
+      domain: domainChainId === undefined ? signedData.domain : { ...signedData.domain, chainId: domainChainId },
     });
 
     // Approval data crosses a JSON channel; signing uses bigint, while display uses decimal text.
     const typedData = withDecimalChainId(signedData, domainChainId);
-    return { typedData, domainChainId, digest };
+    return { typedData, domainChainId, verifyingContract, digest };
   } catch (error) {
     if (error instanceof RpcInvalidParamsError) throw error;
     throw invalidTypedData(method);
   }
+}
+
+function hasIntegerDomainField(domainFields: readonly Eip155TypedDataField[], name: string): boolean {
+  const field = domainFields.find((entry) => entry.name === name);
+  return field !== undefined && Solidity.integerRegex.test(field.type);
+}
+
+function decodeDomainVerifyingContract(
+  value: Eip155TypedDataValue | undefined,
+  domainFields: readonly Eip155TypedDataField[],
+): Address.Address | undefined {
+  const isAddressField = domainFields.some((entry) => entry.name === "verifyingContract" && entry.type === "address");
+  if (!isAddressField || typeof value !== "string") return undefined;
+  return parseAddress(value) ?? undefined;
+}
+
+function normalizeDomainForSigning(
+  typedData: Eip155TypedData,
+  verifyingContract: Address.Address | undefined,
+): Eip155TypedData {
+  const raw = typedData.domain.verifyingContract;
+  if (verifyingContract === undefined || typeof raw !== "string" || !raw.startsWith("0X")) return typedData;
+
+  return {
+    ...typedData,
+    domain: {
+      ...typedData.domain,
+      verifyingContract: `0x${raw.slice(2)}`,
+    },
+  };
 }
 
 function parseTypedDataJson(value: unknown, method: string): unknown {
@@ -76,7 +111,8 @@ function decodeDomainChainId(value: Eip155TypedDataValue | undefined, method: st
     throw invalidDappParams(method, "domain.chainId must be a non-negative integer.");
   }
 
-  if (value !== "0x" && Hex.validate(value, { strict: true })) return BigInt(value);
+  const normalizedHex = value.startsWith("0X") ? `0x${value.slice(2)}` : value;
+  if (normalizedHex !== "0x" && Hex.validate(normalizedHex, { strict: true })) return BigInt(normalizedHex);
 
   const decimalChainId = parseDecimalChainId(value);
   if (decimalChainId !== undefined) return decimalChainId;
@@ -103,13 +139,6 @@ function withDecimalChainId(typedData: Eip155TypedData, chainId: bigint | undefi
       chainId: `${chainId}`,
     },
   };
-}
-
-function domainForSigning(
-  domain: Eip155TypedData["domain"],
-  chainId: bigint | undefined,
-): Readonly<Record<string, unknown>> {
-  return chainId === undefined ? domain : { ...domain, chainId };
 }
 
 const isTypedDataRecord = (value: Eip155TypedDataValue): value is Readonly<Record<string, Eip155TypedDataValue>> =>
@@ -143,9 +172,11 @@ function projectTypedDataForSigning(typedData: Eip155TypedData, method: string):
     values: Readonly<Record<string, Eip155TypedDataValue>>,
     fields: readonly Eip155TypedDataField[],
   ): Readonly<Record<string, Eip155TypedDataValue>> {
+    const seen = new Set<string>();
     return Object.fromEntries(
       fields.map((field) => {
-        if (!Object.hasOwn(values, field.name)) throw invalidTypedData(method);
+        if (seen.has(field.name) || !Object.hasOwn(values, field.name)) throw invalidTypedData(method);
+        seen.add(field.name);
         return [field.name, projectValue(values[field.name] as Eip155TypedDataValue, field.type)];
       }),
     );

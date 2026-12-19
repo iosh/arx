@@ -42,7 +42,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(
       runtime.dappConnections.request({ scope, method: "wallet_sendCalls", params: [] }),
     ).rejects.toMatchObject({
-      code: "global.rpc.method_not_found",
+      code: "global.rpc.unsupported_method",
     });
     expect(fetch).not.toHaveBeenCalled();
   });

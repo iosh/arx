@@ -24,12 +24,17 @@ type CreateEip155DappNetworkHandlersOptions = Readonly<{
   requestApproval: DappAuthorization["requestApproval"];
 }>;
 
-const CHAIN_ID_PARAMS_SCHEMA = z.tuple([z.object({ chainId: chainIdParam })], "Expected a single parameter object.");
+const SWITCH_CHAIN_PARAMS_SCHEMA = z.tuple(
+  [z.strictObject({ chainId: chainIdParam })],
+  "Expected a single parameter object.",
+);
+const ADD_CHAIN_ID_PARAMS_SCHEMA = z.tuple(
+  [z.object({ chainId: chainIdParam })],
+  "Expected a single parameter object.",
+);
 
-const decodeChainRef = (params: unknown): Eip155ChainRef => {
-  const [{ chainId }] = CHAIN_ID_PARAMS_SCHEMA.parse(params);
-  return chainRefFromChainId(chainId);
-};
+const decodeChainRef = (params: unknown, schema: z.ZodType<[{ chainId: bigint }]>): Eip155ChainRef =>
+  chainRefFromChainId(schema.parse(params)[0].chainId);
 
 const unrecognizedChain = (chainRef: Eip155ChainRef): RpcUnrecognizedChainError =>
   new RpcUnrecognizedChainError({
@@ -65,7 +70,7 @@ export const createEip155DappNetworkHandlers = (
       execute: async ({ chainRef }) => `0x${chainIdFromChainRef(chainRef).toString(16)}`,
     }),
     switchEthereumChain: defineDappMethod({
-      decode: decodeChainRef,
+      decode: (params) => decodeChainRef(params, SWITCH_CHAIN_PARAMS_SCHEMA),
       execute: async ({ origin, chainRef, params: targetChainRef }) => {
         const target = options.networks.get(targetChainRef);
         if (!target) throw unrecognizedChain(targetChainRef);
@@ -74,7 +79,7 @@ export const createEip155DappNetworkHandlers = (
     }),
     addEthereumChain: defineDappMethod({
       decode: (params) => {
-        const chainRef = decodeChainRef(params);
+        const chainRef = decodeChainRef(params, ADD_CHAIN_ID_PARAMS_SCHEMA);
         const installedNetwork = options.networks.get(chainRef);
         if (installedNetwork) return { installedNetwork };
         return { newNetwork: decodeNewEthereumChain(chainRef, params) };

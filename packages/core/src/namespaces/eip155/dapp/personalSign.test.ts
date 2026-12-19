@@ -11,7 +11,7 @@ it("preserves personal-sign bytes and reversed parameter order", () => {
       message: { format: "utf8", value: "hello" },
       digest: "0x50b2c43fd39106bafbba0da34fc430e1f91e3c96ea2acee2bc34119f92b37750",
     },
-    ...["0x1234", "0X1234", "1234"].map((input) => ({
+    ...["0x1234", "0X1234"].map((input) => ({
       input,
       message: { format: "hex", value: "0x1234" },
       digest: "0x456d81ecedeaa272a18e100870c4def2ef78a70e3e077ba40e0a92114b5865c5",
@@ -28,10 +28,14 @@ it("preserves personal-sign bytes and reversed parameter order", () => {
     }
   }
 
-  const messageBytes = "1111111111111111111111111111111111111111";
+  const messageBytes = "11".repeat(32);
   expect(decodePersonalSignParams([inputAddress, `0X${messageBytes}`], "personal_sign")).toEqual({
     address,
     message: { format: "hex", value: `0x${messageBytes}` },
+  });
+  expect(decodePersonalSignParams(["1234", `0X${inputAddress}`], "personal_sign")).toEqual({
+    address,
+    message: { format: "utf8", value: "1234" },
   });
 
   expect(() => decodePersonalSignParams(["hello", ` ${address} `], "personal_sign")).toThrow(

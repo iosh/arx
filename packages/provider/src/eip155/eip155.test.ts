@@ -216,9 +216,12 @@ describe("EIP-155 provider", () => {
       type: "failure",
       namespace: "eip155",
       id: 1,
-      error: { kind: "method_not_found", message: "Method not found." },
+      error: { kind: "unsupported_method", message: 'Method "wallet_sendCalls" is not supported.' },
     });
-    await expect(missing).resolves.toMatchObject({ code: -32601, message: "Method not found." });
+    await expect(missing).resolves.toMatchObject({
+      code: 4200,
+      message: 'Method "wallet_sendCalls" is not supported.',
+    });
 
     const jsonRpcFailure = provider.request({ method: "eth_call", params: [] }).catch((error: unknown) => error);
     transport.receive({

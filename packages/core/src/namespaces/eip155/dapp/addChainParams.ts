@@ -2,16 +2,22 @@ import { z } from "zod";
 import type { CustomNetworkInput, NonEmptyRpcEndpoints } from "../../../networks/types.js";
 import type { Eip155ChainRef } from "../chainId.js";
 
-const trimmed = () =>
-  z
-    .string()
-    .min(1)
-    .refine((value) => value.trim() === value, { message: "Value must not include leading or trailing whitespace" });
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-const httpsOrLoopbackHttpUrl = z.union(
-  [z.url({ protocol: /^https$/ }), z.url({ protocol: /^http$/, hostname: /^(localhost|127\.0\.0\.1|\[::1\])$/ })],
-  "Expected an HTTPS URL or a loopback HTTP URL.",
-);
+const nonEmptyTrimmed = () => z.string().trim().min(1, "Value must not be empty.");
+
+const isAllowedEndpointUrl = (value: string): boolean => {
+  if (value.includes("\\")) return false;
+  try {
+    const url = new URL(value);
+    if (url.username !== "" || url.password !== "") return false;
+    return url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname));
+  } catch {
+    return false;
+  }
+};
+
+const httpsOrLoopbackHttpUrl = z.string().refine(isAllowedEndpointUrl, "Expected an HTTPS URL or a loopback HTTP URL.");
 
 const rpcUrls = z.array(z.unknown()).transform((candidates, ctx): NonEmptyRpcEndpoints => {
   for (const candidate of candidates) {
@@ -24,15 +30,17 @@ const rpcUrls = z.array(z.unknown()).transform((candidates, ctx): NonEmptyRpcEnd
 });
 
 const NEW_ETHEREUM_CHAIN_PARAMS_SCHEMA = z.tuple([
-  z.object({
-    chainName: trimmed().transform((name) => name.slice(0, 100).trimEnd()),
+  z.strictObject({
+    chainId: z.string().optional(),
+    chainName: nonEmptyTrimmed().transform((name) => name.slice(0, 100).trimEnd()),
     nativeCurrency: z.object({
-      name: trimmed(),
-      symbol: trimmed().max(6),
+      name: nonEmptyTrimmed(),
+      symbol: nonEmptyTrimmed().max(6),
       decimals: z.literal(18),
     }),
     rpcUrls,
     blockExplorerUrls: z.array(z.unknown()).nullish(),
+    iconUrls: z.unknown().optional(),
   }),
 ]);
 

@@ -1,11 +1,12 @@
 import { type Address, Hex, Signature } from "ox";
-import { defineDappMethod } from "../../../dappConnections/defineDappMethod.js";
-import { RpcInvalidParamsError, RpcUnauthorizedError } from "../../../dappConnections/errors.js";
+import { defineDappMethod, invalidDappParams } from "../../../dappConnections/defineDappMethod.js";
+import { RpcUnauthorizedError } from "../../../dappConnections/errors.js";
 import type { DappRequestMethod } from "../../../dappConnections/requestTypes.js";
 import type { ChainRef } from "../../../networks/chainRef.js";
 import type { DappAuthorization } from "../../../permissions/createDappAuthorization.js";
 import { isAccountSigningUnavailableError } from "../../../wallet/accountKeys.js";
 import type { Eip155AccountSigning } from "../accountSigning.js";
+import { accountIdFromAddress } from "../accounts.js";
 import { chainIdFromChainRef } from "../chainId.js";
 import { EIP155_NAMESPACE } from "../constants.js";
 import { type Eip155SignPayload, type Eip155SignRequest, parseEip155SignIntent } from "../signingRequest.js";
@@ -46,9 +47,7 @@ export const createEip155DappSigningHandlers = (
 
     const intent = parseEip155SignIntent({ request: input.payload, origin: input.origin });
     if (intent.type === "siwe" && !intent.domainMatches) {
-      throw new RpcInvalidParamsError({
-        message: "personal_sign: SIWE domain does not match request origin.",
-      });
+      throw invalidDappParams("personal_sign", "SIWE domain does not match request origin.");
     }
 
     try {
@@ -83,9 +82,14 @@ export const createEip155DappSigningHandlers = (
       decode: decodeSignTypedDataV4Params,
       execute: ({ origin, chainRef, params }) => {
         if (params.domainChainId !== undefined && params.domainChainId !== chainIdFromChainRef(chainRef)) {
-          throw new RpcInvalidParamsError({
-            message: "eth_signTypedData_v4: domain.chainId must match the active chain.",
-          });
+          throw invalidDappParams("eth_signTypedData_v4", "domain.chainId must match the active chain.");
+        }
+
+        if (
+          params.verifyingContract !== undefined &&
+          options.accounts.getAccount(accountIdFromAddress(params.verifyingContract)) !== null
+        ) {
+          throw invalidDappParams("eth_signTypedData_v4", "domain.verifyingContract cannot be an internal account.");
         }
 
         return approveAndSign({

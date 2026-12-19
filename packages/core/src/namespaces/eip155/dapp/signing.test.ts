@@ -101,6 +101,38 @@ it("approves only signed typed-data fields and rejects inconsistent request data
   await expect(request([ADDRESS, { ...typedData, types: withoutDomainTypes }])).rejects.toMatchObject({
     code: "global.rpc.invalid_params",
   });
+  // Reject duplicate struct field names and internal accounts as verifyingContract.
+  await expect(
+    request([
+      ADDRESS,
+      {
+        ...typedData,
+        types: {
+          ...typedData.types,
+          Details: [
+            { name: "contents", type: "string" },
+            { name: "contents", type: "string" },
+          ],
+        },
+      },
+    ]),
+  ).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
+  await expect(
+    request([
+      ADDRESS,
+      {
+        ...typedData,
+        types: {
+          ...typedData.types,
+          EIP712Domain: [
+            { name: "chainId", type: "uint256" },
+            { name: "verifyingContract", type: "address" },
+          ],
+        },
+        domain: { chainId: `0x${chainId.toString(16)}`, verifyingContract: ADDRESS },
+      },
+    ]),
+  ).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
   expect(approvals.list()).toEqual([]);
 
   const emptyDomainTypes = { ...typedData.types, EIP712Domain: [] };

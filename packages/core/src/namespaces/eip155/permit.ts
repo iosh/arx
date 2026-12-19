@@ -27,6 +27,8 @@ export type Eip155Permit = Readonly<{
   allowances: readonly [Eip155PermitAllowance, ...Eip155PermitAllowance[]];
 }>;
 
+const UNSIGNED_INTEGER_PATTERN = /^(?:[0-9]+|0x[0-9a-f]+)$/i;
+
 const addressSchema = z.string().transform((value, ctx) => {
   const canonical = parseAddress(value);
   if (canonical === null) {
@@ -36,16 +38,9 @@ const addressSchema = z.string().transform((value, ctx) => {
   return { canonical, display: formatEip155DisplayAddress(canonical) };
 });
 
-const uintSchema = z.union([z.number().int().nonnegative().safe(), z.string().min(1)]).transform((value, ctx) => {
-  try {
-    const parsed = BigInt(value);
-    if (parsed >= 0n) return parsed;
-  } catch {
-    // Handled below via ctx.addIssue.
-  }
-  ctx.addIssue({ code: "custom", message: "Invalid unsigned integer" });
-  return z.NEVER;
-});
+const uintSchema = z
+  .union([z.int().nonnegative(), z.string().regex(UNSIGNED_INTEGER_PATTERN)])
+  .transform((value) => BigInt(value));
 
 const erc2612PermitSchema = z.object({
   domain: z.object({ verifyingContract: addressSchema }),

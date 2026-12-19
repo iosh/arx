@@ -23,7 +23,7 @@ type CreateEip155DappAccountHandlersOptions = Readonly<{
 
 const EIP155_ACCOUNT_PERMISSION_PARAMS_SCHEMA = z.tuple([
   z.strictObject({
-    eth_accounts: z.strictObject({}),
+    eth_accounts: z.record(z.string(), z.unknown()),
   }),
 ]);
 

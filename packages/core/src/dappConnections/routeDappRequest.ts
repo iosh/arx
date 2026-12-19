@@ -1,32 +1,29 @@
 import { isApprovalDecisionError } from "../approvals/errors.js";
 import type { ChainJsonRpc } from "../chainJsonRpc/ChainJsonRpc.js";
 import { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
-import type { Namespace } from "../namespaces/types.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
 import {
   RpcChainUnavailableError,
   RpcJsonRpcResponseError,
-  RpcMethodNotFoundError,
+  RpcUnsupportedMethodError,
   RpcUserRejectedRequestError,
 } from "./errors.js";
 
 import type { DappNamespace, DappRequest } from "./requestTypes.js";
 
 export const routeDappRequest = async ({
-  namespace,
   namespaceRequests,
   chainJsonRpc,
   request,
 }: Readonly<{
-  namespace: Namespace;
   namespaceRequests: Pick<DappNamespace, "namespaceMethods" | "nodeReadMethods">;
   chainJsonRpc: ChainJsonRpc;
   request: DappRequest;
 }>): Promise<unknown> => {
   const namespaceMethod = namespaceRequests.namespaceMethods.get(request.method);
   if (!namespaceMethod && !namespaceRequests.nodeReadMethods.has(request.method)) {
-    throw new RpcMethodNotFoundError({
-      message: `Method "${request.method}" does not exist for namespace "${namespace}".`,
+    throw new RpcUnsupportedMethodError({
+      message: `Method "${request.method}" is not supported.`,
     });
   }
 

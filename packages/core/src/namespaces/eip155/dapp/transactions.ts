@@ -13,6 +13,7 @@ import type { DappRequestMethod } from "../../../dappConnections/requestTypes.js
 import type { DappAuthorization } from "../../../permissions/createDappAuthorization.js";
 import type { Transactions } from "../../../transactions/Transactions.js";
 import type { TransactionSubmission } from "../../../transactions/types.js";
+import { accountIdFromAddress } from "../accounts.js";
 import type { BroadcastEip155RawTransaction } from "../broadcastRawTransaction.js";
 import { chainIdFromChainRef } from "../chainId.js";
 import { EIP155_NAMESPACE } from "../constants.js";
@@ -41,6 +42,14 @@ export const createEip155DappTransactionHandlers = ({
 
       const authorization = { origin, chainRef, address: params.from };
       const account = getAuthorizedAccount({ accounts, permissions }, authorization);
+
+      const { to, data } = params.transaction;
+      if (to && data && data !== "0x" && accounts.getAccount(accountIdFromAddress(to)) !== null) {
+        throw invalidDappParams(
+          "eth_sendTransaction",
+          "External transactions to internal accounts cannot include data.",
+        );
+      }
 
       const preparedTransaction = await requestApproval({
         type: "sendTransaction",

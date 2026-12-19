@@ -55,7 +55,6 @@ const createHarness = () => {
   };
   const request = (params: JsonRpcParams) =>
     routeDappRequest({
-      namespace: "eip155",
       namespaceRequests,
       chainJsonRpc,
       request: {
@@ -94,11 +93,15 @@ describe("EIP-155 dapp transactions", () => {
   it("decodes transaction types and ignores a dapp nonce", () => {
     const cases = [
       {
-        request: { from: ADDRESS },
-        expected: { type: "auto" },
+        request: { from: ADDRESS, to: RECIPIENT, gasLimit: "0x005208", extraField: "ignored" },
+        expected: { type: "auto", to: RECIPIENT, gas: "0x5208" },
       },
       {
-        request: { from: ADDRESS, accessList: [] },
+        request: { from: ADDRESS, to: "", data: "0x60806040" },
+        expected: { type: "auto", to: null, data: "0x60806040" },
+      },
+      {
+        request: { from: ADDRESS, to: RECIPIENT, accessList: [] },
         expected: { type: "eip2930", accessList: [] },
       },
       {
@@ -168,10 +171,12 @@ describe("EIP-155 dapp transactions", () => {
     const harness = createHarness();
     const invalidRequests = [
       { ...legacyRequest, chainId: "0x2" },
-      { ...legacyRequest, value: "0x01" },
+      { ...legacyRequest, gas: "0x0" },
       { ...legacyRequest, maxFeePerGas: "0x2" },
       { ...legacyRequest, type: "0x3" },
       { ...legacyRequest, from: ADDRESS.slice(2) },
+      { from: ADDRESS },
+      { from: ADDRESS, to: ADDRESS, data: "0x1234" },
     ];
 
     for (const request of invalidRequests) {

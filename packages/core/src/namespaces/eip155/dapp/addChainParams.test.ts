@@ -41,8 +41,13 @@ describe("EIP-3085 chain import", () => {
     }
   });
 
-  it("allows only HTTPS or loopback HTTP RPC endpoints", () => {
-    for (const rpcUrl of ["http://mainnet.base.org", "wss://mainnet.base.org"]) {
+  it("allows only HTTPS or loopback HTTP RPC endpoints without credentials", () => {
+    for (const rpcUrl of [
+      "http://mainnet.base.org",
+      "wss://mainnet.base.org",
+      "https://user:pass@mainnet.base.org",
+      "https://evil.example\\@mainnet.base.org",
+    ]) {
       expect(() => decodeNewEthereumChain("eip155:8453", [{ ...baseRequest, rpcUrls: [rpcUrl] }])).toThrow();
     }
 

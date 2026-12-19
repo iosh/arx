@@ -1,6 +1,6 @@
 import { Hex } from "ox";
 import type { AccountAddress } from "../../accounts/types.js";
-import { chainRefFromChainId, type Eip155ChainRef } from "./chainId.js";
+import { chainRefFromChainId, type Eip155ChainRef, isSupportedEip155ChainId } from "./chainId.js";
 import { type Eip155Permit, parseEip155Permit } from "./permit.js";
 import { type Eip155SiweMessage, isSiweDomainMatch, parseSiweMessage } from "./siwe.js";
 
@@ -63,9 +63,11 @@ const decodeUtf8 = (message: Eip155PersonalMessage): string | null => {
 
 const parseDomainChainRef = (value: Eip155TypedDataValue | undefined): Eip155ChainRef | undefined => {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
+  if (typeof value === "string" && value.trim() === "") return undefined;
+
   try {
     const chainId = BigInt(value);
-    return chainId > 0n ? chainRefFromChainId(chainId) : undefined;
+    return isSupportedEip155ChainId(chainId) ? chainRefFromChainId(chainId) : undefined;
   } catch {
     return undefined;
   }

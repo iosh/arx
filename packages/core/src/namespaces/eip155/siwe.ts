@@ -1,5 +1,5 @@
 import { Siwe } from "ox";
-import { chainRefFromChainId, type Eip155ChainRef } from "./chainId.js";
+import { chainRefFromChainId, type Eip155ChainRef, isSupportedEip155ChainId } from "./chainId.js";
 
 export type Eip155SiweMessage = Readonly<{
   domain: string;
@@ -39,7 +39,7 @@ export const parseSiweMessage = (text: string): Eip155SiweMessage | null => {
     !issuedAt ||
     parsed.chainId === undefined ||
     !Number.isSafeInteger(parsed.chainId) ||
-    parsed.chainId <= 0
+    !isSupportedEip155ChainId(BigInt(parsed.chainId))
   ) {
     return null;
   }
@@ -69,7 +69,7 @@ export const parseSiweMessage = (text: string): Eip155SiweMessage | null => {
  * hostnames must match (case-insensitive), and an explicit port in the SIWE domain must match the origin port.
  */
 export const isSiweDomainMatch = (siweDomain: string, origin: string): boolean => {
-  if (!siweDomain || /\s/.test(siweDomain)) return false;
+  if (!siweDomain || /[\s/?#\\@]/.test(siweDomain)) return false;
 
   let originUrl: URL;
   let domainUrl: URL;

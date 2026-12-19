@@ -1,4 +1,4 @@
-import type { AssetId, ChainRef, Token, TokenInput } from "@arx/core/wallet";
+import type { AssetId, ChainRef, Token, TokenBalanceInput, TokenInput } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
 import { type Query, type QueryClient, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 
@@ -58,8 +58,32 @@ export function refreshTokenPreviews(queryClient: QueryClient, chainRefs: readon
   void queryClient.invalidateQueries(filter);
 }
 
+export function tokenBalanceQueryOptions(wallet: WalletClient, target: TokenBalanceInput | undefined) {
+  return queryOptions({
+    queryKey: ["tokenBalance", target?.chainRef, target?.address, target?.accountId] as const,
+    queryFn: target ? () => wallet.assets.getTokenBalance(target) : skipToken,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 export function useTokens() {
   const { client: wallet } = useWallet();
 
   return useQuery(tokensQueryOptions(wallet));
+}
+
+export function useResolvedToken(chainRef: ChainRef, address: string | undefined): Token | undefined {
+  const { client: wallet } = useWallet();
+  const { data: savedTokens } = useTokens();
+
+  const savedToken = address
+    ? savedTokens?.find((token) => token.chainRef === chainRef && token.address === address)
+    : undefined;
+  const previewQuery = useQuery(
+    tokenPreviewQueryOptions(wallet, address && !savedToken ? { namespace: "eip155", chainRef, address } : undefined),
+  );
+
+  return savedToken ?? previewQuery.data;
 }

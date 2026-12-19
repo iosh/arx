@@ -112,6 +112,8 @@ export const createWalletApi = ({
 
     removeToken: async (input) => assets.removeToken(input),
 
+    getTokenBalance: async (input) => assets.getTokenBalance(input),
+
     getBalances: async (input) => assets.getBalances(input),
   },
 

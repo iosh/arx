@@ -1,20 +1,21 @@
 import { Value } from "ox";
 
-const UNSIGNED_DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+const DECIMAL_INPUT = /^\d*(?:\.\d*)?$/;
 
-export type ParsedDecimal =
-  | Readonly<{ value: bigint; error: null }>
-  | Readonly<{ value: null; error: "empty" | "invalid" | "too_many_decimals" }>;
+export function isDecimalInput(raw: string, decimals: number): boolean {
+  if (!DECIMAL_INPUT.test(raw)) return false;
 
-export function parseDecimal(raw: string, decimals: number): ParsedDecimal {
+  const dotIndex = raw.indexOf(".");
+  if (dotIndex === -1) return true;
+
+  return decimals > 0 && raw.length - dotIndex - 1 <= decimals;
+}
+
+export function parseDecimal(raw: string, decimals: number): bigint | null {
   const trimmed = raw.trim();
-  if (!trimmed) return { value: null, error: "empty" };
-  if (!UNSIGNED_DECIMAL.test(trimmed)) return { value: null, error: "invalid" };
+  if (!trimmed || trimmed === "." || !isDecimalInput(trimmed, decimals)) return null;
 
-  const fractional = trimmed.split(".")[1] ?? "";
-  if (fractional.length > decimals) return { value: null, error: "too_many_decimals" };
-
-  return { value: Value.from(trimmed, decimals), error: null };
+  return Value.from(trimmed, decimals);
 }
 
 export function formatBaseUnits(value: string, decimals: number): string {

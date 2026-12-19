@@ -1,4 +1,10 @@
-import { formatDisplayAddress, type Network, type Transaction } from "@arx/core/wallet";
+import {
+  formatDisplayAddress,
+  type Network,
+  parseEip155TransactionIntent,
+  type Token,
+  type Transaction,
+} from "@arx/core/wallet";
 import type { TFunction } from "i18next";
 
 import { formatBaseUnits } from "@/ui/utils/units";
@@ -15,19 +21,50 @@ export function isDeductedStatus(status: Transaction["state"]["status"]): boolea
   return status === "pending" || status === "confirmed";
 }
 
-export function getActivityTitle(tx: Transaction, network: Network | undefined, t: TFunction<"wallet">): string {
+export function findTransactionToken(tx: Transaction, tokens: readonly Token[] | undefined): Token | undefined {
+  if (!tokens || tx.initiator.type !== "dapp") return undefined;
+  const intent = parseEip155TransactionIntent(tx.transaction);
+  if (intent.type !== "erc20Approve" && intent.type !== "erc20Transfer") return undefined;
+  return tokens.find((token) => token.chainRef === tx.chainRef && token.address === intent.tokenAddress);
+}
+
+export function getActivityTitle(
+  tx: Transaction,
+  network: Network | undefined,
+  t: TFunction<"wallet">,
+  token?: Token,
+): string {
   if (tx.transfer) return t("sendAssetTitle", { symbol: tx.transfer.symbol });
-  if (tx.initiator.type === "dapp") return t("dappTransaction");
+  if (tx.initiator.type === "dapp") {
+    const intent = parseEip155TransactionIntent(tx.transaction);
+    if (intent.type === "erc20Transfer") {
+      return token ? t("sendAssetTitle", { symbol: token.symbol }) : t("dappTransaction");
+    }
+    if (intent.type === "erc20Approve") {
+      return token ? t("approveAssetTitle", { symbol: token.symbol }) : t("approveTokenTitle");
+    }
+    if (intent.type === "nftSetApprovalForAll") {
+      return intent.approved ? t("approveCollectionTitle") : t("revokeCollectionTitle");
+    }
+    return t("dappTransaction");
+  }
 
   const symbol = network?.nativeCurrency.symbol;
   return symbol ? t("sendAssetTitle", { symbol }) : t("activityDetail");
 }
 
-export function getActivityAmount(tx: Transaction, network: Network | undefined): string | null {
+export function getActivityAmount(tx: Transaction, network: Network | undefined, token?: Token): string | null {
   const prefix = isDeductedStatus(tx.state.status) ? "−" : "";
 
   if (tx.transfer) {
     return `${prefix}${formatBaseUnits(tx.transfer.amount, tx.transfer.decimals)} ${tx.transfer.symbol}`;
+  }
+
+  if (tx.initiator.type === "dapp") {
+    const intent = parseEip155TransactionIntent(tx.transaction);
+    if (intent.type === "erc20Transfer" && token) {
+      return `${prefix}${formatBaseUnits(intent.amount, token.decimals)} ${token.symbol}`;
+    }
   }
 
   const value = BigInt(tx.transaction.value);
@@ -39,6 +76,11 @@ export function getActivityAmount(tx: Transaction, network: Network | undefined)
 }
 
 export function getActivityRecipient(tx: Transaction): string | null {
-  const rawRecipient = tx.transfer?.to ?? tx.transaction.to;
+  if (tx.transfer) return formatDisplayAddress({ namespace: tx.namespace, address: tx.transfer.to });
+  if (tx.initiator.type === "dapp") {
+    const intent = parseEip155TransactionIntent(tx.transaction);
+    if (intent.type === "erc20Transfer") return intent.displayTo;
+  }
+  const rawRecipient = tx.transaction.to;
   return rawRecipient ? formatDisplayAddress({ namespace: tx.namespace, address: rawRecipient }) : null;
 }

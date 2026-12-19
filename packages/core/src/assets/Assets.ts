@@ -10,7 +10,7 @@ import { type AssetId, splitAssetId } from "./assetId.js";
 import { TokenAlreadyAddedError } from "./errors.js";
 import type { AssetsNamespaceAdapters } from "./namespaceAdapter.js";
 import { type TokenRecord, tokenWrites } from "./persistence.js";
-import type { AssetBalance, AssetsChanged, Token, TokenInput } from "./types.js";
+import type { AssetBalance, AssetsChanged, Token, TokenBalanceInput, TokenInput } from "./types.js";
 
 const sortTokens = (tokens: Iterable<Token>): Token[] =>
   [...tokens].sort((left, right) => (left.assetId < right.assetId ? -1 : left.assetId > right.assetId ? 1 : 0));
@@ -28,6 +28,9 @@ export type Assets = Readonly<{
 
   /** Used only by the complete network-removal command in the shared mutation queue. */
   prepareRemoveNetworkTokens(chainRef: ChainRef): PreparedUpdate | null;
+
+  /** Reads current on-chain balance for a single token contract regardless of catalog membership. */
+  getTokenBalance(input: TokenBalanceInput): Promise<string | null>;
 
   /** Reads current on-chain balances using a public account identity. */
   getBalances(input: { accountId: AccountId; chainRef: ChainRef }): Promise<readonly AssetBalance[]>;
@@ -146,6 +149,15 @@ export const createAssets = ({
 
     prepareRemoveNetworkTokens: (chainRef) =>
       prepareRemoval([...tokens.values()].filter((token) => token.chainRef === chainRef)),
+
+    async getTokenBalance(input) {
+      const network = getNetwork(input.chainRef);
+      const { canonicalAddress } = accounts.getAddress(input);
+      return adapters[network.namespace].getTokenBalance({
+        token: { namespace: network.namespace, chainRef: input.chainRef, address: input.address },
+        address: canonicalAddress,
+      });
+    },
 
     async getBalances(input) {
       const network = getNetwork(input.chainRef);

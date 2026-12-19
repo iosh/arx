@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
+import { StatusMessage } from "@/ui/components/StatusMessage";
 import { Button } from "@/ui/components/ui/button";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
@@ -11,7 +12,6 @@ import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { ApprovalMessage } from "./ApprovalMessage";
 
 type AddTokenApprovalRequest = Extract<Approval, { type: "addToken" }>;
 
@@ -100,9 +100,7 @@ export function AddTokenApproval({
         </section>
 
         {hasSymbolConflict && (
-          <ApprovalMessage tone="warning">
-            {t("approvalAddTokenSymbolConflict", { symbol: token.symbol })}
-          </ApprovalMessage>
+          <StatusMessage tone="warning">{t("approvalAddTokenSymbolConflict", { symbol: token.symbol })}</StatusMessage>
         )}
 
         <DetailCard>

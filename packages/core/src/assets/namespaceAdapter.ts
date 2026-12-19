@@ -17,6 +17,9 @@ export type AssetsNamespaceAdapter = Readonly<{
   /** Reads on-chain token metadata and returns a complete token. */
   readToken(input: TokenInput): Promise<Token>;
 
+  /** Reads current on-chain balance for a single token contract; returns null if unreadable. */
+  getTokenBalance(input: { token: TokenInput; address: string }): Promise<string | null>;
+
   /** Reads current on-chain balances for native currency and catalog tokens. */
   getBalances(input: { network: Network; address: string; tokens: readonly Token[] }): Promise<readonly AssetBalance[]>;
 }>;

@@ -2,6 +2,7 @@ import type {
   AccountId,
   AssetId,
   ChainRef,
+  PrepareTransactionInput,
   PrepareTransferInput,
   TransactionCursor,
   TransactionId,
@@ -82,6 +83,16 @@ export function recentAccountTransactionsQueryOptions(wallet: WalletClient, acco
       });
       return page.transactions;
     },
+  });
+}
+
+export function transactionQuoteQueryOptions(wallet: WalletClient, input: PrepareTransactionInput) {
+  return queryOptions({
+    queryKey: ["transactionQuote", input] as const,
+    queryFn: () => wallet.transactions.prepare(input),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
   });
 }
 

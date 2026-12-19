@@ -157,4 +157,19 @@ describe("assets", () => {
     expect(assets.listTokens()).toEqual(saved);
     expect(events).toEqual([]);
   });
+
+  it("reads an arbitrary token contract balance regardless of catalog membership", async () => {
+    const { assets } = createFixture({
+      onRpc: (input) => {
+        const [{ to, data }] = input.params as [{ to: string; data: Hex }, string];
+        if (to === OTHER_ADDRESS) throw new ChainJsonRpcResponseError({ rpcCode: 3, message: "execution reverted" });
+        return contractReplies[data.slice(0, 10)];
+      },
+    });
+
+    await expect(assets.getTokenBalance({ ...tokenInput, accountId: ACCOUNT_ID })).resolves.toBe("9007199254740993");
+    await expect(
+      assets.getTokenBalance({ ...tokenInput, address: OTHER_ADDRESS, accountId: ACCOUNT_ID }),
+    ).resolves.toBeNull();
+  });
 });

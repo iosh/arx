@@ -10,19 +10,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
-import { FeeSheet } from "@/ui/components/fees/FeeSheet";
-import { NetworkFeeRow } from "@/ui/components/fees/NetworkFeeRow";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
+import { StatusMessage } from "@/ui/components/StatusMessage";
+import { TransactionConfirmBody } from "@/ui/components/transactions/TransactionConfirmBody";
 import { TotalCostRow, TransferSummaryCard } from "@/ui/components/transactions/TransferSummaryCard";
-import { Alert, AlertDescription } from "@/ui/components/ui/alert";
 import { Button } from "@/ui/components/ui/button";
 import { formatBaseUnits } from "@/ui/utils/units";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
@@ -57,9 +52,7 @@ export function ReviewStep({
   const { symbol: assetSymbol, decimals: assetDecimals } = asset.metadata;
   const { symbol: feeSymbol, decimals: feeDecimals } = network.nativeCurrency;
 
-  const [feeSheetOpen, setFeeSheetOpen] = useState(false);
   const [rejectionMessage, setRejectionMessage] = useState<string | null>(null);
-
   const displayRecipient = formatDisplayAddress({ namespace: network.namespace, address: to });
 
   const quoteQuery = useQuery(
@@ -80,6 +73,16 @@ export function ReviewStep({
   const quote = quoteQuery.data;
   const isQuoting = quoteQuery.isFetching;
   const quoteFailed = quoteQuery.isError && !isQuoting;
+  const readyQuote = quote?.status === "ready" ? quote : null;
+
+  const shortfallAlerts =
+    quote?.status === "insufficient_balance" && !isQuoting ? getBalanceShortfallAlerts(quote, asset, t) : [];
+  const sendAmount = resolveSendAmount(quote, amountInput, isToken);
+  const sendAmountText = sendAmount !== null ? `${formatBaseUnits(sendAmount, assetDecimals)} ${assetSymbol}` : null;
+  const nativeTotalCost =
+    !isToken && readyQuote !== null
+      ? (BigInt(readyQuote.sendAmount) + BigInt(readyQuote.fee.selected.estimatedFee)).toString()
+      : undefined;
 
   function handleSelectFee(nextFee: Eip155FeeInput) {
     setRejectionMessage(null);
@@ -87,10 +90,10 @@ export function ReviewStep({
   }
 
   function handleConfirm() {
-    if (quote?.status !== "ready" || isQuoting || submitMutation.isPending) return;
+    if (!readyQuote || isQuoting || submitMutation.isPending) return;
 
     setRejectionMessage(null);
-    submitMutation.mutate(quote.prepared, {
+    submitMutation.mutate(readyQuote.prepared, {
       onSuccess: (submission) => {
         if (submission.status === "rejected") {
           setRejectionMessage(submission.failure.message);
@@ -108,148 +111,112 @@ export function ReviewStep({
     });
   }
 
-  const readyQuote = quote?.status === "ready" ? quote : null;
-  const shortfallAlerts =
-    quote?.status === "insufficient_balance" && !isQuoting ? getBalanceShortfallAlerts(quote, asset, t) : [];
-
-  const sendAmount = resolveSendAmount(quote, amountInput, isToken);
-
-  const nativeTotalCost =
-    !isToken && readyQuote !== null
-      ? (BigInt(readyQuote.sendAmount) + BigInt(readyQuote.fee.selected.estimatedFee)).toString()
-      : null;
-
-  const sendAmountText = sendAmount !== null ? `${formatBaseUnits(sendAmount, assetDecimals)} ${assetSymbol}` : null;
-
   return (
     <>
       <title>{`${t("reviewSend")} · ARX`}</title>
       <PageHeader title={t("reviewSend")} onBack={onBack} />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          {rejectionMessage !== null && (
-            <Alert variant="destructive" className="shrink-0 rounded-2xl border-0 bg-destructive-subtle px-3.5 py-3">
-              <XCircle aria-hidden="true" />
-              <AlertDescription className="text-xs leading-4 text-destructive-foreground wrap-anywhere">
-                {rejectionMessage.trim()
-                  ? t("transactionNotSentWithReason", { reason: rejectionMessage })
-                  : t("transactionNotSent")}
-              </AlertDescription>
-            </Alert>
-          )}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <TransactionConfirmBody
+          namespace={network.namespace}
+          network={network}
+          accountId={account.accountId}
+          account={{
+            canonicalAddress: account.defaultAddress,
+            displayAddress: formatDisplayAddress({ namespace: network.namespace, address: account.defaultAddress }),
+          }}
+          feeQuote={quote?.fee}
+          isQuoting={isQuoting}
+          feeDisabled={isQuoting || submitMutation.isPending}
+          onSelectFee={handleSelectFee}
+          topNotice={
+            <>
+              {rejectionMessage !== null && (
+                <StatusMessage tone="error">
+                  {rejectionMessage.trim()
+                    ? t("transactionNotSentWithReason", { reason: rejectionMessage })
+                    : t("transactionNotSent")}
+                </StatusMessage>
+              )}
 
-          {quoteFailed && (
-            <Alert variant="destructive" className="shrink-0 rounded-2xl border-0 bg-destructive-subtle px-3.5 py-3">
-              <XCircle aria-hidden="true" />
-              <AlertDescription className="flex w-full items-center justify-between gap-2 text-xs text-destructive-foreground">
-                <span>{t("feeEstimateFailed")}</span>
-                <button
-                  type="button"
-                  onClick={() => void quoteQuery.refetch()}
-                  className="shrink-0 font-medium text-brand hover:underline"
+              {quoteFailed && (
+                <StatusMessage
+                  tone="error"
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => void quoteQuery.refetch()}
+                      className="cursor-pointer font-semibold text-primary hover:underline"
+                    >
+                      {t("retry", { ns: "common" })}
+                    </button>
+                  }
                 >
-                  {t("retry", { ns: "common" })}
-                </button>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {shortfallAlerts.map((alert) => (
-            <Alert
-              key={alert.key}
-              variant="destructive"
-              className="shrink-0 rounded-2xl border-0 bg-destructive-subtle px-3.5 py-3"
-            >
-              <XCircle aria-hidden="true" />
-              <AlertDescription className="text-xs leading-4 text-destructive-foreground">
-                <span>
-                  {alert.message}
-                  {alert.showReceiveFeeLink && (
-                    <>
-                      {" "}
-                      <Link
-                        to="/wallet/receive/$accountGroupId/$accountId"
-                        params={{ accountGroupId, accountId: account.accountId }}
-                        search={{ chainRef: network.chainRef }}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        {t("receiveAsset", { symbol: feeSymbol })}
-                      </Link>
-                    </>
-                  )}
-                </span>
-              </AlertDescription>
-            </Alert>
-          ))}
-
-          <TransferSummaryCard
-            namespace={network.namespace}
-            amountText={sendAmountText}
-            loading={isQuoting}
-            displayRecipient={displayRecipient}
-          />
-
-          <DetailCard>
-            <NetworkFeeRow
-              feeQuote={quote?.fee}
-              isQuoting={isQuoting}
-              feeSymbol={feeSymbol}
-              feeDecimals={feeDecimals}
-              disabled={!quote || isQuoting || submitMutation.isPending}
-              onClick={() => setFeeSheetOpen(true)}
+                  {t("feeEstimateFailed")}
+                </StatusMessage>
+              )}
+            </>
+          }
+          summaryCard={
+            <TransferSummaryCard
+              namespace={network.namespace}
+              amountText={sendAmountText}
+              loading={isQuoting}
+              displayRecipient={displayRecipient}
             />
-
-            {readyQuote !== null && (
+          }
+          extraDetails={
+            readyQuote !== null && (
               <TotalCostRow
                 assetAmountText={
-                  nativeTotalCost === null
+                  nativeTotalCost === undefined
                     ? `${formatBaseUnits(readyQuote.sendAmount, assetDecimals)} ${assetSymbol}`
                     : undefined
                 }
-                nativeTotalAmount={nativeTotalCost ?? undefined}
+                nativeTotalAmount={nativeTotalCost}
                 feeEstimated={readyQuote.fee.selected.estimatedFee}
                 feeSymbol={feeSymbol}
                 feeDecimals={feeDecimals}
               />
-            )}
-
-            <DetailRow label={t("network")}>
-              <NetworkLabel network={network} />
-            </DetailRow>
-
-            <AccountRow
-              accountId={account.accountId}
-              account={{
-                canonicalAddress: account.defaultAddress,
-                displayAddress: formatDisplayAddress({ namespace: network.namespace, address: account.defaultAddress }),
-              }}
-              namespace={network.namespace}
-            />
-          </DetailCard>
-        </div>
-
-        <Button
-          type="button"
-          className="h-11 w-full shrink-0"
-          loading={submitMutation.isPending || isQuoting}
-          disabled={!readyQuote || isQuoting || submitMutation.isPending}
-          onClick={handleConfirm}
-        >
-          {submitMutation.isPending ? t("sending") : t("confirmSend")}
-        </Button>
-      </div>
-
-      {quote && (
-        <FeeSheet
-          open={feeSheetOpen}
-          feeQuote={quote.fee}
-          symbol={feeSymbol}
-          decimals={feeDecimals}
-          onOpenChange={setFeeSheetOpen}
-          onSelectFee={handleSelectFee}
+            )
+          }
+          bottomNotice={
+            shortfallAlerts.length > 0 &&
+            shortfallAlerts.map((alert) => (
+              <StatusMessage
+                key={alert.key}
+                tone="error"
+                action={
+                  alert.showReceiveFeeLink ? (
+                    <Link
+                      to="/wallet/receive/$accountGroupId/$accountId"
+                      params={{ accountGroupId, accountId: account.accountId }}
+                      search={{ chainRef: network.chainRef }}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {t("receiveAsset", { symbol: feeSymbol })}
+                    </Link>
+                  ) : undefined
+                }
+              >
+                {alert.message}
+              </StatusMessage>
+            ))
+          }
         />
-      )}
+
+        <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
+          <Button
+            type="button"
+            className="h-11 w-full"
+            loading={submitMutation.isPending || isQuoting}
+            disabled={!readyQuote || isQuoting || submitMutation.isPending}
+            onClick={handleConfirm}
+          >
+            {submitMutation.isPending ? t("sending") : t("confirmSend")}
+          </Button>
+        </footer>
+      </div>
     </>
   );
 }

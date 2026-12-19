@@ -18,6 +18,7 @@ import { AddTokenApproval } from "./AddTokenApproval";
 import { ApprovalHeader } from "./ApprovalHeader";
 import { ConnectApproval } from "./ConnectApproval";
 import { Eip155SignApproval } from "./eip155/Eip155SignApproval";
+import { Eip155TransactionApproval } from "./eip155/Eip155TransactionApproval";
 
 type PendingRequest =
   | Readonly<{ type: "approval"; key: string; origin: string; createdAt: number; approval: Approval }>
@@ -197,7 +198,18 @@ function UnlockedApprovalBody({
             );
         }
         break;
-      default:
+      case "sendTransaction":
+        switch (request.approval.namespace) {
+          case "eip155":
+            return (
+              <Eip155TransactionApproval
+                key={request.approval.approvalId}
+                approval={request.approval}
+                onReject={onReject}
+                rejecting={rejecting}
+              />
+            );
+        }
         break;
     }
   }
@@ -266,8 +278,10 @@ function NotificationContent() {
   if (!currentRequest) return null;
 
   const subtitle = t(getRequestSubtitleKey(currentRequest));
-  const isUnlockedSign =
-    status === "unlocked" && currentRequest.type === "approval" && currentRequest.approval.type === "sign";
+  const rendersOwnHeader =
+    status === "unlocked" &&
+    currentRequest.type === "approval" &&
+    (currentRequest.approval.type === "sign" || currentRequest.approval.type === "sendTransaction");
 
   return (
     <main className="flex h-full flex-col bg-background font-sans text-foreground">
@@ -281,7 +295,7 @@ function NotificationContent() {
           rejectingAll={rejectAllMutation.isPending}
         />
       )}
-      {!isUnlockedSign && <ApprovalHeader origin={currentRequest.origin} subtitle={subtitle} />}
+      {!rendersOwnHeader && <ApprovalHeader origin={currentRequest.origin} subtitle={subtitle} />}
       {status === "locked" ? (
         <LockedApprovalBody
           onReject={() => rejectCurrentMutation.mutate(currentRequest)}

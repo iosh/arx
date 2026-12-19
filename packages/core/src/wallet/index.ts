@@ -25,7 +25,7 @@ export type {
 } from "../approvals/types.js";
 export { type AssetId, formatNativeAssetId, isNativeAssetId } from "../assets/assetId.js";
 export { TokenAlreadyAddedError } from "../assets/errors.js";
-export type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
+export type { AssetBalance, AssetsChanged, Token, TokenBalanceInput, TokenInput } from "../assets/types.js";
 export { ChainJsonRpcResponseError, ChainJsonRpcUnavailableError } from "../chainJsonRpc/errors.js";
 export type { DappNetworkSelection, DappNetworkSelectionsChanged } from "../dappConnections/DappConnections.js";
 export type { ArxErrorDetails, JsonObject, JsonValue } from "../errors.js";
@@ -63,6 +63,13 @@ export {
 export type { Eip155SiweMessage } from "../namespaces/eip155/siwe.js";
 export type { Eip155TransactionApprovalRequest } from "../namespaces/eip155/transactionApproval.js";
 export {
+  type Eip155TransactionIntent,
+  encodeErc20ApproveData,
+  parseEip155TransactionIntent,
+  UINT256_MAX,
+  UINT256_UNLIMITED_THRESHOLD,
+} from "../namespaces/eip155/transactionIntent.js";
+export {
   Eip155CancellationUnavailableError,
   Eip155FeeModelUnsupportedError,
   Eip155FeeOptionUnavailableError,
@@ -82,6 +89,8 @@ export type {
 export type { Eip155FeeLevel } from "../namespaces/eip155/transactions/fees.js";
 export type {
   Eip155PrepareTransactionInput,
+  Eip155SimulationError,
+  Eip155SuggestedFeeMarket,
   Eip155TransactionQuote,
 } from "../namespaces/eip155/transactions/prepareTransaction.js";
 export type {

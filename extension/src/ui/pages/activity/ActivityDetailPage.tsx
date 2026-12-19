@@ -1,6 +1,9 @@
 import {
+  type Eip155TransactionIntent,
   isNativeAssetId,
   type Network,
+  parseEip155TransactionIntent,
+  type Token,
   type Transaction,
   type TransactionId,
   type TransactionReplacementStatus,
@@ -14,7 +17,10 @@ import { useTranslation } from "react-i18next";
 
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
+import { OriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
 import { PageHeader } from "@/ui/components/PageHeader";
+import { InteractingContractRow } from "@/ui/components/transactions/ContractInteractionCard";
+import { AllowanceSummaryRow } from "@/ui/components/transactions/TokenApprovalCard";
 import { Button } from "@/ui/components/ui/button";
 import { Spinner } from "@/ui/components/ui/spinner";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
@@ -23,10 +29,11 @@ import { ReplacementSheet } from "@/ui/pages/activity/ReplacementSheet";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { getExplorerTxLink } from "@/ui/utils/url";
+import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 import {
-  formatOriginHost,
+  findTransactionToken,
   getActivityAmount,
   getActivityRecipient,
   getActivityTitle,
@@ -52,9 +59,11 @@ export function ActivityDetailPage({
   const { client: wallet } = useWallet();
   const txQuery = useQuery(transactionQueryOptions(wallet, transactionId));
   const networksQuery = useNetworks();
+  const tokensQuery = useTokens();
 
   const tx = txQuery.data;
   const network = tx ? networksQuery.data?.find((item) => item.chainRef === tx.chainRef) : undefined;
+  const token = tx ? findTransactionToken(tx, tokensQuery.data) : undefined;
 
   const replacementStatusQuery = useQuery(
     replacementStatusQueryOptions(wallet, tx?.state.status === "pending" ? tx.transactionId : undefined),
@@ -85,16 +94,28 @@ export function ActivityDetailPage({
         tx={tx}
         replacementStatus={replacementStatusQuery.data ?? undefined}
         network={network}
+        token={token}
         broadcastUnknown={broadcastUnknown}
       />
     </main>
   );
 }
 
+type ActivityApprovalSummary = Readonly<{
+  avatarSymbol?: string;
+  headline: string;
+  caption: string;
+  spenderAddress: string;
+}>;
+
+type ActivityContractTarget = Readonly<{ kind: "deployment" }> | Readonly<{ kind: "contract"; displayAddress: string }>;
+
 type ActivityView = Readonly<{
   title: string;
   displayStatus: DetailDisplayStatus;
-  sourceSite: string | null;
+  sourceOrigin: string | null;
+  approvalSummary: ActivityApprovalSummary | null;
+  contractTarget: ActivityContractTarget | null;
   amountText: string | null;
   isDeducted: boolean;
   isActive: boolean;
@@ -116,9 +137,70 @@ function getDetailStatus(tx: Transaction): DetailDisplayStatus {
   return tx.state.status;
 }
 
+function buildDappIntentDisplay(
+  intent: Eip155TransactionIntent,
+  token: Token | undefined,
+  t: TFunction<"wallet">,
+): Readonly<{
+  approvalSummary: ActivityApprovalSummary | null;
+  contractTarget: ActivityContractTarget | null;
+  showRecipientAddress: boolean;
+}> {
+  switch (intent.type) {
+    case "erc20Approve": {
+      const symbol = token?.symbol ?? formatShortHex(intent.displayTokenAddress);
+      const formattedAmount = token ? formatBaseUnits(intent.amount, token.decimals) : intent.amount;
+      return {
+        approvalSummary: {
+          avatarSymbol: token?.symbol ?? "?",
+          headline: intent.isUnlimited ? t("approvalPermitUnlimited", { symbol }) : `${formattedAmount} ${symbol}`,
+          caption: t("approvalPermitLimitCaption"),
+          spenderAddress: intent.displaySpender,
+        },
+        contractTarget: null,
+        showRecipientAddress: false,
+      };
+    }
+
+    case "nftSetApprovalForAll":
+      return {
+        approvalSummary: {
+          headline: intent.approved ? t("approvalNftGrantAllTitle") : t("approvalNftRevokeAllTitle"),
+          caption: intent.approved ? t("approvalNftGrantAllCaption") : t("approvalNftRevokeAllCaption"),
+          spenderAddress: intent.displayOperator,
+        },
+        contractTarget: { kind: "contract", displayAddress: intent.displayCollectionAddress },
+        showRecipientAddress: false,
+      };
+
+    case "contractDeployment":
+      return {
+        approvalSummary: null,
+        contractTarget: { kind: "deployment" },
+        showRecipientAddress: false,
+      };
+
+    case "contractCall":
+      return {
+        approvalSummary: null,
+        contractTarget: { kind: "contract", displayAddress: intent.displayTo },
+        showRecipientAddress: false,
+      };
+
+    case "erc20Transfer":
+    case "nativeTransfer":
+      return {
+        approvalSummary: null,
+        contractTarget: null,
+        showRecipientAddress: true,
+      };
+  }
+}
+
 function buildActivityView(
   tx: Transaction,
   network: Network | undefined,
+  token: Token | undefined,
   broadcastUnknown: boolean,
   t: TFunction<"wallet">,
 ): ActivityView {
@@ -127,7 +209,12 @@ function buildActivityView(
   const isDeducted = isDeductedStatus(tx.state.status);
 
   const isDapp = tx.initiator.type === "dapp";
-  const sourceSite = isDapp ? formatOriginHost(tx.initiator.origin) : null;
+  const sourceOrigin = isDapp ? tx.initiator.origin : null;
+  const dappDisplay =
+    isDapp && !tx.transfer
+      ? buildDappIntentDisplay(parseEip155TransactionIntent(tx.transaction), token, t)
+      : { approvalSummary: null, contractTarget: null, showRecipientAddress: true };
+
   const symbol = tx.transfer?.symbol ?? network?.nativeCurrency.symbol ?? "";
   const decimals = tx.transfer?.decimals ?? network?.nativeCurrency.decimals ?? 18;
   const feeSymbol = network?.nativeCurrency.symbol ?? symbol;
@@ -135,13 +222,15 @@ function buildActivityView(
 
   const amountValue = tx.transfer ? tx.transfer.amount : BigInt(tx.transaction.value).toString();
   const base = {
-    title: getActivityTitle(tx, network, t),
+    title: getActivityTitle(tx, network, t, token),
     displayStatus,
-    sourceSite,
-    amountText: getActivityAmount(tx, network),
+    sourceOrigin,
+    approvalSummary: dappDisplay.approvalSummary,
+    contractTarget: dappDisplay.contractTarget,
+    amountText: dappDisplay.approvalSummary ? null : getActivityAmount(tx, network, token),
     isDeducted,
     isActive,
-    displayRecipient: getActivityRecipient(tx),
+    displayRecipient: dappDisplay.showRecipientAddress ? getActivityRecipient(tx) : null,
     failureReason: null,
     networkFeeText: null,
     totalCostText: null,
@@ -216,11 +305,13 @@ function ActivityDetailContent({
   tx,
   replacementStatus,
   network,
+  token,
   broadcastUnknown,
 }: Readonly<{
   tx: Transaction;
   replacementStatus: TransactionReplacementStatus | undefined;
   network: Network | undefined;
+  token: Token | undefined;
   broadcastUnknown: boolean;
 }>) {
   const { t, i18n } = useTranslation("wallet");
@@ -232,12 +323,13 @@ function ActivityDetailContent({
   const { GroupedAddress } = getNamespaceUi(tx.namespace);
   const showBroadcastUnknown =
     replacementUnknown || (broadcastUnknown && tx.state.status === "pending" && tx.pendingReplacement === undefined);
-  const view = buildActivityView(tx, network, showBroadcastUnknown, t);
+  const view = buildActivityView(tx, network, token, showBroadcastUnknown, t);
   const isCancelling = view.displayStatus === "cancelling";
   const pendingAheadCount = replacementStatus?.pendingAheadCount ?? 0;
   const canCancel = Boolean(replacementStatus?.canCancel);
   const canSpeedUp = Boolean(replacementStatus?.canSpeedUp);
   const showActions = view.isActive && (canCancel || canSpeedUp);
+  const cardAddress = view.approvalSummary?.spenderAddress ?? view.displayRecipient;
 
   return (
     <>
@@ -249,11 +341,33 @@ function ActivityDetailContent({
           <div className="flex flex-col gap-1.5">
             <StatusLine status={view.displayStatus} />
 
-            {view.sourceSite && (
-              <p className="text-sm font-medium text-foreground wrap-anywhere">
-                <span className="text-muted-foreground">{t("sourceSite")}: </span>
-                {view.sourceSite}
-              </p>
+            {view.sourceOrigin && (
+              <div className="flex items-center gap-2 pt-1 pb-1">
+                <SiteIcon origin={view.sourceOrigin} className="size-6 rounded-md border-0 bg-secondary text-xs" />
+                <OriginDisplay
+                  origin={view.sourceOrigin}
+                  className="text-[15px] leading-tight font-semibold text-foreground"
+                />
+              </div>
+            )}
+
+            {view.approvalSummary && (
+              <div className="pt-1">
+                {view.approvalSummary.avatarSymbol ? (
+                  <AllowanceSummaryRow
+                    avatarSymbol={view.approvalSummary.avatarSymbol}
+                    headline={view.approvalSummary.headline}
+                    caption={view.approvalSummary.caption}
+                  />
+                ) : (
+                  <div>
+                    <p className="text-[17px] leading-snug font-semibold text-foreground">
+                      {view.approvalSummary.headline}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-muted-foreground">{view.approvalSummary.caption}</p>
+                  </div>
+                )}
+              </div>
             )}
 
             {view.amountText && (
@@ -270,21 +384,25 @@ function ActivityDetailContent({
             {view.summaryNote && <p className="text-xs leading-4 text-muted-foreground">{view.summaryNote}</p>}
           </div>
 
-          {view.displayRecipient && (
+          {cardAddress && (
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">{t("recipientAddress")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {view.approvalSummary ? t("approvalPermitSpender") : t("recipientAddress")}
+                </p>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
                   className="size-6 text-muted-foreground"
-                  aria-label={t("copyRecipientAddress")}
-                  title={t(recipientClipboard.copied ? "recipientAddressCopied" : "copyRecipientAddress")}
+                  aria-label={view.approvalSummary ? t("copySpenderAddress") : t("copyRecipientAddress")}
+                  title={
+                    view.approvalSummary
+                      ? t(recipientClipboard.copied ? "spenderAddressCopied" : "copySpenderAddress")
+                      : t(recipientClipboard.copied ? "recipientAddressCopied" : "copyRecipientAddress")
+                  }
                   disabled={recipientClipboard.isCopying}
-                  onClick={() => {
-                    if (view.displayRecipient) void recipientClipboard.copy(view.displayRecipient);
-                  }}
+                  onClick={() => void recipientClipboard.copy(cardAddress)}
                 >
                   {recipientClipboard.copied ? (
                     <Check aria-hidden="true" className="size-3.5 text-success" />
@@ -294,7 +412,7 @@ function ActivityDetailContent({
                 </Button>
               </div>
               <div dir="ltr">
-                <GroupedAddress address={view.displayRecipient} />
+                <GroupedAddress address={cardAddress} />
               </div>
             </div>
           )}
@@ -324,6 +442,12 @@ function ActivityDetailContent({
                 {view.totalCostText}
               </span>
             </DetailRow>
+          )}
+
+          {view.contractTarget && (
+            <InteractingContractRow
+              displayAddress={view.contractTarget.kind === "deployment" ? null : view.contractTarget.displayAddress}
+            />
           )}
 
           <DetailRow label={t("network")}>

@@ -1,4 +1,4 @@
-import type { AccountId, AssetId, ChainRef, Network, Transaction } from "@arx/core/wallet";
+import type { AccountId, AssetId, ChainRef, Network, Token, Transaction } from "@arx/core/wallet";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { isToday, isYesterday } from "date-fns";
@@ -12,8 +12,10 @@ import { Spinner } from "@/ui/components/ui/spinner";
 import { useInfiniteScroll } from "@/ui/hooks/useInfiniteScroll";
 import { formatShortDate, formatTime } from "@/ui/utils/date";
 import { formatShortHex } from "@/ui/utils/units";
+import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import {
+  findTransactionToken,
   formatOriginHost,
   getActivityAmount,
   getActivityRecipient,
@@ -48,6 +50,7 @@ export function ActivityList({
 }>) {
   const { t, i18n } = useTranslation(["wallet", "common"]);
   const { client: wallet } = useWallet();
+  const { data: savedTokens } = useTokens();
 
   const query = useInfiniteQuery(activityInfiniteQueryOptions(wallet, { accountId, chainRef, assetId }));
   const transactions = query.data?.pages.flatMap((page) => page.transactions) ?? [];
@@ -101,6 +104,7 @@ export function ActivityList({
                 tx={tx}
                 groupKey={group.key}
                 network={networkByChainRef.get(tx.chainRef)}
+                token={findTransactionToken(tx, savedTokens)}
                 showNetworkName={showNetworkName}
                 locale={i18n.language}
               />
@@ -137,12 +141,14 @@ function ActivityRow({
   tx,
   groupKey,
   network,
+  token,
   showNetworkName,
   locale,
 }: Readonly<{
   tx: Transaction;
   groupKey: ActivityGroupKey;
   network: Network | undefined;
+  token: Token | undefined;
   showNetworkName: boolean;
   locale: string;
 }>) {
@@ -151,9 +157,9 @@ function ActivityRow({
   const isFailed = tx.state.status === "failed";
   const isDapp = tx.initiator.type === "dapp";
 
-  const title = getActivityTitle(tx, network, t);
+  const title = getActivityTitle(tx, network, t, token);
   const subtitle = getActivitySubtitle(tx, network, showNetworkName);
-  const amountText = getActivityAmount(tx, network);
+  const amountText = getActivityAmount(tx, network, token);
   const secondaryRight = getActivitySecondaryRight(tx, groupKey, locale, t);
 
   return (

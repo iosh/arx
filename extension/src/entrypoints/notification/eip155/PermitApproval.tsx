@@ -1,13 +1,14 @@
 import type { Approval, Eip155Permit, Eip155PermitAllowance, Eip155TypedData, Token } from "@arx/core/wallet";
 import { useQueries } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
+
+import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
+import { StatusMessage } from "@/ui/components/StatusMessage";
+import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/components/transactions/TokenApprovalCard";
 import { Button } from "@/ui/components/ui/button";
-import { Checkbox } from "@/ui/components/ui/checkbox";
-import { getNamespaceUi } from "@/ui/namespaces";
 import { formatShortDate, formatShortDateTime, getRemainingDays } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/useTokens";
@@ -15,12 +16,11 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useAddressType } from "@/ui/wallet/networks/useAddressType";
 import { useNetwork } from "@/ui/wallet/networks/useNetworks";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { ApprovalMessage } from "../ApprovalMessage";
+
 import { RawDataSheet } from "../RawDataSheet";
-import { SignerAccountRow } from "../SignerAccountRow";
+import { getSpenderAlert, getSpenderStatus, TrustSpenderCheckbox } from "./spenderApproval";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
-type SpenderStatus = "checking" | "personalWallet" | "contract" | "unavailable";
 
 function usePermitTokens(permit: Eip155Permit): ReadonlyMap<string, Token> {
   const { client: wallet } = useWallet();
@@ -59,12 +59,6 @@ function usePermitTokens(permit: Eip155Permit): ReadonlyMap<string, Token> {
 const formatAllowanceAmount = (allowance: Eip155PermitAllowance, token: Token | undefined): string =>
   token ? formatBaseUnits(allowance.amount, token.decimals) : allowance.amount;
 
-const getSpenderStatus = (hasChainRef: boolean, query: ReturnType<typeof useAddressType>): SpenderStatus => {
-  if (!hasChainRef || query.isError) return "unavailable";
-  if (query.isPending) return "checking";
-  return query.data.type === "contract" ? "contract" : "personalWallet";
-};
-
 export function PermitApproval({
   approval,
   typedData,
@@ -83,9 +77,7 @@ export function PermitApproval({
   const { data: network } = useNetwork(permit.chainRef ?? "");
   const [rawOpen, setRawOpen] = useState(false);
   const [spenderTrusted, setSpenderTrusted] = useState(false);
-  const trustCheckboxId = useId();
 
-  const { GroupedAddress } = getNamespaceUi(approval.namespace);
   const tokensByAddress = usePermitTokens(permit);
   const addressTypeQuery = useAddressType(
     permit.chainRef ? { namespace: "eip155", chainRef: permit.chainRef, address: permit.spenderAddress } : undefined,
@@ -111,27 +103,7 @@ export function PermitApproval({
       : t("approvalPermitUpToAmount", { amount: formatAllowanceAmount(singleAllowance, token), symbol });
   })();
 
-  const spenderAlert = (() => {
-    switch (spenderStatus) {
-      case "personalWallet":
-        return {
-          label: t("approvalSpenderPersonalWallet"),
-          warning: t("approvalPermitPersonalWalletWarning", { scope: transferScope }),
-        };
-      case "contract":
-        return {
-          label: t("approvalSpenderUnknownContract"),
-          warning: t("approvalPermitUnknownContractWarning", { scope: transferScope }),
-        };
-      case "unavailable":
-        return {
-          label: t("approvalSpenderUnknownAddress"),
-          warning: t("approvalPermitInspectFailedWarning", { scope: transferScope }),
-        };
-      case "checking":
-        return null;
-    }
-  })();
+  const spenderAlert = getSpenderAlert(spenderStatus, transferScope, "permit", t);
 
   const expirationLabel = (() => {
     if (permit.expiresAtSeconds === null) return t("approvalNoExpiration");
@@ -155,7 +127,7 @@ export function PermitApproval({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <section className="flex shrink-0 flex-col gap-4 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]">
+        <TokenApprovalCard spenderAddress={permit.displaySpender} spenderLabel={spenderAlert?.label}>
           <div className="flex flex-col gap-3">
             {permit.allowances.map((allowance) => {
               const token = tokensByAddress.get(allowance.tokenAddress);
@@ -165,31 +137,18 @@ export function PermitApproval({
                 : `${formatAllowanceAmount(allowance, token)} ${symbol}`;
 
               return (
-                <div key={`${allowance.tokenAddress}-${allowance.amount}`} className="flex items-center gap-3">
-                  <AssetAvatar name={token?.symbol ?? "?"} className="size-10 text-[15px] font-bold" />
-                  <div className="min-w-0 flex-1">
-                    <p dir="ltr" className="text-[17px] leading-snug font-semibold text-foreground wrap-anywhere">
-                      {headline}
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                      {t("approvalPermitLimitCaption")}
-                    </p>
-                  </div>
-                </div>
+                <AllowanceSummaryRow
+                  key={`${allowance.tokenAddress}-${allowance.amount}`}
+                  avatarSymbol={token?.symbol ?? "?"}
+                  headline={headline}
+                  caption={t("approvalPermitLimitCaption")}
+                />
               );
             })}
           </div>
+        </TokenApprovalCard>
 
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3.5">
-            <span className="text-xs font-medium text-muted-foreground">{t("approvalPermitSpender")}</span>
-            {spenderAlert && <p className="text-[13px] font-semibold text-foreground">{spenderAlert.label}</p>}
-            <div dir="ltr">
-              <GroupedAddress address={permit.displaySpender} />
-            </div>
-          </div>
-        </section>
-
-        {spenderAlert && <ApprovalMessage tone="warning">{spenderAlert.warning}</ApprovalMessage>}
+        {spenderAlert && <StatusMessage tone="warning">{spenderAlert.warning}</StatusMessage>}
 
         <DetailCard>
           <DetailRow label={t("approvalExpiration")}>{expirationLabel}</DetailRow>
@@ -200,7 +159,7 @@ export function PermitApproval({
               network && <NetworkLabel network={network} />
             )}
           </DetailRow>
-          <SignerAccountRow
+          <AccountRow
             accountId={approval.accountId}
             account={approval.request.account}
             namespace={approval.namespace}
@@ -228,18 +187,7 @@ export function PermitApproval({
 
       <footer className="flex shrink-0 flex-col gap-3 px-3.5 pt-2 pb-3.5">
         {spenderStatus === "personalWallet" && (
-          <label
-            htmlFor={trustCheckboxId}
-            className="flex cursor-pointer items-center gap-2 px-1 text-[13px] font-medium text-foreground select-none"
-          >
-            <Checkbox
-              id={trustCheckboxId}
-              checked={spenderTrusted}
-              disabled={busy}
-              onCheckedChange={(checked) => setSpenderTrusted(checked === true)}
-            />
-            <span>{t("approvalTrustSpenderAcknowledge")}</span>
-          </label>
+          <TrustSpenderCheckbox checked={spenderTrusted} disabled={busy} onCheckedChange={setSpenderTrusted} />
         )}
 
         <div className="flex gap-2.5">

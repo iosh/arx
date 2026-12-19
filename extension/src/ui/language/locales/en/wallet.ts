@@ -241,8 +241,6 @@ export const wallet = {
   availableBalance: "Available {{amount}} {{symbol}}",
   max: "Max",
   maxAmountHint: "Sends the remaining balance after network fee",
-  invalidAmount: "Enter a valid amount.",
-  amountTooManyDecimals: "Supports up to {{decimals}} decimal places.",
   calculatingFee: "Estimating network fee…",
   feeEstimateFailed: "Couldn't estimate network fee.",
   exceedsBalanceWithMax: "Exceeds available balance. Up to {{amount}} {{symbol}} can be sent after network fee.",
@@ -257,7 +255,6 @@ export const wallet = {
   confirmSend: "Confirm send",
   sending: "Sending…",
   network: "Network",
-  sendingAccount: "From",
   networkFee: "Network fee",
   totalCost: "Total",
   feeLevelSlow: "Slow",
@@ -288,7 +285,15 @@ export const wallet = {
   activityGroupYesterday: "Yesterday",
   activityGroupEarlier: "Earlier",
   dappTransaction: "Site transaction",
+  approveAssetTitle: "Approve {{symbol}}",
+  approveTokenTitle: "Approve token",
+  approveCollectionTitle: "Approve collection",
+  revokeCollectionTitle: "Revoke collection approval",
   sourceSite: "Site",
+  interactingContract: "Contract",
+  contractDeployment: "Contract deployment",
+  copySpenderAddress: "Copy spender address",
+  spenderAddressCopied: "Spender address copied",
   noActivity: "No activity yet",
   networkNoActivity: "No activity on {{network}}",
   viewAllNetworks: "View all networks",
@@ -432,6 +437,42 @@ export const wallet = {
   approvalPermitNoteNoExpiration:
     "Signing doesn't cost a network fee. Once signed, the spender can transfer {{scope}} without asking again.",
   approvalTrustSpenderAcknowledge: "I confirm this address is trustworthy",
+
+  approvalSubmitTransactionAction: "Submit transaction",
+  approvalContractInteraction: "Contract interaction",
+  approvalMethodSelector: "Method",
+  approvalBalanceChangesUnavailable: "Balance changes from this contract call can't be previewed right now.",
+  approvalOtherBalanceChangesUnavailable:
+    "This transaction sends the asset above. Other balance changes can't be previewed right now.",
+  approvalSimulationFailedWarning:
+    "This transaction failed simulation and will likely fail if submitted. Network fees won't be refunded.",
+  approvalSimulationReasonLine: "Failure reason: {{reason}}",
+  approvalFeeNotSet: "Not set",
+  approvalSetGasLimitManually: "Click to set Gas Limit manually",
+  approvalInsufficientNativeBalance: "Not enough {{symbol}} on {{network}} (about {{amount}} {{symbol}} required).",
+  approvalTransactionEstimateFailed: "Couldn't estimate transaction fees.",
+  approvalApproveUnknownContractWarning:
+    "This spender isn't a known app. Once approved, it can transfer {{scope}} from this account at any time.",
+  approvalApprovePersonalWalletWarning:
+    "This spender isn't a known app—it's a personal wallet address. Once approved, it can transfer {{scope}} from this account at any time.",
+  approvalApproveInspectFailedWarning:
+    "Couldn't verify this spender's address type. Once approved, it can transfer {{scope}} from this account at any time.",
+  approvalTokenApproveNote:
+    "Once approved, the spender can transfer {{scope}} from this account at any time until revoked.",
+  approvalEditLimitTitle: "Spending limit",
+  approvalEditLimitBalancePreset: "Balance {{amount}}",
+  approvalEditLimitUnlimitedPreset: "Unlimited",
+  approvalEditLimitHint: "Once the limit is used up, the site will request approval again.",
+  approvalLimitTooLarge: "Amount exceeds the maximum allowed limit.",
+  approvalNftGrantAllTitle: "All items in collection",
+  approvalNftGrantAllCaption: "Grants full transfer permission",
+  approvalNftRevokeAllTitle: "Revoke collection approval",
+  approvalNftRevokeAllCaption: "Removes full transfer permission",
+  approvalNftAllScope: "all items in this collection",
+  approvalNftApproveNote:
+    "Once approved, the spender can transfer any item in this collection from this account at any time until revoked.",
+  approvalCopyRawData: "Copy raw data",
+  approvalRawDataCopied: "Raw data copied",
 } as const;
 
 export type WalletMessages = { [Key in keyof typeof wallet]: string };

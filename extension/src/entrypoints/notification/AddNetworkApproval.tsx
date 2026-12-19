@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
+import { StatusMessage } from "@/ui/components/StatusMessage";
 import { Button } from "@/ui/components/ui/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { ApprovalMessage } from "./ApprovalMessage";
 
 type AddNetworkApprovalRequest = Extract<Approval, { type: "addNetwork" }>;
 
@@ -73,9 +73,9 @@ export function AddNetworkApproval({
         </section>
 
         {conflictingNetwork && (
-          <ApprovalMessage tone="warning">
+          <StatusMessage tone="warning">
             {t("approvalAddNetworkNameConflict", { networkName: conflictingNetwork.name })}
-          </ApprovalMessage>
+          </StatusMessage>
         )}
 
         <DetailCard>
@@ -96,10 +96,10 @@ export function AddNetworkApproval({
           )}
         </DetailCard>
 
-        {rpcCheck.status === "checking" && <ApprovalMessage tone="loading">{t("approvalCheckingRpc")}</ApprovalMessage>}
+        {rpcCheck.status === "checking" && <StatusMessage tone="loading">{t("approvalCheckingRpc")}</StatusMessage>}
 
         {rpcCheck.status === "unreachable" && (
-          <ApprovalMessage
+          <StatusMessage
             tone="error"
             action={
               <button
@@ -113,16 +113,16 @@ export function AddNetworkApproval({
             }
           >
             {t("approvalAddNetworkRpcUnreachable")}
-          </ApprovalMessage>
+          </StatusMessage>
         )}
 
         {rpcCheck.status === "mismatch" && (
-          <ApprovalMessage tone="error">
+          <StatusMessage tone="error">
             {t("approvalAddNetworkChainIdMismatch", {
               actualChainId: chainIdFromChainRef(rpcCheck.actualChainRef).toString(),
               expectedChainId: requestedChainId,
             })}
-          </ApprovalMessage>
+          </StatusMessage>
         )}
 
         {(rpcCheck.status === "checking" || rpcCheck.status === "verified") && (

@@ -1,4 +1,4 @@
-import type { Eip155FeeInput, Eip155FeeLevel, Eip155FeeQuote } from "@arx/core/wallet";
+import type { Eip155FeeInput, Eip155FeeLevel, Eip155FeeQuote, Eip155SuggestedFeeMarket } from "@arx/core/wallet";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,13 +13,17 @@ import { formatFeeLevelLabel } from "./formatFeeLevelLabel";
 export function FeeSheet({
   open,
   feeQuote,
+  feeMarket,
+  hideEstimatedGas = false,
   symbol,
   decimals,
   onOpenChange,
   onSelectFee,
 }: Readonly<{
   open: boolean;
-  feeQuote: Eip155FeeQuote;
+  feeQuote?: Eip155FeeQuote;
+  feeMarket?: Eip155SuggestedFeeMarket;
+  hideEstimatedGas?: boolean;
   symbol: string;
   decimals: number;
   onOpenChange(open: boolean): void;
@@ -37,10 +41,12 @@ export function FeeSheet({
     handleOpenChange(false);
   }
 
+  const showOptions = feeQuote !== undefined && view === "options";
+
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent aria-describedby={undefined}>
-        {view === "options" ? (
+        {showOptions ? (
           <FeeOptionsView
             feeQuote={feeQuote}
             symbol={symbol}
@@ -51,9 +57,11 @@ export function FeeSheet({
         ) : (
           <AdvancedFeeForm
             feeQuote={feeQuote}
+            feeMarket={feeMarket}
+            hideEstimatedGas={hideEstimatedGas}
             symbol={symbol}
             decimals={decimals}
-            onBack={() => setView("options")}
+            onBack={feeQuote ? () => setView("options") : undefined}
             onApply={applyFee}
           />
         )}

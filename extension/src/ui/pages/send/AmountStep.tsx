@@ -1,15 +1,15 @@
 import { type AccountGroupId, type AccountId, formatDisplayAddress, formatNativeAssetId } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { User, XCircle } from "lucide-react";
+import { User } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/components/PageHeader";
+import { StatusMessage } from "@/ui/components/StatusMessage";
 import { Button } from "@/ui/components/ui/button";
-import { formatBaseUnits, formatShortHex, parseDecimal } from "@/ui/utils/units";
+import { formatBaseUnits, formatShortHex, isDecimalInput, parseDecimal } from "@/ui/utils/units";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -48,9 +48,7 @@ export function AmountStep({
   const displayRecipient = formatDisplayAddress({ namespace: network.namespace, address: to });
 
   const [mode, setMode] = useState<"exact" | "max">(initialMode);
-  const { register, setValue, watch, handleSubmit } = useForm({
-    defaultValues: { amount: initialAmount },
-  });
+  const [amountInput, setAmountInput] = useState(initialAmount);
 
   const balances = useQuery(assetBalancesQueryOptions(wallet, { accountId, chainRef: network.chainRef }));
   const availableBalance = balances.data?.find((item) => item.assetId === assetId)?.balance ?? null;
@@ -58,36 +56,20 @@ export function AmountStep({
     balances.data?.find((item) => item.assetId === formatNativeAssetId(network.chainRef))?.balance ?? null;
   const formattedAvailable = availableBalance !== null ? formatBaseUnits(availableBalance, decimals) : null;
 
-  const amountValue = watch("amount");
-  const parsed = mode === "exact" ? parseDecimal(amountValue, decimals) : null;
+  const parsedAmount = mode === "exact" ? parseDecimal(amountInput, decimals) : null;
 
   let errorMessage: string | null = null;
   if (mode === "max") {
     if (availableBalance !== null && BigInt(availableBalance) === 0n) {
       errorMessage = isToken ? t("noAvailableBalance") : t("insufficientBalanceForFee");
     }
-  } else if (parsed && parsed.error === "too_many_decimals") {
-    errorMessage = t("amountTooManyDecimals", { decimals });
-  } else if (parsed && parsed.error === "invalid") {
-    errorMessage = t("invalidAmount");
-  } else if (
-    parsed?.value !== null &&
-    parsed !== null &&
-    availableBalance !== null &&
-    parsed.value > BigInt(availableBalance)
-  ) {
+  } else if (parsedAmount !== null && availableBalance !== null && parsedAmount > BigInt(availableBalance)) {
     errorMessage = t("exceedsBalance");
   }
 
   const insufficientNativeFee = isToken && nativeBalance !== null && BigInt(nativeBalance) === 0n;
-  const canContinue = !insufficientNativeFee && errorMessage === null && (mode === "max" || parsed?.value !== null);
-  const displayValue = mode === "max" ? (formattedAvailable ?? amountValue) : amountValue;
-
-  const amountField = register("amount", {
-    onChange: () => {
-      if (mode === "max") setMode("exact");
-    },
-  });
+  const canContinue = !insufficientNativeFee && errorMessage === null && (mode === "max" || parsedAmount !== null);
+  const displayValue = mode === "max" ? (formattedAvailable ?? amountInput) : amountInput;
 
   return (
     <>
@@ -97,16 +79,17 @@ export function AmountStep({
       <form
         noValidate
         className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5"
-        onSubmit={handleSubmit(({ amount }) => {
+        onSubmit={(event) => {
+          event.preventDefault();
           if (!canContinue) return;
           if (mode === "max") {
-            onContinue({ mode: "max", rawAmount: formattedAvailable ?? amount, baseUnits: null });
+            onContinue({ mode: "max", rawAmount: formattedAvailable ?? amountInput, baseUnits: null });
             return;
           }
-          if (parsed?.value !== null && parsed !== null) {
-            onContinue({ mode: "exact", rawAmount: amount, baseUnits: parsed.value.toString() });
+          if (parsedAmount !== null) {
+            onContinue({ mode: "exact", rawAmount: amountInput, baseUnits: parsedAmount.toString() });
           }
-        })}
+        }}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_3px_var(--shadow)]">
@@ -140,7 +123,7 @@ export function AmountStep({
             <div className="flex items-baseline gap-2">
               <input
                 type="text"
-                inputMode="decimal"
+                inputMode={decimals === 0 ? "numeric" : "decimal"}
                 dir="ltr"
                 placeholder="0"
                 aria-label={title}
@@ -148,8 +131,13 @@ export function AmountStep({
                 className={`min-w-0 flex-1 bg-transparent text-3xl leading-10 font-semibold outline-none placeholder:text-placeholder ${
                   errorMessage !== null ? "text-destructive" : "text-foreground"
                 }`}
-                {...amountField}
                 value={displayValue}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (!isDecimalInput(next, decimals)) return;
+                  if (mode === "max") setMode("exact");
+                  setAmountInput(next);
+                }}
               />
               <span className="shrink-0 text-lg font-medium text-muted-foreground">{symbol}</span>
             </div>
@@ -162,7 +150,7 @@ export function AmountStep({
                 type="button"
                 onClick={() => {
                   setMode("max");
-                  if (formattedAvailable !== null) setValue("amount", formattedAvailable);
+                  if (formattedAvailable !== null) setAmountInput(formattedAvailable);
                 }}
                 aria-pressed={mode === "max"}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
@@ -180,31 +168,27 @@ export function AmountStep({
             <p className="px-1 text-xs leading-4 text-muted-foreground">{t("maxAmountHint")}</p>
           )}
 
-          {errorMessage !== null && (
-            <p role="alert" className="flex items-start gap-1.5 px-1 text-xs leading-4 text-destructive-foreground">
-              <XCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-              <span>{errorMessage}</span>
-            </p>
-          )}
+          {errorMessage !== null && <StatusMessage tone="error">{errorMessage}</StatusMessage>}
 
           {insufficientNativeFee && (
-            <p role="alert" className="flex items-start gap-1.5 px-1 text-xs leading-4 text-destructive-foreground">
-              <XCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-              <span>
-                {t("insufficientNativeFeeBalance", {
-                  network: getNetworkLabel(network),
-                  symbol: nativeSymbol,
-                })}{" "}
+            <StatusMessage
+              tone="error"
+              action={
                 <Link
                   to="/wallet/receive/$accountGroupId/$accountId"
                   params={{ accountGroupId, accountId }}
                   search={{ chainRef: network.chainRef }}
-                  className="font-medium text-brand hover:underline"
+                  className="font-semibold text-primary hover:underline"
                 >
                   {t("receiveAsset", { symbol: nativeSymbol })}
                 </Link>
-              </span>
-            </p>
+              }
+            >
+              {t("insufficientNativeFeeBalance", {
+                network: getNetworkLabel(network),
+                symbol: nativeSymbol,
+              })}
+            </StatusMessage>
           )}
         </div>
 

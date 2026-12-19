@@ -3,7 +3,7 @@ import type { AccountId } from "../accounts/accountId.js";
 import type { AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
 import type { Approval, ApprovalId, ApprovalsChanged, ApproveInput } from "../approvals/types.js";
 import type { AssetId } from "../assets/assetId.js";
-import type { AssetBalance, AssetsChanged, Token, TokenInput } from "../assets/types.js";
+import type { AssetBalance, AssetsChanged, Token, TokenBalanceInput, TokenInput } from "../assets/types.js";
 import type { DappNetworkSelection, DappNetworkSelectionsChanged } from "../dappConnections/DappConnections.js";
 import type { KeyringChanged, KeySource, KeySourceId } from "../keyring/types.js";
 import type { Namespace } from "../namespaces/types.js";
@@ -139,6 +139,8 @@ export type WalletAssetsApi = Readonly<{
 
   /** Ensures the token is absent; missing tokens succeed without a write or event. */
   removeToken(input: { assetId: AssetId }): Promise<void>;
+
+  getTokenBalance(input: TokenBalanceInput): Promise<string | null>;
 
   getBalances(input: { accountId: AccountId; chainRef: ChainRef }): Promise<readonly AssetBalance[]>;
 }>;

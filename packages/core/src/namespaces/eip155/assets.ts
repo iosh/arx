@@ -110,6 +110,14 @@ export const createEip155AssetsAdapter = ({ eip155Rpc }: { eip155Rpc: Eip155Rpc 
       };
     },
 
+    async getTokenBalance({ token, address }) {
+      const tokenAddress = parseTokenAddress(token);
+      const balance = await readErc20(eip155Rpc, token.chainRef, tokenAddress, erc20BalanceOf, [
+        address as Address.Address,
+      ]);
+      return balance === null ? null : balance.toString();
+    },
+
     async getBalances({ network, address, tokens }) {
       const accountAddress = address as Address.Address;
       const nativeReading = eip155Rpc.getBalance({ chainRef: network.chainRef, address: accountAddress });

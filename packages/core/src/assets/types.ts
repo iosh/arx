@@ -1,9 +1,12 @@
+import type { AccountId } from "../accounts/accountId.js";
 import type { Eip155Token, Eip155TokenInput } from "../namespaces/eip155/assets.js";
 import type { ChainRef } from "../networks/chainRef.js";
 
 import type { AssetId } from "./assetId.js";
 
 export type TokenInput = Eip155TokenInput;
+
+export type TokenBalanceInput = TokenInput & Readonly<{ accountId: AccountId }>;
 
 export type Token = Eip155Token;
 

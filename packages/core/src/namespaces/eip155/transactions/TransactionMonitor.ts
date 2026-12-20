@@ -80,6 +80,11 @@ export class TransactionMonitor {
     this.#schedule(0);
   }
 
+  reset(): void {
+    this.#cancelScheduledInspection();
+    this.#pending.clear();
+  }
+
   track(record: Eip155PendingTransactionRecord): void {
     const existing = this.#pending.get(record.transactionId);
     this.#pending.set(record.transactionId, {

@@ -68,6 +68,12 @@ export class AutoLockController {
     this.#onExpired = null;
   }
 
+  /** Stops the current session timer and restores the default duration. */
+  reset(): void {
+    this.stop();
+    this.#durationMs = DEFAULT_AUTO_LOCK_DURATION_MS;
+  }
+
   private schedule(): void {
     if (this.#deadline === null) return;
 

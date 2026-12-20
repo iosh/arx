@@ -62,6 +62,23 @@ const createInstalledCustomNetwork = (input: CustomNetworkInput, namespace: Name
   defaultRpcEndpoints: input.defaultRpcEndpoints,
 });
 
+const createBuiltinNetworks = (adapters: NetworksNamespaceAdapters): Map<ChainRef, InstalledNetwork> => {
+  const networks = new Map<ChainRef, InstalledNetwork>();
+  for (const adapter of Object.values(adapters)) {
+    for (const seed of adapter.builtinNetworks) {
+      networks.set(seed.definition.chainRef, {
+        network: {
+          ...seed.definition,
+          namespace: adapter.namespace,
+          source: "builtin",
+        },
+        defaultRpcEndpoints: seed.defaultRpcEndpoints,
+      });
+    }
+  }
+  return networks;
+};
+
 /** Owns installed network state, RPC configuration, and standalone network mutations. */
 export class Networks implements NetworksReader, NetworkRpcEndpointsReader {
   readonly #adapters: NetworksNamespaceAdapters;
@@ -71,19 +88,7 @@ export class Networks implements NetworksReader, NetworkRpcEndpointsReader {
   #rpcOverrides: ReadonlyMap<ChainRef, NonEmptyRpcEndpoints>;
 
   constructor(options: NetworksOptions) {
-    const networks = new Map<ChainRef, InstalledNetwork>();
-    for (const adapter of Object.values(options.adapters)) {
-      for (const seed of adapter.builtinNetworks) {
-        networks.set(seed.definition.chainRef, {
-          network: {
-            ...seed.definition,
-            namespace: adapter.namespace,
-            source: "builtin",
-          },
-          defaultRpcEndpoints: seed.defaultRpcEndpoints,
-        });
-      }
-    }
+    const networks = createBuiltinNetworks(options.adapters);
 
     for (const record of options.bootstrap.customNetworks) {
       const chainRef = record.definition.chainRef;
@@ -101,6 +106,12 @@ export class Networks implements NetworksReader, NetworkRpcEndpointsReader {
     this.#publishChanged = options.publishChanged;
     this.#networks = networks;
     this.#rpcOverrides = rpcOverrides;
+  }
+
+  /** Restores builtin networks and clears RPC overrides after persistence is cleared. */
+  reset(): void {
+    this.#networks = createBuiltinNetworks(this.#adapters);
+    this.#rpcOverrides = new Map();
   }
 
   get(chainRef: ChainRef): Network | null {

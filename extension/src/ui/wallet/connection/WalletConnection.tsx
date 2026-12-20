@@ -46,8 +46,8 @@ export function WalletLockBoundary({ children }: { children: ReactNode }) {
   const resetHomeView = useHomeView((state) => state.reset);
 
   useWalletEvents(wallet, "walletStatusChanged", (event) => {
-    // Locking discards page state; unlocking must preserve the pending password submission.
-    if (event.status === "locked") {
+    // Locking or resetting discards page state; unlocking must preserve the pending password submission.
+    if (event.status === "locked" || event.status === "uninitialized") {
       // Reset before a following channel response can run the old page's callbacks.
       flushSync(() => {
         resetHomeView();

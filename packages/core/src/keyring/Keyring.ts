@@ -239,6 +239,15 @@ export class Keyring {
     }
   }
 
+  /** Resets all software key state after persistence is cleared. */
+  reset(): void {
+    if (this.#softwareState.status === "unlocked") {
+      this.#softwareState.vault.encryptionKey.fill(0);
+    }
+    this.#softwareState = { status: "uninitialized" };
+    this.#keySources = new Map();
+  }
+
   async prepareInitializeBip39Source(
     params: Bip39SourceInput & Readonly<{ password: string }>,
   ): Promise<KeySourceAddition> {

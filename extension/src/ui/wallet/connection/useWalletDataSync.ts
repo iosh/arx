@@ -12,6 +12,7 @@ import { refreshDappNetworkSelections, refreshPermissions } from "../dappConnect
 import { refreshMnemonicSources } from "../keyring/useMnemonicSources";
 import { refreshNetworkRpcConfigurations } from "../networks/useNetworkRpcConfiguration";
 import { networksQueryOptions, refreshNetworks } from "../networks/useNetworks";
+import { refreshAutoLockDuration } from "../settings/useAutoLockDuration";
 import { refreshTransactions } from "../transactions/transactionQueries";
 import { useWalletEvents } from "./useWalletEvents";
 
@@ -43,6 +44,7 @@ export function useWalletDataSync(wallet: WalletClient) {
   useWalletEvents(
     wallet,
     [
+      "autoLockDurationChanged",
       "accountsChanged",
       "keyringChanged",
       "networksChanged",
@@ -55,6 +57,10 @@ export function useWalletDataSync(wallet: WalletClient) {
     ],
     (event) => {
       switch (event.type) {
+        case "autoLockDurationChanged":
+          refreshAutoLockDuration(queryClient);
+          break;
+
         case "accountsChanged":
           refreshAccounts(queryClient);
           break;

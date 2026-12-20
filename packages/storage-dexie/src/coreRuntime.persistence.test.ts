@@ -256,4 +256,53 @@ describe("CoreRuntime commands", () => {
       (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === reimported.accountGroupId),
     ).toEqual(moved);
   }, 15_000);
+
+  it("resets locked wallet data, settings, dapp state, and pending requests across restarts", async () => {
+    const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
+    const { runtime, persistence } = await openRuntime(databaseName);
+    const { wallet, dappConnections } = runtime;
+    const scope = { origin: "https://reset.example", namespace: "eip155" } as const;
+
+    const created = await wallet.createFromMnemonic({ password: "password", mnemonic: MNEMONIC, name: "Personal" });
+    assert(created.status === "initialized");
+    const group = (await wallet.accounts.listGroups())[0];
+    assert(group);
+
+    await wallet.setAutoLockDuration({ durationMs: 5 * 60_000 });
+    await wallet.permissions.setAccounts({ ...scope, accountIds: [group.accounts[0].accountId] });
+    dappConnections.openConnection(scope);
+    await dappConnections.request({
+      scope,
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0xa" }],
+    });
+
+    await wallet.lock();
+    const pendingUnlock = dappConnections.request({ scope, method: "eth_requestAccounts" });
+    const dappChanges: { chainRef: string; accounts: readonly string[] }[] = [];
+    dappConnections.subscribeStateChanged((change) => dappChanges.push(change.state));
+    const events: WalletApiEvent[] = [];
+    wallet.subscribe((event) => events.push(event));
+
+    await wallet.reset();
+
+    await expect(pendingUnlock).rejects.toMatchObject({ code: "global.rpc.user_rejected_request" });
+    expect(await wallet.getStatus()).toBe("uninitialized");
+    expect(await wallet.keySources.list()).toEqual([]);
+    expect(await wallet.accounts.listGroups()).toEqual([]);
+    expect(await wallet.permissions.list()).toEqual([]);
+    expect(await wallet.dappConnections.listNetworkSelections()).toEqual([]);
+    expect(await wallet.getAutoLockDuration()).toBe(15 * 60_000);
+    expect(dappChanges).toEqual([{ chainRef: "eip155:1", accounts: [] }]);
+    expect(events).toEqual([
+      { type: "unlockRequestsChanged" },
+      { type: "walletStatusChanged", status: "uninitialized" },
+    ]);
+
+    await persistence.close();
+    const reopened = await openRuntime(databaseName);
+    expect(await reopened.runtime.wallet.getStatus()).toBe("uninitialized");
+    expect(await reopened.runtime.wallet.keySources.list()).toEqual([]);
+    expect(await reopened.runtime.wallet.getAutoLockDuration()).toBe(15 * 60_000);
+  }, 15_000);
 });

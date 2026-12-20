@@ -5,7 +5,7 @@ export interface CoreMutationQueue {
   run<T>(mutation: (commit: PersistenceWriter["commit"]) => Promise<T>): Promise<T>;
 }
 
-export const createCoreMutationQueue = (writer: PersistenceWriter): CoreMutationQueue => {
+export const createCoreMutationQueue = (writer: Pick<PersistenceWriter, "commit">): CoreMutationQueue => {
   const commit = writer.commit.bind(writer);
   let tail: Promise<void> = Promise.resolve();
 

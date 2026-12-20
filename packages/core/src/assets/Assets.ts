@@ -29,6 +29,9 @@ export type Assets = Readonly<{
   /** Used only by the complete network-removal command in the shared mutation queue. */
   prepareRemoveNetworkTokens(chainRef: ChainRef): PreparedUpdate | null;
 
+  /** Clears all custom tokens after persistence is cleared. */
+  reset(): void;
+
   /** Reads current on-chain balance for a single token contract regardless of catalog membership. */
   getTokenBalance(input: TokenBalanceInput): Promise<string | null>;
 
@@ -149,6 +152,10 @@ export const createAssets = ({
 
     prepareRemoveNetworkTokens: (chainRef) =>
       prepareRemoval([...tokens.values()].filter((token) => token.chainRef === chainRef)),
+
+    reset() {
+      tokens = new Map();
+    },
 
     async getTokenBalance(input) {
       const network = getNetwork(input.chainRef);

@@ -11,3 +11,7 @@ export function readUiLanguage(): UiLanguage {
   }
   return getBrowserLanguage(navigator.languages);
 }
+
+export function writeUiLanguage(language: UiLanguage): void {
+  localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+}

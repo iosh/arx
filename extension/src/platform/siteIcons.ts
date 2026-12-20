@@ -34,3 +34,7 @@ export const saveSiteIcon = async (origin: string, favIconUrl: string | undefine
     [SITE_ICONS_STORAGE_KEY]: Object.fromEntries(next.slice(-MAX_STORED_SITE_ICONS)),
   });
 };
+
+export const clearSiteIcons = async (): Promise<void> => {
+  await browser.storage.local.remove(SITE_ICONS_STORAGE_KEY);
+};

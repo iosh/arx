@@ -1,9 +1,11 @@
-import { Check, X } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { ListCard, ListRow } from "@/ui/components/ListCard";
+import { SheetHeader } from "@/ui/components/SheetHeader";
 import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/ui/components/ui/sheet";
+import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Sheet, SheetContent, SheetDescription, SheetTrigger } from "@/ui/components/ui/sheet";
 import { Toaster } from "@/ui/components/ui/sonner";
 
 export function RemoveKeySourceSheet({
@@ -25,10 +27,11 @@ export function RemoveKeySourceSheet({
   leadingAction?: ReactNode;
   onConfirm(): void;
 }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation("wallet");
   const [open, setOpen] = useState(false);
   const [backedUp, setBackedUp] = useState(false);
   const helpId = useId();
+  const checkboxId = useId();
 
   return (
     <>
@@ -41,58 +44,39 @@ export function RemoveKeySourceSheet({
           setOpen(nextOpen);
         }}
       >
-        <div className="shrink-0 overflow-hidden rounded-2xl bg-card py-1 text-card-foreground">
+        <ListCard>
           {leadingAction}
           <SheetTrigger asChild>
-            <Button
+            <ListRow
               type="button"
-              variant="ghost"
-              size="lg"
-              className="w-full justify-start px-4 text-destructive-foreground"
+              destructive
               disabled={canRemove !== true || isPending}
               aria-describedby={canRemove === false ? helpId : undefined}
             >
               {label}
-            </Button>
+            </ListRow>
           </SheetTrigger>
-        </div>
+        </ListCard>
         <SheetContent className="gap-4" aria-busy={isPending}>
-          <div className="flex min-h-11 shrink-0 items-center justify-between gap-2 pr-0.5 pl-1">
-            <SheetTitle className="min-w-0 flex-1 wrap-anywhere">{title}</SheetTitle>
-            <SheetClose asChild>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                className="size-7.5 rounded-full text-muted-foreground"
-                aria-label={t("common:close")}
-                disabled={isPending}
-              >
-                <X aria-hidden="true" className="size-4" />
-              </Button>
-            </SheetClose>
-          </div>
-          <SheetDescription className="leading-relaxed wrap-anywhere">{description}</SheetDescription>
+          <SheetHeader title={title} closeDisabled={isPending} />
+          <SheetDescription className="px-1 leading-relaxed wrap-anywhere">{description}</SheetDescription>
           {canRemove === false && (
             <p id={helpId} className="px-1 text-xs leading-relaxed text-muted-foreground" aria-live="polite">
               {t("lastAccountRemoval")}
             </p>
           )}
-          <label className="flex items-start gap-2 px-1 text-sm font-medium wrap-anywhere">
-            <span className="relative mt-0.5 flex size-4 shrink-0">
-              <input
-                type="checkbox"
-                checked={backedUp}
-                onChange={(event) => setBackedUp(event.target.checked)}
-                disabled={isPending}
-                className="peer size-4 appearance-none rounded border border-muted-foreground bg-card outline-none checked:border-foreground checked:bg-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-45"
-              />
-              <Check
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0.5 hidden size-3 text-card peer-checked:block"
-              />
-            </span>
-            {backupLabel}
+          <label
+            htmlFor={checkboxId}
+            className="flex cursor-pointer items-start gap-2.5 px-1 text-sm font-medium wrap-anywhere"
+          >
+            <Checkbox
+              id={checkboxId}
+              checked={backedUp}
+              disabled={isPending}
+              onCheckedChange={(checked) => setBackedUp(checked === true)}
+              className="mt-0.5"
+            />
+            <span>{backupLabel}</span>
           </label>
           <Button
             type="button"

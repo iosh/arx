@@ -204,6 +204,8 @@ export type WalletApi = Readonly<{
   lock(): Promise<void>;
   /** Returns false when the current password does not match; success does not renew the session. */
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<boolean>;
+  /** Clears all local wallet data, settings, permissions, and pending requests, returning to uninitialized. */
+  reset(): Promise<void>;
   getAutoLockDuration(): Promise<number>;
   setAutoLockDuration(input: { durationMs: number }): Promise<void>;
   /** Notifies the wallet of authenticated first-party UI input; expired sessions stay locked. */

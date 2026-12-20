@@ -154,6 +154,11 @@ export class Permissions implements PermissionsReader {
     return this.#prepareUpdate(nextRecords, persistenceChanges, changedScopes);
   }
 
+  /** Clears all permissions after persistence is cleared. */
+  reset(): void {
+    this.#records = new Map();
+  }
+
   #prepareUpdate(
     nextRecords: ReadonlyMap<string, PermissionRecord>,
     persistenceChanges: readonly PersistenceChange[],

@@ -12,6 +12,8 @@ import type { PersistenceChange } from "./persistenceTypes.js";
 export interface PersistenceWriter {
   /** Commits one complete set of canonical record changes atomically. */
   commit(changes: readonly PersistenceChange[]): Promise<void>;
+  /** Clears all persisted wallet records atomically. */
+  clear(): Promise<void>;
 }
 
 export interface CorePersistenceReaders {

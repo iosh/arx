@@ -1,7 +1,7 @@
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { UI_LANGUAGES } from "./languages";
-import { readUiLanguage } from "./preferences";
+import { UI_LANGUAGES, type UiLanguage } from "./languages";
+import { readUiLanguage, writeUiLanguage } from "./preferences";
 import { resources } from "./resources";
 
 export const i18n = createInstance();
@@ -19,3 +19,8 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   react: { useSuspense: false },
 });
+
+export function setUiLanguage(language: UiLanguage): void {
+  writeUiLanguage(language);
+  void i18n.changeLanguage(language);
+}

@@ -8,17 +8,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { UI_LANGUAGES, type UiLanguage } from "./languages";
-import { UI_LANGUAGE_STORAGE_KEY } from "./preferences";
-
-const languageNames: Record<UiLanguage, string> = { en: "English", "zh-CN": "简体中文" };
+import { setUiLanguage } from "./i18n";
+import { UI_LANGUAGE_NAMES, UI_LANGUAGES, type UiLanguage } from "./languages";
 
 export function LanguageMenu() {
   const { t, i18n } = useTranslation();
-  function selectLanguage(language: UiLanguage) {
-    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
-    void i18n.changeLanguage(language);
-  }
 
   return (
     <DropdownMenu>
@@ -29,7 +23,7 @@ export function LanguageMenu() {
           aria-label={t("language")}
         >
           <Globe aria-hidden="true" />
-          {languageNames[i18n.resolvedLanguage as UiLanguage]}
+          {UI_LANGUAGE_NAMES[i18n.resolvedLanguage as UiLanguage]}
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
@@ -39,10 +33,10 @@ export function LanguageMenu() {
             <DropdownMenuRadioItem
               key={language}
               value={language}
-              onSelect={() => selectLanguage(language)}
+              onSelect={() => setUiLanguage(language)}
               lang={language}
             >
-              {languageNames[language]}
+              {UI_LANGUAGE_NAMES[language]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

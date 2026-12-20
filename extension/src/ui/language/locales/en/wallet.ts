@@ -473,6 +473,42 @@ export const wallet = {
     "Once approved, the spender can transfer any item in this collection from this account at any time until revoked.",
   approvalCopyRawData: "Copy raw data",
   approvalRawDataCopied: "Raw data copied",
+
+  autoLock: "Auto-lock",
+  autoLockNotice: "Starts counting from your last action in ARX.",
+  autoLockMinutes_one: "{{count}} minute",
+  autoLockMinutes_other: "{{count}} minutes",
+  autoLockHours_one: "{{count}} hour",
+  autoLockHours_other: "{{count}} hours",
+  changeUnlockPassword: "Change unlock password",
+  currentPassword: "Current password",
+  newPassword: "New password",
+  confirmNewPassword: "Confirm new password",
+  passwordChanged: "Unlock password updated",
+  appearance: "Appearance",
+  themeSystem: "System",
+  themeLight: "Light",
+  themeDark: "Dark",
+  version: "Version",
+
+  resetWallet: "Reset wallet",
+  resetWalletTitle: "Reset wallet?",
+  resetWalletDescription:
+    "All wallets, accounts, and settings on this device will be cleared. Without your recovery phrases and private keys, your assets cannot be recovered.",
+  resetWalletBackupConfirm: "I have backed up all recovery phrases and private keys",
+
+  forgotPassword: "Forgot password",
+  backToUnlock: "Back to unlock",
+  forgotPasswordDescription:
+    "Unlock passwords can't be recovered. You can clear wallet data on this device and re-import with your recovery phrase.",
+  willBeCleared: "Will be cleared",
+  forgotPasswordMnemonicSummary_one: "Recovery phrase · {{count}} account",
+  forgotPasswordMnemonicSummary_other: "Recovery phrase · {{count}} accounts",
+  importedPrivateKey: "Imported private key",
+  forgotPasswordReimportNotice:
+    "Recovery phrases and private keys can be re-imported. Connected sites and settings won't be kept.",
+  forgotPasswordBackupConfirm: "I have backed up the recovery phrases and private keys above",
+  clearWalletData: "Clear wallet data",
 } as const;
 
 export type WalletMessages = { [Key in keyof typeof wallet]: string };

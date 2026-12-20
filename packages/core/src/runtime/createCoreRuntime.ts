@@ -38,6 +38,7 @@ import { createTransactions } from "../transactions/Transactions.js";
 import { createTransferPreparer } from "../transactions/transfer.js";
 import { AutoLockController } from "../wallet/AutoLockController.js";
 import { createAccountKeys } from "../wallet/accountKeys.js";
+import { createWalletReset } from "../wallet/resetWallet.js";
 import { WalletCoordinator } from "../wallet/WalletCoordinator.js";
 import { getWalletStatus } from "../wallet/walletStatus.js";
 import type { CoreRuntime, CreateCoreRuntimeInput } from "./coreRuntime.js";
@@ -231,6 +232,20 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     transactions: input.persistence.readers.transactions,
     dappConnections,
   });
+  const walletReset = createWalletReset({
+    mutations,
+    clearPersistence: () => input.persistence.writer.clear(),
+    keyring,
+    accounts,
+    networks,
+    assets,
+    permissions,
+    dappConnections,
+    dappAuthorization,
+    autoLock,
+    transactionMonitor,
+    publishChanged: publishWalletEvent,
+  });
   const walletApi = createWalletApi({
     subscribe: (listener) => {
       walletEventListeners.add(listener);
@@ -240,6 +255,7 @@ export const createCoreRuntime = async (input: CreateCoreRuntimeInput): Promise<
     },
     autoLock,
     coordinator: walletCoordinator,
+    walletReset,
     keyring,
     accounts,
     networks,

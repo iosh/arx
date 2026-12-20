@@ -5,7 +5,7 @@ import { createDexiePersistence } from "@arx/storage-dexie";
 import { createWalletHost } from "@arx/wallet-api/host";
 import browser from "webextension-polyfill";
 import { defineBackground } from "wxt/utils/define-background";
-import { saveSiteIcon } from "@/platform/siteIcons";
+import { clearSiteIcons, saveSiteIcon } from "@/platform/siteIcons";
 import { startBackgroundHeartbeat } from "./backgroundHeartbeat";
 import { handleBrowserConnection } from "./browserConnection";
 import { startNotificationWindowController } from "./notificationWindow";
@@ -16,6 +16,16 @@ const createBackgroundHosts = async () => {
   const persistence = createDexiePersistence({ databaseName: DATABASE_NAME });
   const runtime = await createCoreRuntime({ persistence });
   const notifications = startNotificationWindowController(runtime.wallet);
+
+  const wallet: typeof runtime.wallet = {
+    ...runtime.wallet,
+    reset: async () => {
+      await runtime.wallet.reset();
+      await clearSiteIcons().catch((error) => {
+        console.error("[arx:bg]", "failed to clear site icons after reset", error);
+      });
+    },
+  };
 
   const dappConnections: typeof runtime.dappConnections = {
     ...runtime.dappConnections,
@@ -32,7 +42,7 @@ const createBackgroundHosts = async () => {
   };
 
   return {
-    wallet: createWalletHost({ api: runtime.wallet }),
+    wallet: createWalletHost({ api: wallet }),
     dapp: createDappTransportHost({ dappConnections }),
   };
 };

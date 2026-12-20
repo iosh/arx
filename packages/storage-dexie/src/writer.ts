@@ -101,27 +101,20 @@ export const createPersistenceWriter = (context: DexiePersistenceContext): Persi
   async commit(changes) {
     await context.commit(async () => {
       await context.ready;
-      await context.db.transaction(
-        "rw",
-        [
-          context.db.encryptedVault,
-          context.db.settings,
-          context.db.keySources,
-          context.db.accountGroups,
-          context.db.accountSelection,
-          context.db.permissions,
-          context.db.customNetworks,
-          context.db.networkRpcOverrides,
-          context.db.tokens,
-          context.db.dappNetworkSelections,
-          context.db.transactions,
-        ],
-        async () => {
-          for (const change of changes) {
-            await applyChange(context, change);
-          }
-        },
-      );
+      await context.db.transaction("rw", context.db.tables, async () => {
+        for (const change of changes) {
+          await applyChange(context, change);
+        }
+      });
+    });
+  },
+
+  async clear() {
+    await context.commit(async () => {
+      await context.ready;
+      await context.db.transaction("rw", context.db.tables, async () => {
+        await Promise.all(context.db.tables.map((table) => table.clear()));
+      });
     });
   },
 });

@@ -11,6 +11,7 @@ import type { DappAuthorization } from "../permissions/createDappAuthorization.j
 import type { Transactions } from "../transactions/Transactions.js";
 import type { TransferPreparer } from "../transactions/transfer.js";
 import type { AutoLockController } from "../wallet/AutoLockController.js";
+import type { WalletReset } from "../wallet/resetWallet.js";
 import type { WalletCoordinator } from "../wallet/WalletCoordinator.js";
 import { assertWalletUnlocked } from "../wallet/walletStatus.js";
 import type { WalletApi } from "./WalletApi.js";
@@ -19,6 +20,7 @@ type CreateWalletApiOptions = Readonly<{
   subscribe: WalletApi["subscribe"];
   autoLock: Pick<AutoLockController, "getDuration">;
   coordinator: WalletCoordinator;
+  walletReset: WalletReset;
   keyring: Keyring;
   accounts: Accounts;
   networks: Networks;
@@ -39,6 +41,7 @@ export const createWalletApi = ({
   subscribe,
   autoLock,
   coordinator,
+  walletReset,
   keyring,
   accounts,
   networks,
@@ -60,6 +63,7 @@ export const createWalletApi = ({
   unlock: async ({ password }) => coordinator.unlock(password),
   lock: async () => coordinator.lock(),
   changePassword: async (input) => coordinator.changePassword(input),
+  reset: async () => walletReset.reset(),
   getAutoLockDuration: async () => autoLock.getDuration(),
   setAutoLockDuration: async ({ durationMs }) => coordinator.setAutoLockDuration(durationMs),
   notifyUserActivity: async () => coordinator.notifyUserActivity(),

@@ -216,6 +216,13 @@ export class Accounts {
     };
   }
 
+  /** Resets all in-memory accounts after persistence is cleared. */
+  reset(): void {
+    this.#groups = new Map();
+    this.#groupIdsByAccountId = new Map();
+    this.#selection = null;
+  }
+
   private prepareRenameGroup(accountGroupId: AccountGroupId, alias: string | undefined): PreparedUpdate | null {
     const current = this.requireGroupRecord(accountGroupId);
     if (current.alias === alias) return null;

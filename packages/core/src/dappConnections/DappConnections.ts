@@ -210,6 +210,20 @@ export class DappConnections {
     };
   }
 
+  /** Clears persisted network selections and refreshes open dapp connections to empty accounts and default chains. */
+  reset(): void {
+    this.#networkSelections = new Map();
+
+    const stateChanges: DappConnectionStateChanged[] = [];
+    for (const active of this.#activeConnections.values()) {
+      const defaultChainRef = this.#defaultChainRefs[active.scope.namespace];
+      const change = this.#replaceOpenConnectionState(active.scope, defaultChainRef);
+      if (change) stateChanges.push(change);
+    }
+
+    this.#publishStateChanges(stateChanges);
+  }
+
   #replaceOpenConnectionState(scope: DappScope, chainRef: ChainRef): DappConnectionStateChanged | null {
     const key = dappScopeKey(scope);
     const active = this.#activeConnections.get(key);

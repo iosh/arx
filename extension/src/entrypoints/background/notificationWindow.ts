@@ -21,10 +21,13 @@ const buildRequestKeys = async (wallet: WalletApi): Promise<Set<string>> => {
   return keys;
 };
 
-const findExistingNotificationWindow = async (notificationUrl: string): Promise<number | null> => {
+const findExistingNotificationWindow = async (
+  notificationUrl: string,
+  excludeWindowIds: ReadonlySet<number>,
+): Promise<number | null> => {
   const windows = await browser.windows.getAll({ populate: true, windowTypes: ["popup"] });
   for (const win of windows) {
-    if (win.id === undefined) continue;
+    if (win.id === undefined || excludeWindowIds.has(win.id)) continue;
     if (win.tabs?.some((tab) => tab.url?.startsWith(notificationUrl))) {
       return win.id;
     }
@@ -38,6 +41,10 @@ const computeWindowPosition = async (): Promise<{ top?: number; left?: number }>
     if (target.type !== "normal") {
       const normalWindows = await browser.windows.getAll({ windowTypes: ["normal"] });
       target = normalWindows.find((win) => win.focused) ?? normalWindows[0] ?? target;
+    }
+
+    if (target.state === "fullscreen") {
+      return {};
     }
 
     if (target.top !== undefined && target.left !== undefined && target.width !== undefined) {
@@ -55,9 +62,11 @@ const computeWindowPosition = async (): Promise<{ top?: number; left?: number }>
 
 export const startNotificationWindowController = (wallet: WalletApi): NotificationWindowController => {
   const notificationUrl = browser.runtime.getURL("/notification.html");
+  const closingWindowIds = new Set<number>();
   let notificationWindowId: number | null = null;
   let openPromise: Promise<void> | null = null;
   let knownRequestKeys = new Set<string>();
+  let initialized = false;
   let syncing = false;
   let resyncRequested = false;
 
@@ -69,11 +78,28 @@ export const startNotificationWindowController = (wallet: WalletApi): Notificati
     }
   };
 
+  const closeNotificationWindow = async (searchExisting = false): Promise<void> => {
+    const windowId =
+      notificationWindowId ??
+      (searchExisting ? await findExistingNotificationWindow(notificationUrl, closingWindowIds) : null);
+    if (windowId === null) return;
+
+    notificationWindowId = null;
+    closingWindowIds.add(windowId);
+    try {
+      await browser.windows.remove(windowId);
+    } catch {
+      // Window was already closed; remove tracking entry since onRemoved will not fire.
+      closingWindowIds.delete(windowId);
+    }
+  };
+
   const openOrFocusWindow = async (): Promise<void> => {
     if (openPromise) return openPromise;
 
     openPromise = (async () => {
-      const existingId = notificationWindowId ?? (await findExistingNotificationWindow(notificationUrl));
+      const existingId =
+        notificationWindowId ?? (await findExistingNotificationWindow(notificationUrl, closingWindowIds));
       if (existingId !== null) {
         try {
           await browser.windows.update(existingId, { focused: true });
@@ -85,20 +111,35 @@ export const startNotificationWindowController = (wallet: WalletApi): Notificati
       }
 
       const position = await computeWindowPosition();
-      const created = await browser.windows.create({
+      const baseOptions = {
         url: notificationUrl,
-        type: "popup",
+        type: "popup" as const,
         width: NOTIFICATION_WIDTH,
         height: NOTIFICATION_HEIGHT,
         focused: true,
-        ...position,
-      });
+      };
+
+      let created: browser.Windows.Window;
+      let positioned = false;
+      if (position.left !== undefined || position.top !== undefined) {
+        try {
+          created = await browser.windows.create({ ...baseOptions, ...position });
+          positioned = true;
+        } catch {
+          // Fall back to browser default placement if computed bounds are rejected (e.g. window near screen edge).
+          created = await browser.windows.create(baseOptions);
+        }
+      } else {
+        created = await browser.windows.create(baseOptions);
+      }
 
       notificationWindowId = created.id ?? null;
 
       // Firefox may ignore left/top on windows.create; adjust position after creation if needed.
       if (
+        positioned &&
         notificationWindowId !== null &&
+        created.state !== "fullscreen" &&
         position.left !== undefined &&
         position.top !== undefined &&
         (created.left !== position.left || created.top !== position.top)
@@ -137,9 +178,12 @@ export const startNotificationWindowController = (wallet: WalletApi): Notificati
         knownRequestKeys = nextKeys;
         await updateBadge(nextKeys.size);
 
-        if (hasNewRequest) {
+        if (nextKeys.size === 0) {
+          await closeNotificationWindow(!initialized);
+        } else if (hasNewRequest) {
           await openOrFocusWindow();
         }
+        initialized = true;
       } while (resyncRequested);
     } finally {
       syncing = false;
@@ -147,15 +191,11 @@ export const startNotificationWindowController = (wallet: WalletApi): Notificati
   };
 
   const handleWindowRemoved = (windowId: number): void => {
+    if (closingWindowIds.delete(windowId)) return;
     if (windowId !== notificationWindowId) return;
     notificationWindowId = null;
 
-    void (async () => {
-      const remaining = await buildRequestKeys(wallet);
-      if (remaining.size > 0) {
-        await wallet.approvals.rejectAll();
-      }
-    })().catch((error) => {
+    void wallet.approvals.rejectAll().catch((error) => {
       console.error("[arx:bg]", "failed to reject pending approvals on window close", error);
     });
   };
@@ -174,7 +214,13 @@ export const startNotificationWindowController = (wallet: WalletApi): Notificati
   });
 
   const focusIfOpen = async (): Promise<void> => {
-    const existingId = notificationWindowId ?? (await findExistingNotificationWindow(notificationUrl));
+    if (openPromise) {
+      await openPromise;
+      return;
+    }
+
+    const existingId =
+      notificationWindowId ?? (await findExistingNotificationWindow(notificationUrl, closingWindowIds));
     if (existingId === null) return;
     try {
       await browser.windows.update(existingId, { focused: true });

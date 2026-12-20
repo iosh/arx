@@ -1,7 +1,7 @@
 import type { Approval, UnlockRequest } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PopupErrorScreen } from "@/ui/components/PopupErrorScreen";
 import { PopupLoadingScreen } from "@/ui/components/PopupLoadingScreen";
@@ -253,12 +253,6 @@ function NotificationContent() {
 
   const ready = approvalsQuery.isSuccess && unlockRequestsQuery.isSuccess;
   const queue = ready ? buildQueue(approvalsQuery.data, unlockRequestsQuery.data) : [];
-
-  useEffect(() => {
-    if (ready && queue.length === 0) {
-      window.close();
-    }
-  }, [ready, queue.length]);
 
   if (approvalsQuery.isError || unlockRequestsQuery.isError) {
     return <PopupErrorScreen />;

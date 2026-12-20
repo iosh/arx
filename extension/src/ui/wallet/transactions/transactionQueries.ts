@@ -13,6 +13,7 @@ import { infiniteQueryOptions, type QueryClient, queryOptions, skipToken } from 
 
 const transactionsKey = ["transactions"] as const;
 const detailKey = [...transactionsKey, "detail"] as const;
+const replacementStatusKey = [...transactionsKey, "replacementStatus"] as const;
 const listKey = [...transactionsKey, "list"] as const;
 const pendingKey = [...transactionsKey, "pending"] as const;
 const recentKey = [...transactionsKey, "recent"] as const;
@@ -30,7 +31,7 @@ export function transactionQueryOptions(wallet: WalletClient, transactionId: Tra
 
 export function replacementStatusQueryOptions(wallet: WalletClient, transactionId: TransactionId | undefined) {
   return queryOptions({
-    queryKey: [...detailKey, transactionId, "replacementStatus"] as const,
+    queryKey: [...replacementStatusKey, transactionId] as const,
     queryFn: transactionId ? () => wallet.transactions.getReplacementStatus(transactionId) : skipToken,
   });
 }
@@ -124,6 +125,7 @@ export function refreshTransactions(queryClient: QueryClient, transactionIds: re
     void queryClient.invalidateQueries({ queryKey: [...detailKey, transactionId] });
   }
 
+  void queryClient.invalidateQueries({ queryKey: replacementStatusKey });
   void queryClient.invalidateQueries({ queryKey: listKey });
   void queryClient.invalidateQueries({ queryKey: pendingKey });
   void queryClient.invalidateQueries({ queryKey: recentKey });

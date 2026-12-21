@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ImportPrivateKeyPage } from "@/ui/pages/onboarding/ImportPrivateKeyPage";
+import { SetupPrivateKeyPage } from "@/ui/pages/onboarding/SetupPrivateKeyPage";
 
-export const Route = createFileRoute("/onboarding/import-private-key")({ component: ImportPrivateKeyPage });
+export const Route = createFileRoute("/onboarding/import-private-key")({ component: SetupPrivateKeyPage });

@@ -56,7 +56,6 @@ export function UnlockForm({
           {...register("password", { required: true })}
           id={id}
           fieldLabel={t("unlockPassword")}
-          groupClassName="border-border bg-card [&_button]:size-7 [&_button]:rounded-md"
           autoComplete="current-password"
           disabled={pending}
           aria-invalid={incorrect}

@@ -16,30 +16,22 @@ function WelcomeScreen() {
   const { t } = useTranslation("onboarding");
 
   return (
-    <div className="flex min-h-dvh flex-col font-sans">
-      <title>{t("welcomeTitle")} · ARX</title>
-      <header className="flex h-16 shrink-0 items-center justify-between px-6 sm:px-10">
-        <span className="text-xl leading-tight font-bold text-brand">ARX</span>
-        <LanguageMenu />
-      </header>
-      <main className="flex flex-1 items-center justify-center px-6 pb-16 sm:px-10">
-        <section className="flex w-full max-w-onboarding flex-col gap-6 rounded-xl bg-card p-8 text-card-foreground shadow-onboarding">
-          <h1 className="text-3xl leading-snug font-semibold">{t("welcomeTitle")}</h1>
-          <Button asChild size="lg" className="w-full">
-            <Link to="/onboarding/create-wallet">{t("createWallet")}</Link>
+    <OnboardingLayout headerAction={<LanguageMenu />}>
+      <OnboardingCard title={t("welcomeTitle")}>
+        <Button asChild size="lg" className="w-full">
+          <Link to="/onboarding/create-wallet">{t("createWallet")}</Link>
+        </Button>
+        <div className="flex flex-col gap-3">
+          <h2 className="text-xs text-muted-foreground">{t("existingWallet")}</h2>
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link to="/onboarding/import-mnemonic">{t("importRecoveryPhrase")}</Link>
           </Button>
-          <div className="flex flex-col gap-3">
-            <h2 className="text-xs text-muted-foreground">{t("existingWallet")}</h2>
-            <Button asChild variant="outline" size="lg" className="w-full">
-              <Link to="/onboarding/import-mnemonic">{t("importRecoveryPhrase")}</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="w-full">
-              <Link to="/onboarding/import-private-key">{t("importPrivateKey")}</Link>
-            </Button>
-          </div>
-        </section>
-      </main>
-    </div>
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link to="/onboarding/import-private-key">{t("importPrivateKey")}</Link>
+          </Button>
+        </div>
+      </OnboardingCard>
+    </OnboardingLayout>
   );
 }
 

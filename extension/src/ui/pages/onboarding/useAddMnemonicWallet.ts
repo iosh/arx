@@ -26,7 +26,6 @@ export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
   const addition = useWalletMutation({
     mutationFn: wallet.keySources.addMnemonic,
     gcTime: 0,
-    toasterId: ({ backupStatus }) => (backupStatus === "pending" ? "defer-backup" : undefined),
   });
   const confirmation = useWalletMutation({
     mutationFn: wallet.keySources.addMnemonicAndMoveAccount,

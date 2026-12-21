@@ -14,7 +14,7 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { CreatePasswordForm } from "./CreatePasswordForm";
 
-export function ImportPrivateKeyPage() {
+export function SetupPrivateKeyPage() {
   const [password, setPassword] = useState<string | null>(null);
 
   return password === null ? (

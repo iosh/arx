@@ -5,17 +5,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
+import { SelectSheet, type SelectSheetOption } from "@/ui/layout/SelectSheet";
 import { getNamespaceUi } from "@/ui/namespaces";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/ui/primitives/dropdown-menu";
+import { Badge } from "@/ui/primitives/badge";
+import { Button } from "@/ui/primitives/button";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 import { useSelectAccount } from "@/ui/wallet/accounts/useSelectAccount";
@@ -27,7 +20,7 @@ export function AccountSwitcher({ selectedGroup }: Readonly<{ selectedGroup: Acc
   const { mutate: selectAccount, isPending: isSelectingAccount } = useSelectAccount();
   const { data: accountGroups } = useVisibleAccounts();
   const { data: wallets } = useMnemonicSources();
-  const groups = accountGroups && groupAccountsBySource(accountGroups, wallets);
+  const groups = accountGroups ? groupAccountsBySource(accountGroups, wallets) : [];
 
   function select(accountGroupId: AccountGroupId) {
     if (accountGroupId === selectedGroup?.accountGroupId) {
@@ -37,43 +30,61 @@ export function AccountSwitcher({ selectedGroup }: Readonly<{ selectedGroup: Acc
     selectAccount(accountGroupId, { onSuccess: () => setOpen(false) });
   }
 
+  function buildOption(accountGroup: AccountGroup, groupName?: string): SelectSheetOption<AccountGroupId> {
+    const addresses = accountGroup.accounts
+      .map((account) => getNamespaceUi(account.namespace).shortAddress(account.defaultAddress))
+      .join(" · ");
+
+    return {
+      value: accountGroup.accountGroupId,
+      group: groupName,
+      leading: <AccountIdenticon seed={accountGroup.accountGroupId} size={32} />,
+      label: getAccountName(accountGroup, t),
+      badge: accountGroup.source.type === "private-key" ? <Badge>{t("privateKey")}</Badge> : undefined,
+      description: addresses,
+    };
+  }
+
+  const options: SelectSheetOption<AccountGroupId>[] = groups.flatMap((group) =>
+    group.type === "private-key"
+      ? [buildOption(group.accountGroup)]
+      : group.accountGroups.map((accountGroup) => buildOption(accountGroup, group.source.name)),
+  );
+
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <AccountSwitchTrigger accountGroup={selectedGroup} />
-      {open && (
-        <DropdownMenuPortal>
-          <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-overlay" />
-        </DropdownMenuPortal>
-      )}
-      <DropdownMenuContent
-        align="start"
-        alignOffset={-6}
-        sideOffset={6}
-        collisionPadding={14}
-        className="flex w-93 max-w-[calc(100vw-1.75rem)] flex-col overflow-hidden rounded-2xl border-0 bg-card px-0 py-1 text-card-foreground shadow-none"
-      >
-        <DropdownMenuRadioGroup value={selectedGroup?.accountGroupId} className="min-h-14 overflow-y-auto">
-          {groups?.map((group) => (
-            <AccountSwitchGroup key={group.id} group={group} disabled={isSelectingAccount} onSelect={select} />
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuItem
-          asChild
-          className="h-12 shrink-0 gap-3 rounded-none border-t border-border px-4 text-sm font-semibold"
-        >
-          <Link to="/wallet/accounts">
-            <span className="flex size-8 items-center justify-center">
-              <Settings2 aria-hidden="true" className="size-4" />
-            </span>
-            {t("manageAccounts")}
-          </Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <AccountSwitchTrigger accountGroup={selectedGroup} open={open} onOpen={() => setOpen(true)} />
+
+      <SelectSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={t("switchAccount")}
+        value={selectedGroup?.accountGroupId}
+        options={options}
+        disabled={isSelectingAccount}
+        onSelect={select}
+        footer={
+          <div className="border-t border-border pt-2">
+            <Button asChild variant="ghost" className="h-11 w-full justify-start gap-3 px-2.5 text-sm font-semibold">
+              <Link to="/wallet/accounts" onClick={() => setOpen(false)}>
+                <span className="flex size-8 items-center justify-center">
+                  <Settings2 aria-hidden="true" className="size-4" />
+                </span>
+                {t("manageAccounts")}
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+    </>
   );
 }
 
-function AccountSwitchTrigger({ accountGroup }: { accountGroup: AccountGroup | undefined }) {
+function AccountSwitchTrigger({
+  accountGroup,
+  open,
+  onOpen,
+}: Readonly<{ accountGroup: AccountGroup | undefined; open: boolean; onOpen: () => void }>) {
   const { t } = useTranslation("accounts");
   const { data: source } = useMnemonicSource(accountGroup);
   const name = accountGroup ? getAccountName(accountGroup, t) : null;
@@ -81,99 +92,25 @@ function AccountSwitchTrigger({ accountGroup }: { accountGroup: AccountGroup | u
 
   return (
     <h1 className="min-w-0 flex-1 text-base font-semibold">
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={name ? `${t("switchAccount")} · ${name}` : t("switchAccount")}
-          className="group grid h-11 w-full grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {accountGroup && <AccountIdenticon seed={accountGroup.accountGroupId} />}
-          <span className="col-start-2 flex h-11 min-w-0 flex-col justify-center px-1">
-            <span className="truncate text-xs leading-4 font-medium text-muted-foreground">{sourceName}</span>
-            <span className="flex h-6 min-w-0 items-center gap-1">
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              <ChevronDown
-                aria-hidden="true"
-                className="size-3.25 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180"
-              />
-            </span>
+      <button
+        type="button"
+        aria-label={name ? `${t("switchAccount")} · ${name}` : t("switchAccount")}
+        aria-expanded={open}
+        onClick={onOpen}
+        className="grid h-11 w-full cursor-pointer grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {accountGroup && <AccountIdenticon seed={accountGroup.accountGroupId} />}
+        <span className="col-start-2 flex h-11 min-w-0 flex-col justify-center px-1">
+          <span className="truncate text-xs leading-4 font-medium text-muted-foreground">{sourceName}</span>
+          <span className="flex h-6 min-w-0 items-center gap-1">
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+            />
           </span>
-        </button>
-      </DropdownMenuTrigger>
+        </span>
+      </button>
     </h1>
-  );
-}
-
-function AccountSwitchGroup({
-  group,
-  disabled,
-  onSelect,
-}: {
-  group: ReturnType<typeof groupAccountsBySource>[number];
-  disabled: boolean;
-  onSelect(accountGroupId: AccountGroupId): void;
-}) {
-  if (group.type === "private-key") {
-    return <AccountSwitchItem accountGroup={group.accountGroup} disabled={disabled} onSelect={onSelect} />;
-  }
-
-  return (
-    <DropdownMenuGroup aria-label={group.source.name}>
-      <div className="flex h-7 items-center px-4 text-xs font-medium text-muted-foreground">
-        <span className="truncate">{group.source.name}</span>
-      </div>
-      {group.accountGroups.map((accountGroup) => (
-        <AccountSwitchItem
-          key={accountGroup.accountGroupId}
-          accountGroup={accountGroup}
-          disabled={disabled}
-          onSelect={onSelect}
-        />
-      ))}
-    </DropdownMenuGroup>
-  );
-}
-
-function AccountSwitchItem({
-  accountGroup,
-  disabled,
-  onSelect,
-}: {
-  accountGroup: AccountGroup;
-  disabled: boolean;
-  onSelect(accountGroupId: AccountGroupId): void;
-}) {
-  const { t } = useTranslation("accounts");
-  const accountName = getAccountName(accountGroup, t);
-
-  return (
-    <DropdownMenuRadioItem
-      value={accountGroup.accountGroupId}
-      textValue={accountName}
-      disabled={disabled}
-      className="h-14 gap-3 rounded-none px-4 pr-11 text-sm font-semibold [&>span:first-child]:right-4 [&>span:first-child]:size-4"
-      onSelect={(event) => {
-        event.preventDefault();
-        onSelect(accountGroup.accountGroupId);
-      }}
-    >
-      <AccountIdenticon seed={accountGroup.accountGroupId} size={32} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{accountName}</span>
-          {accountGroup.source.type === "private-key" && (
-            <span className="shrink-0 rounded bg-secondary px-1.5 py-px text-xs font-medium text-muted-foreground">
-              {t("privateKey")}
-            </span>
-          )}
-        </span>
-        <span className="min-h-4 text-xs leading-4 font-normal text-muted-foreground">
-          {accountGroup.accounts.map((account) => {
-            const { CompactAddress } = getNamespaceUi(account.namespace);
-            return <CompactAddress key={account.accountId} address={account.defaultAddress} />;
-          })}
-        </span>
-      </span>
-    </DropdownMenuRadioItem>
   );
 }

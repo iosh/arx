@@ -2,16 +2,16 @@ import { type BackupStatus, KeyringInvalidMnemonicError } from "@arx/core/wallet
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useMutation } from "@tanstack/react-query";
 import { Navigate, useBlocker, useNavigate } from "@tanstack/react-router";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmAccountMoveSheet } from "@/ui/components/accounts/ConfirmAccountMoveSheet";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { UnlockForm } from "@/ui/components/unlock-form/UnlockForm";
+import { UnlockForm } from "@/ui/components/UnlockForm";
 import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useWalletError } from "@/ui/wallet/useWalletError";
+import { useWalletError, useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { MnemonicBackup } from "./mnemonic/MnemonicBackup";
 import { MnemonicForm } from "./mnemonic/MnemonicForm";
 import { type MnemonicFields, type MnemonicWord, mnemonicDefaultValues, mnemonicFromFields } from "./mnemonic/mnemonic";
@@ -45,6 +45,8 @@ export function AddMnemonicWalletPage({ mode }: { mode: AdditionMode }) {
 function NewMnemonicWallet(context: AddMnemonicWalletContext) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("onboarding");
+  const formatError = useWalletErrorMessage();
+  const [deferError, setDeferError] = useState<string | null>(null);
   const flow = useAddMnemonicWallet(context);
   const generation = useMutation({ mutationFn: () => wallet.keySources.generateMnemonic(), gcTime: 0 });
   const { mutate: generateMnemonic } = generation;
@@ -66,17 +68,22 @@ function NewMnemonicWallet(context: AddMnemonicWalletContext) {
   async function add(backupStatus: BackupStatus, returnFocusElement?: HTMLElement | null) {
     if (!mnemonic) return false;
     const deferred = backupStatus === "pending";
+    if (deferred) setDeferError(null);
     return flow.add(
       { mnemonic, backupStatus },
       {
         returnFocusElement,
         onDuplicate: (walletName) => {
-          toast.error(t("phraseAlreadyImported", { walletName }), {
-            duration: Infinity,
-            closeButton: true,
-            toasterId: deferred ? "defer-backup" : undefined,
-          });
+          const message = t("phraseAlreadyImported", { walletName });
+          if (deferred) setDeferError(message);
+          else toast.error(message, { duration: Infinity, closeButton: true });
         },
+        onError: deferred
+          ? (error) => {
+              const message = formatError(error);
+              if (message) setDeferError(message);
+            }
+          : undefined,
       },
     );
   }
@@ -89,6 +96,8 @@ function NewMnemonicWallet(context: AddMnemonicWalletContext) {
         pending={flow.isAdding}
         loading
         submitDisabled={!flow.canAdd}
+        deferError={deferError}
+        onClearDeferError={() => setDeferError(null)}
         onComplete={() => void add("confirmed").catch(() => undefined)}
         onDefer={(trigger) => add("pending", trigger).catch(() => false)}
       />

@@ -3,12 +3,12 @@ import { Suspense, useEffect, useState } from "react";
 import { createUiRouter } from "@/router";
 import { AppErrorScreen } from "@/ui/layout/AppErrorScreen";
 import { AppLoadingScreen } from "@/ui/layout/AppLoadingScreen";
+import { OnboardingLauncher } from "@/ui/pages/unlock/OnboardingLauncher";
+import { UnlockScreen } from "@/ui/pages/unlock/UnlockScreen";
 import { Toaster } from "@/ui/primitives/sonner";
 import type { WalletConnectionResult } from "@/ui/wallet/connection/connectWallet";
 import { WalletConnection, WalletLockBoundary } from "@/ui/wallet/connection/WalletConnection";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { OnboardingLauncher } from "./OnboardingLauncher";
-import { UnlockScreen } from "./UnlockScreen";
 
 const router = createUiRouter("popup");
 

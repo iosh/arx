@@ -11,6 +11,8 @@ export function MnemonicBackup({
   pending,
   loading = false,
   submitDisabled = false,
+  deferError,
+  onClearDeferError,
   onComplete,
   onDefer,
 }: {
@@ -20,6 +22,8 @@ export function MnemonicBackup({
   pending: boolean;
   loading?: boolean;
   submitDisabled?: boolean;
+  deferError?: string | null;
+  onClearDeferError?: () => void;
   onComplete: () => void;
   onDefer?: (returnFocusElement: HTMLButtonElement | null) => boolean | Promise<boolean>;
 }) {
@@ -39,6 +43,8 @@ export function MnemonicBackup({
           loading={loading}
           onContinue={() => setStep("quiz")}
           deferDisabled={submitDisabled}
+          deferError={deferError}
+          onClearDeferError={onClearDeferError}
           onDefer={onDefer}
         />
       </OnboardingLayout>

@@ -34,10 +34,10 @@ export function BalanceStatus({
   const label = parts.join(" · ");
 
   return (
-    <div className="flex h-8 items-center justify-between gap-3">
+    <div className="flex min-h-7 shrink-0 items-center justify-between gap-2 px-1">
       <p
         role="status"
-        className={`min-w-0 truncate text-xs ${failedNetworkCount > 0 && !updating ? "text-warning-foreground" : "text-muted-foreground"}`}
+        className={`min-w-0 truncate text-xs tabular-nums ${failedNetworkCount > 0 && !updating ? "text-warning-foreground" : "text-muted-foreground"}`}
         title={label}
       >
         {label}
@@ -46,7 +46,7 @@ export function BalanceStatus({
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="size-8 shrink-0 text-foreground"
+        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
         aria-label={t("refreshBalances")}
         aria-busy={updating}
         disabled={!canRefresh}
@@ -54,7 +54,7 @@ export function BalanceStatus({
       >
         <RefreshCw
           aria-hidden="true"
-          className={`size-4 ${updating ? "animate-spin motion-reduce:animate-none" : ""}`}
+          className={`size-3.5 ${updating ? "animate-spin motion-reduce:animate-none" : ""}`}
         />
       </Button>
     </div>

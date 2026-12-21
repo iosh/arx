@@ -9,7 +9,10 @@ import { ActivityList } from "@/ui/components/activity/ActivityList";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { NetworkFilter } from "@/ui/components/networks/NetworkFilter";
 import { useHomeView } from "@/ui/hooks/useHomeView";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { ListCard } from "@/ui/layout/ListCard";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,20 +59,21 @@ export function HomePage() {
   }
 
   return (
-    <main className="flex h-full flex-col gap-2.5 px-3.5 font-sans">
+    <main className="flex h-full flex-col gap-3 px-4 font-sans">
       <title>{name ? `${name} · ARX` : "ARX"}</title>
       <HomeHeader accountGroup={accountGroup} />
 
-      <section className="shrink-0 overflow-hidden rounded-2xl bg-card shadow-[0_1px_3px_var(--shadow)]">
-        <div className="px-4 pt-3 pb-4">
-          <BalanceStatus
-            status={balanceStatus}
-            networkName={selectedNetwork ? getNetworkLabel(selectedNetwork) : undefined}
-            onRefresh={refresh}
-          />
-          <div className="mt-3 grid w-full grid-cols-2 gap-2.5">
+      <Card className="overflow-hidden">
+        <div className="p-4">
+          <div className="grid w-full grid-cols-2 gap-2.5">
             {accountGroup ? (
               <>
+                <Button asChild className="h-10">
+                  <Link to="/wallet/send" search={{ chainRef: selectedNetwork?.chainRef }}>
+                    <ArrowUpRight aria-hidden="true" />
+                    {t("send")}
+                  </Link>
+                </Button>
                 <Button asChild variant="secondary" className="h-10">
                   <Link
                     to="/wallet/receive/$accountGroupId/$accountId"
@@ -82,22 +86,16 @@ export function HomePage() {
                     {t("accounts:receive")}
                   </Link>
                 </Button>
-                <Button asChild variant="secondary" className="h-10">
-                  <Link to="/wallet/send" search={{ chainRef: selectedNetwork?.chainRef }}>
-                    <ArrowUpRight aria-hidden="true" />
-                    {t("send")}
-                  </Link>
-                </Button>
               </>
             ) : (
               <>
+                <Button type="button" className="h-10" disabled>
+                  <ArrowUpRight aria-hidden="true" />
+                  {t("send")}
+                </Button>
                 <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowDownLeft aria-hidden="true" />
                   {t("accounts:receive")}
-                </Button>
-                <Button type="button" variant="secondary" className="h-10" disabled>
-                  <ArrowUpRight aria-hidden="true" />
-                  {t("send")}
                 </Button>
               </>
             )}
@@ -120,29 +118,29 @@ export function HomePage() {
             <span className="min-w-0 flex-1 wrap-anywhere">
               {t("accounts:backupNotice", { walletName: source.name })}
             </span>
-            <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-warning" />
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-warning" />
           </a>
         ) : pendingCount > 0 ? (
           <button
             type="button"
             onClick={handleOpenPendingActivity}
-            className="flex min-h-10 w-full items-center gap-2 bg-secondary px-4 py-2.5 text-left text-xs font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2 bg-secondary px-4 py-2.5 text-left text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">{t("pendingTransactionsNotice", { count: pendingCount })}</span>
-            <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-muted-foreground" />
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </button>
         ) : null}
-      </section>
+      </Card>
 
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-4">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-1">
         <div role="tablist" aria-label={t("assets:assets")} className="flex h-full items-center gap-4">
           <button
             type="button"
             role="tab"
             aria-selected={tab === "assets"}
             onClick={() => setTab("assets")}
-            className={`flex h-full items-center border-b-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex h-full cursor-pointer items-center border-b-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               tab === "assets"
                 ? "border-brand font-semibold text-foreground"
                 : "border-transparent font-medium text-muted-foreground hover:text-foreground"
@@ -156,7 +154,7 @@ export function HomePage() {
             role="tab"
             aria-selected={tab === "activity"}
             onClick={() => setTab("activity")}
-            className={`flex h-full items-center gap-1.5 border-b-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex h-full cursor-pointer items-center gap-1.5 border-b-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               tab === "activity"
                 ? "border-brand font-semibold text-foreground"
                 : "border-transparent font-medium text-muted-foreground hover:text-foreground"
@@ -177,13 +175,13 @@ export function HomePage() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="size-7 text-muted-foreground"
+                  className="text-muted-foreground"
                   aria-label={t("assets:manageAssets")}
                 >
                   <MoreHorizontal aria-hidden="true" className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="rounded-xl bg-card p-1">
+              <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link to="/wallet/assets/add" search={{ chainRef: selectedNetwork?.chainRef }}>
                     {t("assets:addToken")}
@@ -199,29 +197,37 @@ export function HomePage() {
       </div>
 
       {tab === "assets" ? (
-        <section aria-label={t("assets:assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-3.5">
+        <section aria-label={t("assets:assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-4">
+          <BalanceStatus
+            status={balanceStatus}
+            networkName={selectedNetwork ? getNetworkLabel(selectedNetwork) : undefined}
+            onRefresh={refresh}
+          />
+
           {rows.length > 0 && (
-            <ul className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
-              {rows.map((row) => (
-                <AssetRow key={row.assetId} row={row} />
-              ))}
-            </ul>
+            <ListCard className="flex min-h-0 flex-col">
+              <ul className="min-h-0 overflow-y-auto">
+                {rows.map((row) => (
+                  <AssetRow key={row.assetId} row={row} />
+                ))}
+              </ul>
+            </ListCard>
           )}
 
           {catalog.isError && (
-            <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
+            <InlineStatus tone="warning" className="shrink-0 px-1">
               {t("assets:tokenCatalogUnavailable")}
-            </p>
+            </InlineStatus>
           )}
 
           {networkQuery.isError && (
-            <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
+            <InlineStatus tone="warning" className="shrink-0 px-1">
               {t("networks:networkListUnavailable")}
-            </p>
+            </InlineStatus>
           )}
         </section>
       ) : (
-        <section aria-label={t("activity")} className="min-h-0 flex-1 overflow-y-auto pb-3.5">
+        <section aria-label={t("activity")} className="min-h-0 flex-1 overflow-y-auto pb-4">
           {accountId && (
             <ActivityList
               accountId={accountId}

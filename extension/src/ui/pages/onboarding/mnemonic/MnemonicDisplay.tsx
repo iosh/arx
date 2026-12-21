@@ -1,7 +1,8 @@
 import { cn } from "cn";
-import { Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Callout } from "@/ui/layout/Callout";
 import { OnboardingCard } from "@/ui/layout/OnboardingLayout";
 import {
   AlertDialog,
@@ -13,7 +14,6 @@ import {
   AlertDialogTrigger,
 } from "@/ui/primitives/alert-dialog";
 import { Button } from "@/ui/primitives/button";
-import { Toaster } from "@/ui/primitives/sonner";
 import type { MnemonicWord } from "./mnemonic";
 
 export function MnemonicDisplay({
@@ -23,6 +23,8 @@ export function MnemonicDisplay({
   pending,
   loading = false,
   deferDisabled = false,
+  deferError,
+  onClearDeferError,
   onContinue,
   onDefer,
 }: {
@@ -32,6 +34,8 @@ export function MnemonicDisplay({
   pending: boolean;
   loading?: boolean;
   deferDisabled?: boolean;
+  deferError?: string | null;
+  onClearDeferError?: () => void;
   onContinue: () => void;
   onDefer?: (returnFocusElement: HTMLButtonElement | null) => boolean | Promise<boolean>;
 }) {
@@ -59,7 +63,7 @@ export function MnemonicDisplay({
             size="sm"
             className={
               visible
-                ? "h-7 gap-1.5 rounded-md px-1 text-xs font-medium text-muted-foreground"
+                ? "h-7 gap-1.5 rounded-lg px-1.5 text-xs font-medium text-muted-foreground"
                 : "absolute inset-0 z-10 h-full w-full flex-col gap-1.5 rounded-xl bg-scrim p-4 hover:bg-scrim"
             }
             aria-label={visible ? t("hidePhrase") : t("showPhrase")}
@@ -78,7 +82,7 @@ export function MnemonicDisplay({
             ) : (
               <>
                 <span className="flex items-center gap-2 text-sm font-semibold text-brand">
-                  <Eye aria-hidden="true" className="size-4.5" />
+                  <Eye aria-hidden="true" className="size-4" />
                   {t("showPhrase")}
                 </span>
                 <span id={hintId} className="text-xs font-normal text-muted-foreground">
@@ -97,7 +101,9 @@ export function MnemonicDisplay({
         >
           {words?.map(({ position, word }) => (
             <li key={position} className="flex h-8 min-w-0 items-center gap-2">
-              <span className="w-4.5 shrink-0 select-none text-right text-xs text-muted-foreground">{position}</span>
+              <span className="w-5 shrink-0 select-none text-right text-xs text-muted-foreground tabular-nums">
+                {position}
+              </span>
               <span lang="en" className="text-base leading-6 font-medium">
                 {visible ? word : "••••••"}
               </span>
@@ -105,10 +111,7 @@ export function MnemonicDisplay({
           ))}
         </ol>
       </div>
-      <div className="flex items-start gap-2.5 rounded-xl bg-warning-subtle p-3 text-sm leading-normal text-warning-foreground">
-        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <p>{t("phraseWarning")}</p>
-      </div>
+      <Callout tone="warning">{t("phraseWarning")}</Callout>
       <div className="flex flex-col items-center gap-2.5">
         <Button
           type="button"
@@ -122,7 +125,12 @@ export function MnemonicDisplay({
         {onDefer && (
           <DeferBackupDialog
             onConfirm={onDefer}
-            onOpen={() => setVisible(false)}
+            onOpen={() => {
+              setVisible(false);
+              onClearDeferError?.();
+            }}
+            onClose={() => onClearDeferError?.()}
+            error={deferError}
             pending={pending}
             loading={loading}
             disabled={deferDisabled || !words}
@@ -136,12 +144,16 @@ export function MnemonicDisplay({
 function DeferBackupDialog({
   onConfirm,
   onOpen,
+  onClose,
+  error,
   pending,
   loading,
   disabled,
 }: {
   onConfirm: (returnFocusElement: HTMLButtonElement | null) => boolean | Promise<boolean>;
   onOpen: () => void;
+  onClose: () => void;
+  error?: string | null;
   pending: boolean;
   loading: boolean;
   disabled: boolean;
@@ -157,6 +169,7 @@ function DeferBackupDialog({
       onOpenChange={(nextOpen) => {
         if (pending) return;
         if (nextOpen) onOpen();
+        else onClose();
         setOpen(nextOpen);
       }}
     >
@@ -177,13 +190,14 @@ function DeferBackupDialog({
           <AlertDialogTitle>{t("deferBackupTitle")}</AlertDialogTitle>
           <AlertDialogDescription>{t("deferBackupDescription")}</AlertDialogDescription>
         </div>
+        {error && <Callout tone="destructive">{error}</Callout>}
         <div className="flex flex-wrap justify-end gap-2.5">
           <AlertDialogAction asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
-              className="h-10 rounded-md font-medium"
+              className="h-10 font-medium"
               disabled={blocked}
               loading={loading && pending}
               onClick={async (event) => {
@@ -196,13 +210,10 @@ function DeferBackupDialog({
             </Button>
           </AlertDialogAction>
           <AlertDialogCancel asChild>
-            <Button type="button" className="h-10 rounded-md" disabled={pending}>
+            <Button type="button" size="sm" className="h-10" disabled={pending}>
               {t("continueBackup")}
             </Button>
           </AlertDialogCancel>
-        </div>
-        <div className="absolute">
-          <Toaster id="defer-backup" position="top-center" />
         </div>
       </AlertDialogContent>
     </AlertDialog>

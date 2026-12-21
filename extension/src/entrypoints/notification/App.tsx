@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { UnlockForm } from "@/ui/components/unlock-form/UnlockForm";
+import { UnlockForm } from "@/ui/components/UnlockForm";
 import { AppErrorScreen } from "@/ui/layout/AppErrorScreen";
 import { AppLoadingScreen } from "@/ui/layout/AppLoadingScreen";
 import { Button } from "@/ui/primitives/button";

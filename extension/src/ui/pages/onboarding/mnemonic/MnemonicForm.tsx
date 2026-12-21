@@ -82,15 +82,15 @@ export function MnemonicForm({
                   clearErrors("root");
                 }}
                 disabled={pending}
-                className="flex gap-0.5 rounded-md bg-background p-0.5"
+                className="flex gap-0.5 rounded-lg bg-background p-0.5"
               >
                 {([12, 24] as const).map((count) => (
                   <RadioGroup.Item
                     key={count}
                     value={String(count)}
-                    className="group flex h-6.25 items-center gap-0.75 rounded-sm px-2 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card data-[state=checked]:bg-card data-[state=checked]:text-foreground disabled:opacity-45"
+                    className="group flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card data-[state=checked]:bg-card data-[state=checked]:text-foreground disabled:opacity-45"
                   >
-                    <span className="group-data-[state=checked]:font-semibold">{count}</span>
+                    <span className="tabular-nums group-data-[state=checked]:font-semibold">{count}</span>
                     {t("phraseWordUnit")}
                   </RadioGroup.Item>
                 ))}
@@ -98,9 +98,9 @@ export function MnemonicForm({
             </div>
             <div className="grid grid-cols-3 gap-3">
               {wordPositions.slice(0, wordCount).map((position) => (
-                <InputGroup key={position} className="h-9.5">
+                <InputGroup key={position} className="h-10">
                   <InputGroupAddon className="pl-2.5" aria-hidden="true">
-                    <span className="w-4.5 text-right text-xs">{position}</span>
+                    <span className="w-5 text-right text-xs tabular-nums">{position}</span>
                   </InputGroupAddon>
                   <InputGroupInput
                     {...register(`words.${position - 1}`)}

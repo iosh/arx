@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
 export function NetworksPage() {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "settings", "common"]);
   const navigate = useNavigate();
   const { data: networks } = useNetworks();
 
@@ -17,7 +17,7 @@ export function NetworksPage() {
       <PageHeader
         title={t("networks")}
         onBack={() => void navigate({ to: "/wallet/settings", replace: true })}
-        backLabel={t("backToSettings")}
+        backLabel={t("settings:backToSettings")}
         action={
           <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
             <Link to="/wallet/settings/networks/add" aria-label={t("addNetwork")}>
@@ -45,7 +45,7 @@ export function NetworksPage() {
                   )}
                   {network.isTestnet && (
                     <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
-                      {t("testnet")}
+                      {t("common:testnet")}
                     </span>
                   )}
                 </span>

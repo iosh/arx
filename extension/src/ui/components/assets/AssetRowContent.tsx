@@ -6,7 +6,7 @@ import { formatBaseUnits } from "@/ui/utils/units";
 import type { AccountAssetRow } from "@/ui/wallet/assets/useAccountAssets";
 
 export function AssetRowContent({ row }: Readonly<{ row: AccountAssetRow }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["assets", "common"]);
   const { name, network, networkLabel, reading, isFetching, warning } = row;
 
   return (
@@ -21,7 +21,9 @@ export function AssetRowContent({ row }: Readonly<{ row: AccountAssetRow }>) {
           <span className="min-w-0 truncate" title={networkLabel}>
             {networkLabel}
           </span>
-          {network.isTestnet && <span className="shrink-0 rounded bg-secondary px-1 text-xs">{t("testnet")}</span>}
+          {network.isTestnet && (
+            <span className="shrink-0 rounded bg-secondary px-1 text-xs">{t("common:testnet")}</span>
+          )}
         </span>
       </span>
 

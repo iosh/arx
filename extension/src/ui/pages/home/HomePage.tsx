@@ -17,9 +17,9 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/primitives/dropdown-menu";
 import { Spinner } from "@/ui/primitives/spinner";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
+import { useSelectedAccount } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { usePendingMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
+import { usePendingMnemonicSource } from "@/ui/wallet/keyring/keySourceQueries";
 import { pendingTransactionsQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 
 import { AssetRow } from "./AssetRow";
@@ -29,7 +29,7 @@ import { useHomeAssets } from "./useHomeAssets";
 
 export function HomePage() {
   const router = useRouter();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["transactions", "accounts", "assets", "networks"]);
   const { client: wallet } = useWallet();
 
   const { data: accountGroup } = useSelectedAccount();
@@ -79,7 +79,7 @@ export function HomePage() {
                     }}
                   >
                     <ArrowDownLeft aria-hidden="true" />
-                    {t("receive")}
+                    {t("accounts:receive")}
                   </Link>
                 </Button>
                 <Button asChild variant="secondary" className="h-10">
@@ -93,7 +93,7 @@ export function HomePage() {
               <>
                 <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowDownLeft aria-hidden="true" />
-                  {t("receive")}
+                  {t("accounts:receive")}
                 </Button>
                 <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowUpRight aria-hidden="true" />
@@ -117,7 +117,9 @@ export function HomePage() {
             className="flex min-h-10 items-center gap-2 bg-warning-subtle px-4 py-2.5 text-xs font-semibold text-warning-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-warning" />
-            <span className="min-w-0 flex-1 wrap-anywhere">{t("backupNotice", { walletName: source.name })}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              {t("accounts:backupNotice", { walletName: source.name })}
+            </span>
             <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-warning" />
           </a>
         ) : pendingCount > 0 ? (
@@ -134,7 +136,7 @@ export function HomePage() {
       </section>
 
       <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-4">
-        <div role="tablist" aria-label={t("assets")} className="flex h-full items-center gap-4">
+        <div role="tablist" aria-label={t("assets:assets")} className="flex h-full items-center gap-4">
           <button
             type="button"
             role="tab"
@@ -146,7 +148,7 @@ export function HomePage() {
                 : "border-transparent font-medium text-muted-foreground hover:text-foreground"
             }`}
           >
-            {t("assets")}
+            {t("assets:assets")}
           </button>
 
           <button
@@ -176,19 +178,19 @@ export function HomePage() {
                   variant="ghost"
                   size="icon-sm"
                   className="size-7 text-muted-foreground"
-                  aria-label={t("manageAssets")}
+                  aria-label={t("assets:manageAssets")}
                 >
                   <MoreHorizontal aria-hidden="true" className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={8} className="rounded-xl bg-card p-1">
                 <DropdownMenuItem asChild>
-                  <Link to="/wallet/tokens/add" search={{ chainRef: selectedNetwork?.chainRef }}>
-                    {t("addToken")}
+                  <Link to="/wallet/assets/add" search={{ chainRef: selectedNetwork?.chainRef }}>
+                    {t("assets:addToken")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/wallet/tokens">{t("manageTokens")}</Link>
+                  <Link to="/wallet/assets/manage">{t("assets:manageTokens")}</Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -197,7 +199,7 @@ export function HomePage() {
       </div>
 
       {tab === "assets" ? (
-        <section aria-label={t("assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-3.5">
+        <section aria-label={t("assets:assets")} className="flex min-h-0 flex-1 flex-col gap-2 pb-3.5">
           {rows.length > 0 && (
             <ul className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
               {rows.map((row) => (
@@ -208,13 +210,13 @@ export function HomePage() {
 
           {catalog.isError && (
             <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
-              {t("tokenCatalogUnavailable")}
+              {t("assets:tokenCatalogUnavailable")}
             </p>
           )}
 
           {networkQuery.isError && (
             <p role="status" className="shrink-0 px-1 text-xs text-muted-foreground">
-              {t("networkListUnavailable")}
+              {t("networks:networkListUnavailable")}
             </p>
           )}
         </section>

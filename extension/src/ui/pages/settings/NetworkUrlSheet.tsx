@@ -40,7 +40,7 @@ export function NetworkUrlSheet({
   onCloseAutoFocus(event: Event): void;
   onClose(): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "common"]);
   const reportError = useWalletError();
   const toasterId = useId();
   const saving = useWalletMutation({
@@ -133,7 +133,7 @@ export function NetworkUrlSheet({
             disabled={!isValid || saving.isPending}
             loading={loading && saving.isPending}
           >
-            {t("saveName")}
+            {t("common:saveName")}
           </Button>
         </form>
         <div className="absolute">

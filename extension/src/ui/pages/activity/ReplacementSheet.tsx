@@ -35,7 +35,7 @@ export function ReplacementSheet({
   onSubmittedUnknown(): void;
   onClose(): void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["transactions", "common"]);
   const { client: wallet } = useWallet();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -84,7 +84,7 @@ export function ReplacementSheet({
 
   function formatKnownError(error: unknown, fallback: string): string {
     if (isWalletApiError(error, WalletChannelDisconnectedError)) {
-      return t("operationOutcomeUnknown");
+      return t("common:operationOutcomeUnknown");
     }
     if (isWalletApiError(error, Eip155CancellationUnavailableError)) {
       return t("cancelUnavailableAccountHasCode");

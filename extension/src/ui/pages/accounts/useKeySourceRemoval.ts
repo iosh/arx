@@ -9,7 +9,7 @@ import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function useKeySourceRemoval() {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const navigate = useNavigate();
   const reportError = useWalletError();
   const removal = useWalletMutation({

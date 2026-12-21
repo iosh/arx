@@ -16,7 +16,7 @@ export function RawDataSheet({
   title: string;
   content: string;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
   const clipboard = useCopyToClipboard();
 
   return (

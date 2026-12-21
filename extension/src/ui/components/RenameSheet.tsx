@@ -73,7 +73,7 @@ function RenameForm({
   onSave(name: string): void;
   onClose(): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
   const errorId = useId();
   const {
     register,

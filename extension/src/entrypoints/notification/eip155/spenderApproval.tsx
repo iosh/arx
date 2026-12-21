@@ -3,7 +3,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Checkbox } from "@/ui/primitives/checkbox";
-import type { useAddressType } from "@/ui/wallet/networks/useAddressType";
+import type { useAddressType } from "@/ui/wallet/networks/networkQueries";
 
 export type SpenderStatus = "checking" | "personalWallet" | "contract" | "unavailable";
 
@@ -22,7 +22,7 @@ export function getSpenderAlert(
   status: SpenderStatus | null,
   scope: string,
   kind: "permit" | "approve",
-  t: TFunction<"wallet">,
+  t: TFunction<readonly ["approvals", ...("transactions" | "common")[]]>,
 ): SpenderAlert | null {
   switch (status) {
     case "personalWallet":
@@ -61,7 +61,7 @@ export function TrustSpenderCheckbox({
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
   const checkboxId = useId();
 
   return (

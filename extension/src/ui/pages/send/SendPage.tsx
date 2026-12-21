@@ -15,11 +15,11 @@ import { useTranslation } from "react-i18next";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/layout/PageHeader";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
+import { useSelectedAccount } from "@/ui/wallet/accounts/accountQueries";
 import { findAsset } from "@/ui/wallet/assets/findAsset";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
+import { useMnemonicSource } from "@/ui/wallet/keyring/keySourceQueries";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
 import { AmountStep } from "./AmountStep";
 import { RecipientStep } from "./RecipientStep";
@@ -44,7 +44,7 @@ export function SendPage({
   initialChainRef?: ChainRef;
   initialAssetId?: AssetId;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["transactions", "accounts"]);
   const selectedAccount = useSelectedAccount();
   const networksQuery = useNetworks();
   const tokensQuery = useTokens();

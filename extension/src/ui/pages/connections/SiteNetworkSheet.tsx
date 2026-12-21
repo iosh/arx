@@ -22,7 +22,7 @@ export function SiteNetworkSheet({
   submitting: boolean;
   onSelect: (chainRef: ChainRef) => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "common"]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -45,7 +45,7 @@ export function SiteNetworkSheet({
                     <span className="truncate">{network.name}</span>
                     {network.isTestnet && (
                       <span className="shrink-0 rounded bg-secondary px-1.5 py-px text-xs font-medium text-muted-foreground">
-                        {t("testnet")}
+                        {t("common:testnet")}
                       </span>
                     )}
                   </span>

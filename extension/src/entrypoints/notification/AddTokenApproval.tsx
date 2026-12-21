@@ -8,9 +8,9 @@ import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 type AddTokenApprovalRequest = Extract<Approval, { type: "addToken" }>;
@@ -25,7 +25,7 @@ export function AddTokenApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["assets", "approvals", "networks", "common"]);
   const { data: networks } = useNetworks();
   const { data: tokens } = useTokens();
   const clipboard = useCopyToClipboard();
@@ -94,28 +94,30 @@ export function AddTokenApproval({
               <GroupedAddress address={token.displayAddress} />
             </div>
             <p role="status" className={clipboard.copyFailed ? "text-xs text-destructive-foreground" : "sr-only"}>
-              {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("copyAddressFailed") : ""}
+              {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("common:copyAddressFailed") : ""}
             </p>
           </div>
         </section>
 
         {hasSymbolConflict && (
-          <InlineStatus tone="warning">{t("approvalAddTokenSymbolConflict", { symbol: token.symbol })}</InlineStatus>
+          <InlineStatus tone="warning">
+            {t("approvals:approvalAddTokenSymbolConflict", { symbol: token.symbol })}
+          </InlineStatus>
         )}
 
         <DetailCard>
-          <DetailRow label={t("network")}>{network && <NetworkLabel network={network} />}</DetailRow>
-          <DetailRow label={t("currencyDecimals")}>{token.decimals}</DetailRow>
+          <DetailRow label={t("common:network")}>{network && <NetworkLabel network={network} />}</DetailRow>
+          <DetailRow label={t("networks:currencyDecimals")}>{token.decimals}</DetailRow>
         </DetailCard>
 
         <p className="px-1.5 text-xs leading-relaxed font-medium text-muted-foreground">
-          {t("approvalAddTokenSharedNotice")}
+          {t("approvals:approvalAddTokenSharedNotice")}
         </p>
       </div>
 
       <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
-          {t("reject")}
+          {t("approvals:reject")}
         </Button>
         <Button
           type="button"

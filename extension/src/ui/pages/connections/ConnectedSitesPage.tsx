@@ -4,7 +4,7 @@ import { ChevronRight, Link2, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { OriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
 import { PageHeader } from "@/ui/layout/PageHeader";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useActiveTabOrigin, usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -56,7 +56,7 @@ const buildConnectedSiteList = (
 export function ConnectedSitesPage() {
   const { client: wallet } = useWallet();
   const navigate = useNavigate();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "common"]);
   const { data: permissions } = usePermissions();
   const { data: visibleAccounts } = useVisibleAccounts();
   const { data: activeTabOrigin } = useActiveTabOrigin();
@@ -73,7 +73,7 @@ export function ConnectedSitesPage() {
       <PageHeader
         title={t("connectedSites")}
         onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("backToWallet")}
+        backLabel={t("common:backToWallet")}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">

@@ -9,10 +9,10 @@ import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
-import { networksQueryOptions } from "@/ui/wallet/networks/useNetworks";
+import { useMnemonicSource } from "@/ui/wallet/keyring/keySourceQueries";
+import { networksQueryOptions } from "@/ui/wallet/networks/networkQueries";
 
 export function ReceivePage({
   accountGroupId,
@@ -23,7 +23,7 @@ export function ReceivePage({
   accountId: string;
   chainRef?: string;
 }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["accounts", "networks", "common"]);
   const { client: wallet } = useWallet();
   const isFixedNetwork = chainRef !== undefined;
   const networks = useQuery({ ...networksQueryOptions(wallet), enabled: isFixedNetwork });
@@ -60,7 +60,7 @@ export function ReceivePage({
                 <span className="truncate" title={networkLabel}>
                   {networkLabel}
                 </span>
-                {network?.isTestnet && <span className="shrink-0 text-muted-foreground">{t("testnet")}</span>}
+                {network?.isTestnet && <span className="shrink-0 text-muted-foreground">{t("common:testnet")}</span>}
               </div>
             )}
           </div>
@@ -95,7 +95,7 @@ export function ReceivePage({
         )}
         {isFixedNetwork && networks.isError && (
           <p role="status" className="mt-2.5 text-xs text-muted-foreground">
-            {t("networkListUnavailable")}
+            {t("networks:networkListUnavailable")}
           </p>
         )}
       </div>
@@ -104,7 +104,7 @@ export function ReceivePage({
 }
 
 function CopyAddressButton({ address }: { address?: string }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation("common");
   const { copy, isCopying, copied, copyFailed } = useCopyToClipboard();
 
   return (

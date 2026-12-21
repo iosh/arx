@@ -6,11 +6,11 @@ import { ConfirmAccountMoveSheet } from "@/ui/components/accounts/ConfirmAccount
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
 import { Spinner } from "@/ui/primitives/spinner";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 import { useAccountCreation } from "./useAccountCreation";
 
 export function AddAccountPage() {
-  const { t } = useTranslation(["wallet", "onboarding"]);
+  const { t } = useTranslation(["accounts", "onboarding", "common"]);
   const router = useRouter();
   const createPath = router.buildLocation({ to: "/onboarding/add-wallet/create" }).href;
   const importPath = router.buildLocation({ to: "/onboarding/add-wallet/import" }).href;
@@ -20,8 +20,8 @@ export function AddAccountPage() {
 
   return (
     <main className="flex h-full flex-col font-sans">
-      <title>{`${t("add")} · ARX`}</title>
-      <PageHeader title={t("add")} />
+      <title>{`${t("common:add")} · ARX`}</title>
+      <PageHeader title={t("common:add")} />
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
         <section className="min-h-17 shrink-0 rounded-2xl bg-card py-1 text-card-foreground">
           {targets?.length === 0 ? (

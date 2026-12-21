@@ -62,7 +62,7 @@ function EditLimitForm({
   tokenBalance: string | null;
   onApply: (nextAmountBaseUnits: string) => void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["approvals", "common"]);
   const errorId = useId();
   const effectiveDecimals = decimals ?? 0;
 

@@ -5,7 +5,7 @@ import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { DetailRow } from "@/ui/layout/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
-import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useAccounts } from "@/ui/wallet/accounts/accountQueries";
 
 export function AccountRow({
   accountId,
@@ -16,7 +16,7 @@ export function AccountRow({
   account: Pick<AccountAddress, "canonicalAddress" | "displayAddress">;
   namespace: Namespace;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { data: accountGroups } = useAccounts();
   const { shortAddress } = getNamespaceUi(namespace);
 

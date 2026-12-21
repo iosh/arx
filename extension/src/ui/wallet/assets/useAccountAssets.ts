@@ -36,7 +36,7 @@ export function useAccountAssets({
   networks: readonly Network[];
   tokens: readonly Token[];
 }>) {
-  const { t, i18n } = useTranslation("wallet");
+  const { t, i18n } = useTranslation("assets");
   const { client: wallet } = useWallet();
 
   const balances = useQueries({

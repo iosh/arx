@@ -23,7 +23,7 @@ export function UnlockForm({
   renderFooter,
 }: UnlockFormProps) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
   const id = useId();
   const {
     register,

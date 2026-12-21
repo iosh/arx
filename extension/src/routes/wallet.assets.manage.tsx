@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { ManageTokensPage } from "@/ui/pages/tokens/ManageTokensPage";
+import { ManageTokensPage } from "@/ui/pages/assets/ManageTokensPage";
 
-export const Route = createFileRoute("/wallet/tokens/")({
+export const Route = createFileRoute("/wallet/assets/manage")({
   validateSearch: z.object({
     query: z.string().optional(),
     added: z.string().optional(),

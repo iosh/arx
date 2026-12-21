@@ -17,16 +17,16 @@ import { Button } from "@/ui/primitives/button";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatBaseUnits } from "@/ui/utils/units";
 import { getExplorerTokenLink } from "@/ui/utils/url";
-import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
+import { useSelectedAccount } from "@/ui/wallet/accounts/accountQueries";
 import { getAssetBalanceDisplay } from "@/ui/wallet/assets/assetBalanceDisplay";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
 import { findAsset, type ResolvedAsset } from "@/ui/wallet/assets/findAsset";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
 export function AssetDetailPage({ assetId }: { assetId: string }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("assets");
   const networks = useNetworks();
   const catalog = useTokens();
   const asset = findAsset(assetId, networks.data ?? [], catalog.data ?? []);
@@ -48,7 +48,7 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
 }
 
 function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
-  const { t, i18n } = useTranslation("wallet");
+  const { t, i18n } = useTranslation(["assets", "accounts", "transactions"]);
   const { client: wallet } = useWallet();
   const { data: accountGroup } = useSelectedAccount();
   const account = accountGroup?.accounts.find((candidate) => candidate.namespace === asset.network.namespace);
@@ -108,13 +108,13 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
                     search={{ chainRef: asset.network.chainRef }}
                   >
                     <ArrowDownLeft aria-hidden="true" />
-                    {t("receive")}
+                    {t("accounts:receive")}
                   </Link>
                 </Button>
                 <Button asChild variant="secondary" className="h-10">
                   <Link to="/wallet/send" search={{ assetId: asset.assetId }}>
                     <ArrowUpRight aria-hidden="true" />
-                    {t("send")}
+                    {t("transactions:send")}
                   </Link>
                 </Button>
               </>
@@ -122,11 +122,11 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
               <>
                 <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowDownLeft aria-hidden="true" />
-                  {t("receive")}
+                  {t("accounts:receive")}
                 </Button>
                 <Button type="button" variant="secondary" className="h-10" disabled>
                   <ArrowUpRight aria-hidden="true" />
-                  {t("send")}
+                  {t("transactions:send")}
                 </Button>
               </>
             )}
@@ -141,7 +141,7 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
             assetId={asset.assetId}
             networks={[asset.network]}
             showNetworkName={false}
-            emptyMessage={t("noActivity")}
+            emptyMessage={t("transactions:noActivity")}
           />
         )}
       </div>
@@ -150,7 +150,7 @@ function AssetDetailContent({ asset }: { asset: ResolvedAsset }) {
 }
 
 function TokenMetadataCard({ token, network }: { token: Token; network: Network }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["assets", "networks", "common"]);
   const navigate = useNavigate();
   const clipboard = useCopyToClipboard();
   const [removalOpen, setRemovalOpen] = useState(false);
@@ -194,12 +194,12 @@ function TokenMetadataCard({ token, network }: { token: Token; network: Network 
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted-foreground">{t("currencyDecimals")}</dt>
+            <dt className="text-muted-foreground">{t("networks:currencyDecimals")}</dt>
             <dd>{token.decimals}</dd>
           </div>
         </dl>
         <p role="status" className={clipboard.copyFailed ? "text-xs text-destructive-foreground" : "sr-only"}>
-          {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("copyAddressFailed") : ""}
+          {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("common:copyAddressFailed") : ""}
         </p>
         {explorerLink && (
           <a

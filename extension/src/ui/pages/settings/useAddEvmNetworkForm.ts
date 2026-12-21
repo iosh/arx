@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { type Eip155NetworkMetadata, getEip155NetworkMetadata } from "@/ui/namespaces/eip155/networkMetadata";
 import { isHttpUrl } from "@/ui/utils/url";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { getNetworkRpcError } from "./networkRpcError";
@@ -45,7 +45,7 @@ const isSupportedChainId = (value: string): boolean =>
   chainIdPattern.test(value) && BigInt(value) <= MAX_EIP155_CHAIN_ID;
 
 export function useAddEvmNetworkForm() {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("networks");
   const { client: wallet } = useWallet();
   const { data: networks } = useNetworks();
   const navigate = useNavigate();

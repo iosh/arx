@@ -9,7 +9,7 @@ import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function ResetWalletSheet({ open, onClose }: Readonly<{ open: boolean; onClose: () => void }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("settings");
   const checkboxId = useId();
   const [backedUp, setBackedUp] = useState(false);
 

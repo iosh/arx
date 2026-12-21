@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { updateRpcCache } from "@/ui/wallet/networks/useNetworkRpcConfiguration";
+import { refreshNetworkRpcConfigurations } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { NetworkUrlDeleteDialog } from "./NetworkUrlDeleteDialog";
@@ -27,7 +27,7 @@ export function NetworkRpcSection({
   network: Network;
   configuration: NetworkRpcConfiguration | undefined;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("networks");
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const reportError = useWalletError();
@@ -37,8 +37,8 @@ export function NetworkRpcSection({
   const [deleting, setDeleting] = useState<NetworkUrlTarget | null>(null);
   const toasterId = useId();
   const saveUrl = async (update: NetworkUrlUpdate) => {
-    const result = await wallet.networks.updateRpcEndpoints({ chainRef: network.chainRef, update });
-    await updateRpcCache(queryClient, network.chainRef, result);
+    await wallet.networks.updateRpcEndpoints({ chainRef: network.chainRef, update });
+    await refreshNetworkRpcConfigurations(queryClient, [network.chainRef]);
     trigger.current = null;
   };
   const removal = useWalletMutation({
@@ -47,8 +47,8 @@ export function NetworkRpcSection({
   });
   const restoring = useWalletMutation({
     mutationFn: async () => {
-      const result = await wallet.networks.clearRpcOverride(network.chainRef);
-      await updateRpcCache(queryClient, network.chainRef, result);
+      await wallet.networks.clearRpcOverride(network.chainRef);
+      await refreshNetworkRpcConfigurations(queryClient, [network.chainRef]);
     },
     gcTime: 0,
   });

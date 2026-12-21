@@ -23,7 +23,7 @@ const inputGroupClassName =
 
 export function ChangePasswordPage() {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "onboarding"]);
+  const { t } = useTranslation(["settings", "onboarding", "common"]);
   const navigate = useNavigate();
   const id = useId();
   const currentId = `${id}-current`;
@@ -113,7 +113,7 @@ export function ChangePasswordPage() {
                 className="flex items-center gap-1.5 px-1 text-destructive-foreground"
               >
                 <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-                {t("incorrectPassword")}
+                {t("common:incorrectPassword")}
               </FieldDescription>
             )}
           </Field>

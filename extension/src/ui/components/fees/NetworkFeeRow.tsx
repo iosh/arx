@@ -22,7 +22,7 @@ export function NetworkFeeRow({
   disabled: boolean;
   onClick: () => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["transactions", "approvals"]);
   const selected = feeQuote?.selected;
   const levelLabel = selected
     ? selected.type === "level"
@@ -50,8 +50,10 @@ export function NetworkFeeRow({
               </>
             ) : hasFeeMarket ? (
               <>
-                <span className="block font-semibold text-muted-foreground">{t("approvalFeeNotSet")}</span>
-                <span className="block text-xs text-muted-foreground">{t("approvalSetGasLimitManually")}</span>
+                <span className="block font-semibold text-muted-foreground">{t("approvals:approvalFeeNotSet")}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t("approvals:approvalSetGasLimitManually")}
+                </span>
               </>
             ) : isQuoting ? (
               <span className="block text-xs text-muted-foreground">{t("calculatingFee")}</span>

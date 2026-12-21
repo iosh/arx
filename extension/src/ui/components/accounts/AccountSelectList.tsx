@@ -35,7 +35,7 @@ export function AccountSelectList({
   variant?: "card" | "sheet";
   onToggle: (accountGroupId: AccountGroupId) => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const sections = groupAccountsBySource(accountGroups, wallets);
   const isCard = variant === "card";
 

@@ -13,7 +13,7 @@ import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { Button } from "@/ui/primitives/button";
 import { formatShortHex } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetwork } from "@/ui/wallet/networks/useNetworks";
+import { useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { RawDataSheet } from "../RawDataSheet";
 
@@ -162,7 +162,7 @@ export function TypedDataApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["approvals", "common"]);
   const { data: network } = useNetwork(chainRef ?? "");
   const [rawOpen, setRawOpen] = useState(false);
 
@@ -201,7 +201,7 @@ export function TypedDataApproval({
         </section>
 
         <DetailCard>
-          <DetailRow label={t("network")}>
+          <DetailRow label={t("common:network")}>
             {chainRef === undefined ? (
               <span>{t("approvalAnyNetwork")}</span>
             ) : (

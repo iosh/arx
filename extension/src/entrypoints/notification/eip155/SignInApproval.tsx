@@ -9,7 +9,7 @@ import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { Button } from "@/ui/primitives/button";
 import { formatShortDateTime } from "@/ui/utils/date";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetwork } from "@/ui/wallet/networks/useNetworks";
+import { useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { RawDataSheet } from "../RawDataSheet";
 
@@ -31,7 +31,7 @@ export function SignInApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation(["approvals", "common"]);
   const { data: network } = useNetwork(siwe.chainRef);
   const [rawOpen, setRawOpen] = useState(false);
 
@@ -107,7 +107,7 @@ export function SignInApproval({
               })}
             </DetailRow>
           )}
-          <DetailRow label={t("network")}>
+          <DetailRow label={t("common:network")}>
             {network && <NetworkLabel network={network} />}
             {network === null && <span>{`Chain ID ${siwe.chainId}`}</span>}
           </DetailRow>

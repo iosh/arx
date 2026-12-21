@@ -1,4 +1,4 @@
-import { EIP155_NAMESPACE } from "@arx/core/wallet";
+import { type CreateFromPrivateKeyInput, EIP155_NAMESPACE } from "@arx/core/wallet";
 import type { WalletClient } from "@arx/wallet-api/client";
 import { Navigate, useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -11,7 +11,7 @@ import { Button } from "@/ui/primitives/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { usePrivateKeyAccountPreview } from "@/ui/wallet/accounts/usePrivateKeyAccountPreview";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useCreatePrivateKeyWallet } from "@/ui/wallet/useWalletMutations";
+import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { CreatePasswordForm } from "./CreatePasswordForm";
 
 export function ImportPrivateKeyPage() {
@@ -27,11 +27,14 @@ export function ImportPrivateKeyPage() {
 type PrivateKeyAccount = NonNullable<Awaited<ReturnType<WalletClient["accounts"]["previewPrivateKeyAccount"]>>>;
 
 function PrivateKeyForm({ password, onBack }: { password: string; onBack: () => void }) {
-  const { status } = useWallet();
-  const { t } = useTranslation(["onboarding", "common"]);
+  const { client: wallet, status } = useWallet();
+  const { t } = useTranslation(["onboarding", "accounts"]);
   const namespaceUi = getNamespaceUi(EIP155_NAMESPACE);
   const id = useId();
-  const { mutateAsync: createWallet, reset: resetImport } = useCreatePrivateKeyWallet();
+  const { mutateAsync: createWallet, reset: resetImport } = useWalletMutation({
+    mutationFn: (input: CreateFromPrivateKeyInput) => wallet.createFromPrivateKey(input),
+    gcTime: 0,
+  });
   const {
     register,
     control,
@@ -65,7 +68,7 @@ function PrivateKeyForm({ password, onBack }: { password: string; onBack: () => 
           aria-busy={pending}
         >
           <Field>
-            <FieldLabel htmlFor={id}>{t("privateKey")}</FieldLabel>
+            <FieldLabel htmlFor={id}>{t("accounts:privateKey")}</FieldLabel>
             <PrivateKeyInput
               {...register("privateKey")}
               id={id}

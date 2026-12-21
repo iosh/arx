@@ -5,9 +5,20 @@ import {
   type Token,
   type Transaction,
 } from "@arx/core/wallet";
-import type { TFunction } from "i18next";
 
 import { formatBaseUnits } from "@/ui/utils/units";
+
+type ActivityTitleT = (
+  key:
+    | "sendAssetTitle"
+    | "dappTransaction"
+    | "approveAssetTitle"
+    | "approveTokenTitle"
+    | "approveCollectionTitle"
+    | "revokeCollectionTitle"
+    | "activityDetail",
+  options: { ns: "transactions"; symbol?: string },
+) => string;
 
 export function formatOriginHost(origin: string): string {
   try {
@@ -31,26 +42,32 @@ export function findTransactionToken(tx: Transaction, tokens: readonly Token[] |
 export function getActivityTitle(
   tx: Transaction,
   network: Network | undefined,
-  t: TFunction<"wallet">,
+  t: ActivityTitleT,
   token?: Token,
 ): string {
-  if (tx.transfer) return t("sendAssetTitle", { symbol: tx.transfer.symbol });
+  if (tx.transfer) return t("sendAssetTitle", { ns: "transactions", symbol: tx.transfer.symbol });
   if (tx.initiator.type === "dapp") {
     const intent = parseEip155TransactionIntent(tx.transaction);
     if (intent.type === "erc20Transfer") {
-      return token ? t("sendAssetTitle", { symbol: token.symbol }) : t("dappTransaction");
+      return token
+        ? t("sendAssetTitle", { ns: "transactions", symbol: token.symbol })
+        : t("dappTransaction", { ns: "transactions" });
     }
     if (intent.type === "erc20Approve") {
-      return token ? t("approveAssetTitle", { symbol: token.symbol }) : t("approveTokenTitle");
+      return token
+        ? t("approveAssetTitle", { ns: "transactions", symbol: token.symbol })
+        : t("approveTokenTitle", { ns: "transactions" });
     }
     if (intent.type === "nftSetApprovalForAll") {
-      return intent.approved ? t("approveCollectionTitle") : t("revokeCollectionTitle");
+      return intent.approved
+        ? t("approveCollectionTitle", { ns: "transactions" })
+        : t("revokeCollectionTitle", { ns: "transactions" });
     }
-    return t("dappTransaction");
+    return t("dappTransaction", { ns: "transactions" });
   }
 
   const symbol = network?.nativeCurrency.symbol;
-  return symbol ? t("sendAssetTitle", { symbol }) : t("activityDetail");
+  return symbol ? t("sendAssetTitle", { ns: "transactions", symbol }) : t("activityDetail", { ns: "transactions" });
 }
 
 export function getActivityAmount(tx: Transaction, network: Network | undefined, token?: Token): string | null {

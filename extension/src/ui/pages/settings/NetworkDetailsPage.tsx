@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { RenameSheet } from "@/ui/components/RenameSheet";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworkRpcConfiguration } from "@/ui/wallet/networks/useNetworkRpcConfiguration";
-import { removeNetworkCache, updateNetworkCache, useNetwork } from "@/ui/wallet/networks/useNetworks";
+import { refreshNetworks, useNetwork, useNetworkRpcConfiguration } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { NetworkCurrencySheet } from "./NetworkCurrencySheet";
@@ -18,7 +17,7 @@ import { NetworkExplorersSection } from "./NetworkExplorersSection";
 import { NetworkRpcSection } from "./NetworkRpcSection";
 
 export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "common"]);
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -29,7 +28,7 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
   const deletion = useWalletMutation({
     mutationFn: async (chainRef: ChainRef) => {
       await wallet.networks.removeCustom(chainRef);
-      await removeNetworkCache(queryClient, chainRef);
+      await refreshNetworks(queryClient);
     },
     gcTime: 0,
   });
@@ -63,7 +62,7 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
       <title>{`${network?.name ?? t("networkDetails")} · ARX`}</title>
       <PageHeader
         title={network?.name ?? t("networkDetails")}
-        subtitle={network?.isTestnet ? t("testnet") : undefined}
+        subtitle={network?.isTestnet ? t("common:testnet") : undefined}
         subtitleSpace
       />
       {network === null ? (
@@ -105,15 +104,14 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
 }
 
 function CustomNetworkInformation({ network }: { network: Network }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("networks");
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const marking = useWalletMutation({
-    mutationFn: async (isTestnet: boolean) =>
-      updateNetworkCache(
-        queryClient,
-        await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { isTestnet } }),
-      ),
+    mutationFn: async (isTestnet: boolean) => {
+      await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { isTestnet } });
+      await refreshNetworks(queryClient);
+    },
     gcTime: 0,
   });
 
@@ -122,12 +120,10 @@ function CustomNetworkInformation({ network }: { network: Network }) {
       <RenameSheet
         label={t("networkName")}
         name={network.name}
-        onRename={async (name) =>
-          updateNetworkCache(
-            queryClient,
-            await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { name } }),
-          )
-        }
+        onRename={async (name) => {
+          await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { name } });
+          await refreshNetworks(queryClient);
+        }}
       />
       <NetworkChainId chainRef={network.chainRef} />
       <NetworkCurrencySheet network={network} />

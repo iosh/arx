@@ -1,13 +1,14 @@
 import type { Eip155FeeLevel } from "@arx/core/wallet";
-import type { TFunction } from "i18next";
 
-export function formatFeeLevelLabel(level: Eip155FeeLevel, t: TFunction<["wallet", "common"]>): string {
+type FeeLevelT = (key: "feeLevelSlow" | "feeLevelStandard" | "feeLevelFast", options: { ns: "transactions" }) => string;
+
+export function formatFeeLevelLabel(level: Eip155FeeLevel, t: FeeLevelT): string {
   switch (level) {
     case "slow":
-      return t("feeLevelSlow");
+      return t("feeLevelSlow", { ns: "transactions" });
     case "standard":
-      return t("feeLevelStandard");
+      return t("feeLevelStandard", { ns: "transactions" });
     case "fast":
-      return t("feeLevelFast");
+      return t("feeLevelFast", { ns: "transactions" });
   }
 }

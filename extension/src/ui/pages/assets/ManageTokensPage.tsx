@@ -1,7 +1,7 @@
 import type { AssetId } from "@arx/core/wallet";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -11,11 +11,11 @@ import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
 export function ManageTokensPage({ query, added }: { query: string; added?: string }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["assets", "networks", "common"]);
   const catalog = useTokens();
   const networks = useNetworks();
   const navigate = useNavigate();
@@ -43,34 +43,7 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
   const listReady = catalog.isSuccess && networks.isSuccess && !catalog.isFetching && !networks.isFetching;
   const empty = catalog.data?.length === 0;
 
-  useEffect(() => {
-    if (selectedId && catalog.data && networks.data && !selected) setSelectedId(undefined);
-  }, [selectedId, catalog.data, networks.data, selected]);
-
-  useEffect(() => {
-    if (!added || !listReady) return;
-
-    addedRow.current?.scrollIntoView({ block: "nearest" });
-    addedRow.current?.focus({ preventScroll: true });
-
-    void navigate({
-      to: "/wallet/tokens",
-      search: { query: query || undefined },
-      replace: true,
-      resetScroll: false,
-    });
-  }, [added, listReady, navigate, query]);
-
-  function setQuery(value: string) {
-    void navigate({
-      to: "/wallet/tokens",
-      search: { query: value || undefined },
-      replace: true,
-      resetScroll: false,
-    });
-  }
-
-  function restoreFocus() {
+  const restoreFocus = useCallback(() => {
     const origin = focusOrigin.current;
 
     if (origin?.element.isConnected) {
@@ -83,6 +56,36 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
     const target = neighbor ?? addTokenLink.current;
 
     if (target?.isConnected) target.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (selectedId && catalog.data && networks.data && !selected) {
+      setSelectedId(undefined);
+      restoreFocus();
+    }
+  }, [selectedId, catalog.data, networks.data, selected, restoreFocus]);
+
+  useEffect(() => {
+    if (!added || !listReady) return;
+
+    addedRow.current?.scrollIntoView({ block: "nearest" });
+    addedRow.current?.focus({ preventScroll: true });
+
+    void navigate({
+      to: "/wallet/assets/manage",
+      search: { query: query || undefined },
+      replace: true,
+      resetScroll: false,
+    });
+  }, [added, listReady, navigate, query]);
+
+  function setQuery(value: string) {
+    void navigate({
+      to: "/wallet/assets/manage",
+      search: { query: value || undefined },
+      replace: true,
+      resetScroll: false,
+    });
   }
 
   return (
@@ -91,11 +94,11 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
       <PageHeader
         title={t("manageTokens")}
         onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("backToHome")}
+        backLabel={t("common:backToHome")}
         action={
           !empty && (
             <Button asChild variant="ghost" size="icon-sm" className="size-7.5 rounded-md text-muted-foreground">
-              <Link ref={addTokenLink} to="/wallet/tokens/add" aria-label={t("addToken")}>
+              <Link ref={addTokenLink} to="/wallet/assets/add" aria-label={t("addToken")}>
                 <Plus aria-hidden="true" className="size-4.5" />
               </Link>
             </Button>
@@ -107,7 +110,7 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-3.5 pb-14">
           <p className="text-sm text-muted-foreground">{t("noAddedTokens")}</p>
           <Button asChild className="w-40">
-            <Link ref={addTokenLink} to="/wallet/tokens/add">
+            <Link ref={addTokenLink} to="/wallet/assets/add">
               {t("addToken")}
             </Link>
           </Button>
@@ -199,7 +202,7 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
 
       {networks.isError && (
         <p role="status" className="shrink-0 px-3.5 pb-3.5 text-xs text-muted-foreground">
-          {t("networkListUnavailable")}
+          {t("networks:networkListUnavailable")}
         </p>
       )}
 

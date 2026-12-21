@@ -40,7 +40,7 @@ export function TokenApprovalCard({
   spenderAddress: string;
   spenderLabel?: string;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["assets", "approvals"]);
   const { GroupedAddress } = getNamespaceUi("eip155");
 
   return (
@@ -57,7 +57,7 @@ export function TokenApprovalCard({
       )}
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-3.5">
-        <span className="text-xs font-medium text-muted-foreground">{t("approvalPermitSpender")}</span>
+        <span className="text-xs font-medium text-muted-foreground">{t("approvals:approvalPermitSpender")}</span>
         {spenderLabel && <p className="text-[13px] font-semibold text-foreground">{spenderLabel}</p>}
         <div dir="ltr">
           <GroupedAddress address={spenderAddress} />

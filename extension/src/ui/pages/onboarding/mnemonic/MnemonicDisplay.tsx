@@ -35,7 +35,7 @@ export function MnemonicDisplay({
   onContinue: () => void;
   onDefer?: (returnFocusElement: HTMLButtonElement | null) => boolean | Promise<boolean>;
 }) {
-  const { t } = useTranslation("onboarding");
+  const { t } = useTranslation(["onboarding", "common"]);
   const [visible, setVisible] = useState(false);
   const [hasRevealed, setHasRevealed] = useState(false);
   const hintId = useId();
@@ -117,7 +117,7 @@ export function MnemonicDisplay({
           disabled={blocked || (!viewing && !hasRevealed)}
           onClick={onContinue}
         >
-          {t(viewing ? "complete" : "continue")}
+          {t(viewing ? "complete" : "common:continue")}
         </Button>
         {onDefer && (
           <DeferBackupDialog

@@ -3,15 +3,15 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
-import { setUiLanguage } from "@/ui/language/i18n";
-import { UI_LANGUAGE_NAMES, UI_LANGUAGES, type UiLanguage } from "@/ui/language/languages";
+import { setUiLanguage } from "@/ui/i18n/i18n";
+import { UI_LANGUAGE_NAMES, UI_LANGUAGES, type UiLanguage } from "@/ui/i18n/languages";
 import { ListCard, ListRow, ListRowValue } from "@/ui/layout/ListCard";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 import { readTheme, setTheme, UI_THEMES, type UiTheme } from "@/ui/theme/theme";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useAutoLockDuration } from "@/ui/wallet/settings/useAutoLockDuration";
+import { useAutoLockDuration } from "@/ui/wallet/settings/settingsQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { ResetWalletSheet } from "./ResetWalletSheet";
 
@@ -28,7 +28,7 @@ const THEME_LABEL_KEYS = {
 } as const satisfies Record<UiTheme, string>;
 
 function useFormatAutoLock() {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("settings");
   return (durationMs: number) =>
     durationMs % HOUR_MS === 0
       ? t("autoLockHours", { count: durationMs / HOUR_MS })
@@ -36,7 +36,7 @@ function useFormatAutoLock() {
 }
 
 export function SettingsPage() {
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation(["settings", "networks", "common"]);
   const navigate = useNavigate();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
 
@@ -63,7 +63,7 @@ export function SettingsPage() {
       <PageHeader
         title={t("settings")}
         onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("backToWallet")}
+        backLabel={t("common:backToWallet")}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
@@ -86,7 +86,7 @@ export function SettingsPage() {
         <ListCard>
           <ListRow asChild>
             <Link to="/wallet/settings/networks">
-              <span>{t("networks")}</span>
+              <span>{t("networks:networks")}</span>
               <ListRowValue chevron />
             </Link>
           </ListRow>
@@ -159,7 +159,7 @@ function AutoLockSheet({
   onClose,
 }: Readonly<{ open: boolean; selected: number | undefined; onClose: () => void }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("settings");
   const formatAutoLock = useFormatAutoLock();
 
   const updateDuration = useWalletMutation({

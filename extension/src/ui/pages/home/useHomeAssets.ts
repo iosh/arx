@@ -1,8 +1,7 @@
 import { type AccountId, type ChainRef, isNativeAssetId } from "@arx/core/wallet";
-
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { type AccountAssetRow, useAccountAssets } from "@/ui/wallet/assets/useAccountAssets";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
 export type HomeAsset = AccountAssetRow;
 

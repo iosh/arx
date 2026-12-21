@@ -23,7 +23,7 @@ export function NetworkFilter({
   selectedNetwork?: Network;
   onSelect(chainRef: ChainRef | null): void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "common"]);
   const [open, setOpen] = useState(false);
 
   return (
@@ -71,7 +71,7 @@ export function NetworkFilter({
               </span>
               {network.isTestnet && (
                 <span className="shrink-0 rounded bg-secondary px-1 text-xs leading-4 text-muted-foreground">
-                  {t("testnet")}
+                  {t("common:testnet")}
                 </span>
               )}
             </DropdownMenuRadioItem>

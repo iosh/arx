@@ -11,7 +11,7 @@ import type {
 import type { WalletClient } from "@arx/wallet-api/client";
 import { infiniteQueryOptions, type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 
-const transactionsKey = ["transactions"] as const;
+const transactionsKey = ["wallet", "transactions"] as const;
 const detailKey = [...transactionsKey, "detail"] as const;
 const replacementStatusKey = [...transactionsKey, "replacementStatus"] as const;
 const listKey = [...transactionsKey, "list"] as const;
@@ -89,21 +89,17 @@ export function recentAccountTransactionsQueryOptions(wallet: WalletClient, acco
 
 export function transactionQuoteQueryOptions(wallet: WalletClient, input: PrepareTransactionInput) {
   return queryOptions({
-    queryKey: ["transactionQuote", input] as const,
+    queryKey: ["rpc", "transactionQuote", input] as const,
     queryFn: () => wallet.transactions.prepare(input),
     staleTime: 0,
-    gcTime: 0,
-    retry: false,
   });
 }
 
 export function transferQuoteQueryOptions(wallet: WalletClient, input: PrepareTransferInput) {
   return queryOptions({
-    queryKey: ["transferQuote", input] as const,
+    queryKey: ["rpc", "transferQuote", input] as const,
     queryFn: () => wallet.transactions.prepareTransfer(input),
     staleTime: 0,
-    gcTime: 0,
-    retry: false,
   });
 }
 
@@ -112,11 +108,9 @@ export function replacementQuoteQueryOptions(
   input: Readonly<{ transactionId: TransactionId; type: TransactionReplacementType }>,
 ) {
   return queryOptions({
-    queryKey: ["replacementQuote", input] as const,
+    queryKey: ["rpc", "replacementQuote", input] as const,
     queryFn: () => wallet.transactions.prepareReplacement(input),
     staleTime: 0,
-    gcTime: 0,
-    retry: false,
   });
 }
 

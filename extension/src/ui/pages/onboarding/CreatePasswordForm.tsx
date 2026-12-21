@@ -22,7 +22,7 @@ export function CreatePasswordForm({
 }) {
   const { status } = useWallet();
   const navigate = useNavigate();
-  const { t } = useTranslation("onboarding");
+  const { t } = useTranslation(["onboarding", "common"]);
   const id = useId();
   const passwordId = `${id}-password`;
   const confirmationId = `${id}-confirmation`;
@@ -108,7 +108,7 @@ export function CreatePasswordForm({
             disabled={!isValid || pending}
             loading={loading && pending}
           >
-            {t("continue")}
+            {t("common:continue")}
           </Button>
         </form>
       </OnboardingCard>

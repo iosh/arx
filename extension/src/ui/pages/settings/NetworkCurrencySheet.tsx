@@ -9,23 +9,22 @@ import { Button } from "@/ui/primitives/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/ui/primitives/sheet";
 import { Toaster } from "@/ui/primitives/sonner";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { updateNetworkCache } from "@/ui/wallet/networks/useNetworks";
+import { refreshNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { NetworkFormInput } from "./NetworkFormInput";
 import { NetworkSheetHeader } from "./NetworkSheetHeader";
 
 export function NetworkCurrencySheet({ network }: { network: Network }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "common"]);
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const toasterId = useId();
   const saving = useWalletMutation({
-    mutationFn: async (nativeCurrency: NonNullable<CustomNetworkUpdate["changes"]["nativeCurrency"]>) =>
-      updateNetworkCache(
-        queryClient,
-        await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { nativeCurrency } }),
-      ),
+    mutationFn: async (nativeCurrency: NonNullable<CustomNetworkUpdate["changes"]["nativeCurrency"]>) => {
+      await wallet.networks.updateCustom({ chainRef: network.chainRef, changes: { nativeCurrency } });
+      await refreshNetworks(queryClient);
+    },
     toasterId,
     gcTime: 0,
   });
@@ -122,7 +121,7 @@ export function NetworkCurrencySheet({ network }: { network: Network }) {
             />
           </div>
           <Button type="submit" className="w-full" disabled={!isValid || saving.isPending} aria-busy={saving.isPending}>
-            {t("saveName")}
+            {t("common:saveName")}
           </Button>
         </form>
         <div className="absolute">

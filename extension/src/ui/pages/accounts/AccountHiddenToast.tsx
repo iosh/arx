@@ -10,7 +10,7 @@ import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function showAccountHiddenToast(
   { accountGroup, replacementGroup }: SetAccountGroupHiddenResult,
-  t: TFunction<"wallet">,
+  t: TFunction<"accounts">,
 ) {
   const accountName = getAccountName(accountGroup, t);
   const message = replacementGroup
@@ -34,7 +34,7 @@ function UndoAccountHideButton({
   message: string;
 }) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["accounts", "common"]);
   const restoring = useWalletMutation({ mutationFn: wallet.accounts.setHidden, gcTime: 0 });
 
   return (

@@ -11,7 +11,7 @@ type MoveCandidate = Readonly<{ accountGroup: AccountGroup; accountId: AccountId
 
 export function useAccountCreation(onComplete?: () => void) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const creation = useWalletMutation({
     mutationFn: ({ keySourceId }: CreationTarget) => wallet.accounts.create(keySourceId),
   });

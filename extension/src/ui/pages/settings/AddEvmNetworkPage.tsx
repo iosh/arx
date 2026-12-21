@@ -13,7 +13,7 @@ import { NetworkFormInput } from "./NetworkFormInput";
 import { useAddEvmNetworkForm } from "./useAddEvmNetworkForm";
 
 export function AddEvmNetworkPage() {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("networks");
   const id = useId();
   const network = useAddEvmNetworkForm();
   const { form, pending } = network;

@@ -16,10 +16,9 @@ import { TransactionConfirmBody } from "@/ui/components/transactions/Transaction
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
-import { tokenBalanceQueryOptions, useResolvedToken } from "@/ui/wallet/assets/useTokens";
+import { tokenBalanceQueryOptions, useResolvedToken } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useAddressType } from "@/ui/wallet/networks/useAddressType";
-import { useNetwork } from "@/ui/wallet/networks/useNetworks";
+import { useAddressType, useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { transactionQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
@@ -41,7 +40,7 @@ export function Eip155TransactionApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["approvals", "transactions", "common"]);
   const { chainRef, from } = approval.request;
   const { data: networkData } = useNetwork(chainRef);
   const network = networkData ?? undefined;
@@ -298,7 +297,7 @@ function getInsufficientBalanceMessage({
   isQuoting: boolean;
   network: Network | undefined;
   attachedValue: bigint;
-  t: TFunction<["wallet", "common"]>;
+  t: TFunction<readonly ["approvals", "transactions", "common"]>;
 }>): string | null {
   if (quote?.status !== "insufficient_balance" || isQuoting || !network) return null;
 
@@ -309,7 +308,7 @@ function getInsufficientBalanceMessage({
         symbol,
         amount: formatBaseUnits(quote.shortfall.required, decimals),
       })
-    : t("insufficientNativeFeeBalanceWithRequired", {
+    : t("transactions:insufficientNativeFeeBalanceWithRequired", {
         network: getNetworkLabel(network),
         symbol,
         amount: formatBaseUnits(quote.fee.selected.feeReserve, decimals),

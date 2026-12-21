@@ -27,7 +27,7 @@ export function NetworkUrlDeleteDialog({
   onConfirm(): void;
   onCloseAutoFocus(event: Event): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
   return (
     <AlertDialog
       open

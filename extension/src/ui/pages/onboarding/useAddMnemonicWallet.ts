@@ -3,7 +3,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export type AddMnemonicWalletInput = Pick<AddMnemonicSourceInput, "mnemonic" | "backupStatus">;
@@ -21,7 +21,7 @@ type MoveCandidate = Readonly<{ accountGroup: AccountGroup; accountId: AccountId
 
 export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { data: sources } = useMnemonicSources();
   const addition = useWalletMutation({
     mutationFn: wallet.keySources.addMnemonic,

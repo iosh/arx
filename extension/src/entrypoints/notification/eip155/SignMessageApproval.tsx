@@ -21,7 +21,7 @@ export function SignMessageApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
 
   const approveMutation = useWalletMutation({
     mutationFn: () =>

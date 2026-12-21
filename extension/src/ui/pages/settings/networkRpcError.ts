@@ -5,12 +5,16 @@ import {
   NetworkRpcEndpointReadError,
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
-import type { TFunction } from "i18next";
 
-export function getNetworkRpcError(error: unknown, networkName: string, t: TFunction<"wallet">) {
+type NetworkRpcErrorT = (
+  key: "rpcUrlInvalid" | "rpcChainMismatch" | "rpcReadFailed",
+  options: { ns: "networks"; actualChainId?: string; expectedChainId?: string; networkName?: string },
+) => string;
+
+export function getNetworkRpcError(error: unknown, networkName: string, t: NetworkRpcErrorT) {
   if (isWalletApiError(error, NetworkRpcEndpointInvalidError)) {
     const { endpoint } = error.details as { endpoint: string };
-    return { endpoint, message: t("rpcUrlInvalid") };
+    return { endpoint, message: t("rpcUrlInvalid", { ns: "networks" }) };
   }
   if (isWalletApiError(error, NetworkRpcEndpointMismatchError)) {
     const { endpoint, actualChainRef, expectedChainRef } = error.details as ConstructorParameters<
@@ -19,6 +23,7 @@ export function getNetworkRpcError(error: unknown, networkName: string, t: TFunc
     return {
       endpoint,
       message: t("rpcChainMismatch", {
+        ns: "networks",
         actualChainId: `${chainIdFromChainRef(actualChainRef)}`,
         expectedChainId: `${chainIdFromChainRef(expectedChainRef)}`,
         networkName,
@@ -27,7 +32,7 @@ export function getNetworkRpcError(error: unknown, networkName: string, t: TFunc
   }
   if (isWalletApiError(error, NetworkRpcEndpointReadError)) {
     const { endpoint } = error.details as { endpoint: string };
-    return { endpoint, message: t("rpcReadFailed") };
+    return { endpoint, message: t("rpcReadFailed", { ns: "networks" }) };
   }
   return null;
 }

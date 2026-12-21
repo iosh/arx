@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { getNetworkLabel } from "./getNetworkLabel";
 
 export function NetworkLabel({ network }: Readonly<{ network: Network }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
 
   return (
     <span className="inline-flex items-center justify-end gap-1.5">

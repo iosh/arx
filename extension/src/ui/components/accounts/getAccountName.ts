@@ -1,6 +1,10 @@
 import type { AccountGroup } from "@arx/core/wallet";
-import type { TFunction } from "i18next";
 
-export function getAccountName(group: AccountGroup, t: TFunction<"wallet">): string {
-  return group.alias ?? t("accountName", { number: group.source.type === "bip39" ? group.source.accountIndex + 1 : 1 });
+type AccountNameT = (key: "accountName", options: { ns: "accounts"; number: number }) => string;
+
+export function getAccountName(group: AccountGroup, t: AccountNameT): string {
+  return (
+    group.alias ??
+    t("accountName", { ns: "accounts", number: group.source.type === "bip39" ? group.source.accountIndex + 1 : 1 })
+  );
 }

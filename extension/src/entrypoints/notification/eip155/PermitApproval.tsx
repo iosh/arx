@@ -11,10 +11,9 @@ import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { Button } from "@/ui/primitives/button";
 import { formatShortDate, formatShortDateTime, getRemainingDays } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
-import { tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/useTokens";
+import { tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useAddressType } from "@/ui/wallet/networks/useAddressType";
-import { useNetwork } from "@/ui/wallet/networks/useNetworks";
+import { useAddressType, useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 import { RawDataSheet } from "../RawDataSheet";
@@ -73,7 +72,7 @@ export function PermitApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t, i18n } = useTranslation("wallet");
+  const { t, i18n } = useTranslation(["approvals", "common"]);
   const { data: network } = useNetwork(permit.chainRef ?? "");
   const [rawOpen, setRawOpen] = useState(false);
   const [spenderTrusted, setSpenderTrusted] = useState(false);
@@ -152,7 +151,7 @@ export function PermitApproval({
 
         <DetailCard>
           <DetailRow label={t("approvalExpiration")}>{expirationLabel}</DetailRow>
-          <DetailRow label={t("network")}>
+          <DetailRow label={t("common:network")}>
             {permit.chainRef === undefined ? (
               <span>{t("approvalAnyNetwork")}</span>
             ) : (

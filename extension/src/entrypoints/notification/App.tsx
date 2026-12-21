@@ -78,7 +78,7 @@ function ApprovalQueueBar({
   onRejectAll: () => void;
   rejectingAll: boolean;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
 
   return (
     <div className="flex shrink-0 items-center justify-between border-b border-border bg-muted/40 px-3 py-1.5 text-xs">
@@ -118,7 +118,7 @@ function ApprovalQueueBar({
 }
 
 function LockedApprovalBody({ onReject, rejecting }: { onReject: () => void; rejecting: boolean }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["approvals", "common"]);
 
   return (
     <UnlockForm
@@ -132,7 +132,7 @@ function LockedApprovalBody({ onReject, rejecting }: { onReject: () => void; rej
             {t("reject")}
           </Button>
           <Button type="submit" disabled={!canSubmit || rejecting} loading={pending} className="flex-1">
-            {t("unlock")}
+            {t("common:unlock")}
           </Button>
         </footer>
       )}
@@ -149,7 +149,7 @@ function UnlockedApprovalBody({
   onReject: () => void;
   rejecting: boolean;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
 
   if (request.type === "approval") {
     switch (request.approval.type) {
@@ -223,7 +223,7 @@ function UnlockedApprovalBody({
 
 function NotificationContent() {
   const { client: wallet, status } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
   const approvalsQuery = useQuery(approvalsQueryOptions(wallet));
   const unlockRequestsQuery = useQuery(unlockRequestsQueryOptions(wallet));
 

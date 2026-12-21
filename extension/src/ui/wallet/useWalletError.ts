@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 /** Report unexpected failures from a flow that is still active. */
 export function useWalletError() {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
   return (error: unknown, toasterId?: string) => {
     if (isWalletApiError(error, WalletLockedError)) return;
     console.error("[arx:ui] Wallet operation failed", error);

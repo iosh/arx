@@ -1,5 +1,5 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import type { QueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import type { PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 
 const QUERY_CACHE_STORAGE_KEY = "arx.ui.queryCache";
@@ -21,9 +21,10 @@ export const queryPersistence = {
   },
 } satisfies Omit<PersistQueryClientOptions, "queryClient">;
 
-export function clearPersistedQueryCache(queryClient: QueryClient) {
+export function clearPersistedQueryCache(queryClient: QueryClient, keepQueryKey?: QueryKey) {
+  const keepHash = keepQueryKey ? hashKey(keepQueryKey) : undefined;
   queryClient.removeQueries({
-    predicate: (query) => query.queryKey[0] !== "walletStatus",
+    predicate: (query) => query.queryHash !== keepHash,
   });
   localStorage.removeItem(QUERY_CACHE_STORAGE_KEY);
 }

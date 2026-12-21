@@ -24,7 +24,7 @@ export function SelectAssetStep({
   initialChainRef?: ChainRef;
   onSelectAsset: (assetId: AssetId) => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
 
   const [search, setSearch] = useState("");
   const [chainRef, setChainRef] = useState<ChainRef | null>(initialChainRef ?? null);

@@ -26,7 +26,7 @@ export function RecipientSuggestions({
   onShowMoreRecent(): void;
   onSelect(canonicalAddress: string): void;
 }>) {
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation("transactions");
   const visibleRecent = recentRecipients.slice(0, visibleRecentCount);
   const loadMoreRef = useInfiniteScroll({
     enabled: recentRecipients.length > visibleRecentCount,

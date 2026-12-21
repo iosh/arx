@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { AddTokenPage } from "@/ui/pages/tokens/AddTokenPage";
+import { AddTokenPage } from "@/ui/pages/assets/AddTokenPage";
 
-export const Route = createFileRoute("/wallet/tokens/add")({
+export const Route = createFileRoute("/wallet/assets/add")({
   validateSearch: z.object({ chainRef: z.string().optional() }),
 
   component: AddTokenRoute,

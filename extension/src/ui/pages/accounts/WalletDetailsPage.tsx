@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
 import { RenameSheet } from "@/ui/components/RenameSheet";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { useAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { getWalletAccounts } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicWallet } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicWallet } from "@/ui/wallet/keyring/keySourceQueries";
 import { RemoveKeySourceSheet } from "./RemoveKeySourceSheet";
 import { useKeySourceRemoval } from "./useKeySourceRemoval";
 
@@ -28,7 +28,7 @@ function getWalletRemovalInfo(accounts: readonly AccountGroup[], keySourceId: Ke
 export function WalletDetailsPage({ keySourceId }: { keySourceId: KeySourceId }) {
   const router = useRouter();
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { data: accounts } = useAccounts();
   const { data: mnemonicWallet } = useMnemonicWallet(keySourceId);
   const removal = useKeySourceRemoval();

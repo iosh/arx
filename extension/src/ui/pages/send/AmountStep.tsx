@@ -37,7 +37,7 @@ export function AmountStep({
   onEditRecipient: () => void;
   onContinue: (value: { mode: "exact" | "max"; rawAmount: string; baseUnits: string | null }) => void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["transactions", "common"]);
   const { client: wallet } = useWallet();
 
   const { assetId, network } = asset;

@@ -1,4 +1,5 @@
 import type { AccountGroup } from "@arx/core/wallet";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, Link2, Lock, Settings } from "lucide-react";
 import { useState } from "react";
@@ -12,14 +13,15 @@ import {
   DropdownMenuPortal,
   DropdownMenuTrigger,
 } from "@/ui/primitives/dropdown-menu";
+import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useActiveTabOrigin, usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";
-import { useLockWallet } from "@/ui/wallet/useWalletMutations";
 import { AccountSwitcher } from "./AccountSwitcher";
 
 export function HomeHeader({ accountGroup }: { accountGroup: AccountGroup | undefined }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "settings", "common"]);
+  const { client: wallet } = useWallet();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { mutate: lockWallet, isPending: isLocking } = useLockWallet();
+  const { mutate: lockWallet, isPending: isLocking } = useMutation({ mutationFn: () => wallet.lock() });
   const { data: activeTabOrigin } = useActiveTabOrigin();
   const { data: permissions } = usePermissions();
 
@@ -54,7 +56,7 @@ export function HomeHeader({ accountGroup }: { accountGroup: AccountGroup | unde
             variant="ghost"
             size="icon-sm"
             className="size-7.5 rounded-md text-muted-foreground"
-            aria-label={t("moreMenu")}
+            aria-label={t("common:moreMenu")}
             disabled={isLocking}
           >
             <Ellipsis aria-hidden="true" className="size-4.5" />
@@ -80,12 +82,12 @@ export function HomeHeader({ accountGroup }: { accountGroup: AccountGroup | unde
           <DropdownMenuItem asChild className="h-11 gap-2.5 px-3 text-sm font-medium">
             <Link to="/wallet/settings">
               <Settings aria-hidden="true" />
-              {t("settings")}
+              {t("settings:settings")}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem className="h-11 gap-2.5 px-3 text-sm font-medium" onSelect={() => lockWallet()}>
             <Lock aria-hidden="true" />
-            {t("lockWallet")}
+            {t("common:lockWallet")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

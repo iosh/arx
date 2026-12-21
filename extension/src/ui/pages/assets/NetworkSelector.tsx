@@ -24,7 +24,7 @@ export function NetworkSelector({
   describedBy: string | undefined;
   onSelect(chainRef: ChainRef): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "assets", "common"]);
   const listId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -70,7 +70,7 @@ export function NetworkSelector({
     if (open && !containerRef.current?.contains(relatedTarget as Node | null)) closeMenu(false);
   }
 
-  const triggerLabel = selected ? getNetworkLabel(selected) : t("selectTokenNetwork");
+  const triggerLabel = selected ? getNetworkLabel(selected) : t("assets:selectTokenNetwork");
 
   return (
     <div ref={containerRef} className="relative min-w-0">
@@ -177,7 +177,7 @@ export function NetworkSelector({
           <div
             id={listId}
             role="listbox"
-            aria-label={t("selectTokenNetwork")}
+            aria-label={t("assets:selectTokenNetwork")}
             className="min-h-0 flex-1 overflow-y-auto p-1"
           >
             {candidates.map((network, index) => {
@@ -205,7 +205,7 @@ export function NetworkSelector({
                   </span>
                   {network.isTestnet && (
                     <span className="shrink-0 rounded bg-secondary px-1 text-xs leading-4 text-muted-foreground">
-                      {t("testnet")}
+                      {t("common:testnet")}
                     </span>
                   )}
                   {isSelected && <Check aria-hidden="true" className="size-4 shrink-0 text-brand" />}

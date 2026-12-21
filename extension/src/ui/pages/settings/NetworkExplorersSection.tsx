@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { updateNetworkCache } from "@/ui/wallet/networks/useNetworks";
+import { refreshNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { NetworkUrlDeleteDialog } from "./NetworkUrlDeleteDialog";
@@ -15,7 +15,7 @@ import { NetworkUrlList, NetworkUrlRow } from "./NetworkUrlList";
 import { NetworkUrlSheet, type NetworkUrlTarget } from "./NetworkUrlSheet";
 
 export function NetworkExplorersSection({ network }: { network: Network }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("networks");
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const reportError = useWalletError();
@@ -25,8 +25,8 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
   const [deleting, setDeleting] = useState<NetworkUrlTarget | null>(null);
   const toasterId = useId();
   const saveUrl = async (update: NetworkUrlUpdate) => {
-    const result = await wallet.networks.updateBlockExplorers({ chainRef: network.chainRef, update });
-    await updateNetworkCache(queryClient, result);
+    await wallet.networks.updateBlockExplorers({ chainRef: network.chainRef, update });
+    await refreshNetworks(queryClient);
     trigger.current = null;
   };
   const removal = useWalletMutation({

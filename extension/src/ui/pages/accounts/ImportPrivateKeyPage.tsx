@@ -16,7 +16,7 @@ import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function ImportPrivateKeyPage() {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "onboarding", "common"]);
+  const { t } = useTranslation(["onboarding", "accounts"]);
   const navigate = useNavigate();
   const id = useId();
   const namespaceUi = getNamespaceUi(EIP155_NAMESPACE);
@@ -35,7 +35,8 @@ export function ImportPrivateKeyPage() {
   } = useWalletMutation({ mutationFn: wallet.keySources.importPrivateKey, gcTime: 0 });
   const duplicateGroup = importResult?.status === "duplicate" ? importResult.accountGroup : undefined;
   let fieldError: string | undefined;
-  if (duplicateGroup) fieldError = t("privateKeyAlreadyImported", { accountName: getAccountName(duplicateGroup, t) });
+  if (duplicateGroup)
+    fieldError = t("accounts:privateKeyAlreadyImported", { accountName: getAccountName(duplicateGroup, t) });
   else if (invalid) fieldError = t("onboarding:privateKeyIncorrect");
 
   async function importAccount(preview: NonNullable<typeof account>) {
@@ -63,7 +64,7 @@ export function ImportPrivateKeyPage() {
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
           <Field className="gap-2">
             <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
-              {t("privateKey")}
+              {t("accounts:privateKey")}
             </FieldLabel>
             <PrivateKeyInput
               {...register("privateKey", { onChange: resetImport })}

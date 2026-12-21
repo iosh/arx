@@ -11,7 +11,7 @@ import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/primitives/sheet";
 import { Toaster } from "@/ui/primitives/sonner";
-import { removeTokenCache } from "@/ui/wallet/assets/useTokens";
+import { refreshTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
@@ -28,14 +28,14 @@ export function TokenRemovalSheet({
   onRemoved?(): void;
   onRestoreFocus(): void;
 }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["assets", "common"]);
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
   const toasterId = useId();
   const removing = useWalletMutation({
     mutationFn: async () => {
       await wallet.assets.removeToken(token.assetId);
-      await removeTokenCache(queryClient, token.assetId);
+      await refreshTokens(queryClient);
     },
     gcTime: 0,
     toasterId,
@@ -119,7 +119,7 @@ export function TokenRemovalSheet({
           </div>
           <p className="text-xs text-muted-foreground">{t("tokenDecimalsDetails", { decimals: token.decimals })}</p>
           <p role="status" className={clipboard.copyFailed ? "mt-2 text-xs text-destructive-foreground" : "sr-only"}>
-            {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("copyAddressFailed") : ""}
+            {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("common:copyAddressFailed") : ""}
           </p>
         </div>
 
@@ -127,7 +127,7 @@ export function TokenRemovalSheet({
 
         <div className="flex shrink-0 gap-3">
           <Button type="button" variant="outline" className="h-11 flex-1" disabled={pending} onClick={onClose}>
-            {t("cancel")}
+            {t("common:cancel")}
           </Button>
           <Button
             type="button"

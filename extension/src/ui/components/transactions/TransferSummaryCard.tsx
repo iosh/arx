@@ -16,7 +16,7 @@ export function TransferSummaryCard({
   loading?: boolean;
   displayRecipient: string;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
   const { GroupedAddress } = getNamespaceUi(namespace);
 
   return (
@@ -62,7 +62,7 @@ export function TotalCostRow({
   feeSymbol: string;
   feeDecimals: number;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
 
   return (
     <DetailRow label={t("totalCost")} align="start">

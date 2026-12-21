@@ -17,7 +17,7 @@ export function Eip155SignApproval({
   onReject: () => void;
   rejecting: boolean;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("approvals");
   const intent = parseEip155SignIntent({ request: approval.request, origin: approval.origin });
 
   switch (intent.type) {

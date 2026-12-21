@@ -83,7 +83,7 @@ function FeeOptionsView({
   onSelectLevel(level: Eip155FeeLevel): void;
   onOpenAdvanced(): void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation("transactions");
   const selectedLevel = feeQuote.selected.type === "level" ? feeQuote.selected.level : null;
 
   return (

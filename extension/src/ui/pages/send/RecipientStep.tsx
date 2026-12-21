@@ -11,7 +11,7 @@ import { Button } from "@/ui/primitives/button";
 import { Checkbox } from "@/ui/primitives/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/ui/primitives/input-group";
 import { formatShortHex } from "@/ui/utils/units";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { type RecentRecipient, useRecentRecipients } from "@/ui/wallet/transactions/useRecentRecipients";
 
@@ -36,7 +36,7 @@ export function RecipientStep({
   onBack?: () => void;
   onContinue: (canonicalAddress: string) => void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["transactions", "accounts", "common"]);
   const visibleAccounts = useVisibleAccounts();
   const recentRecipients = useRecentRecipients(accountId);
   const { network } = asset;
@@ -242,7 +242,7 @@ function collectOwnAccounts(
   groups: readonly AccountGroup[],
   namespace: string,
   currentAccountId: string,
-  t: ReturnType<typeof useTranslation<["wallet", "common"]>>["t"],
+  t: ReturnType<typeof useTranslation<["transactions", "accounts", "common"]>>["t"],
 ) {
   const ownAddresses = new Set<string>();
   const otherAccounts: OwnAccountItem[] = [];

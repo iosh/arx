@@ -36,7 +36,7 @@ export function buildTransactionPresentation({
   spenderStatus: SpenderStatus | null;
   busy: boolean;
   onEditLimit: () => void;
-  t: TFunction<["wallet", "common"]>;
+  t: TFunction<readonly ["approvals", "transactions", "common"]>;
 }>): TransactionPresentation {
   const feeSymbol = network?.nativeCurrency.symbol ?? "";
   const feeDecimals = network?.nativeCurrency.decimals ?? 18;

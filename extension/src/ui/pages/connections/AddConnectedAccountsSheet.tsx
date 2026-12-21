@@ -24,7 +24,7 @@ function AddConnectedAccountsSheetBody({
   submitting,
   onConfirm,
 }: SheetBodyProps) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("connections");
   const [selectedGroupIds, setSelectedGroupIds] = useState<ReadonlySet<AccountGroupId>>(() => new Set());
 
   const toggle = (accountGroupId: AccountGroupId) => {
@@ -84,7 +84,7 @@ export function AddConnectedAccountsSheet({
     onOpenChange: (open: boolean) => void;
   }
 >) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

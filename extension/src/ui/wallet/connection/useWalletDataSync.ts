@@ -4,15 +4,14 @@ import { useEffect } from "react";
 
 import { useHomeView } from "@/ui/hooks/useHomeView";
 
-import { accountsQueryOptions, refreshAccounts } from "../accounts/useAccounts";
+import { accountsQueryOptions, refreshAccounts } from "../accounts/accountQueries";
 import { refreshApprovals, refreshUnlockRequests } from "../approvals/approvalQueries";
 import { invalidateAssetBalances, removeAssetBalances } from "../assets/assetBalanceQueries";
-import { refreshTokenPreviews, refreshTokens } from "../assets/useTokens";
+import { refreshTokenPreviews, refreshTokens } from "../assets/tokenQueries";
 import { refreshDappNetworkSelections, refreshPermissions } from "../dappConnections/dappConnectionQueries";
-import { refreshMnemonicSources } from "../keyring/useMnemonicSources";
-import { refreshNetworkRpcConfigurations } from "../networks/useNetworkRpcConfiguration";
-import { networksQueryOptions, refreshNetworks } from "../networks/useNetworks";
-import { refreshAutoLockDuration } from "../settings/useAutoLockDuration";
+import { refreshKeySources } from "../keyring/keySourceQueries";
+import { networksQueryOptions, refreshNetworkRpcConfigurations, refreshNetworks } from "../networks/networkQueries";
+import { refreshAutoLockDuration } from "../settings/settingsQueries";
 import { refreshTransactions } from "../transactions/transactionQueries";
 import { useWalletEvents } from "./useWalletEvents";
 
@@ -66,19 +65,19 @@ export function useWalletDataSync(wallet: WalletClient) {
           break;
 
         case "keyringChanged":
-          refreshMnemonicSources(queryClient);
+          refreshKeySources(queryClient);
           break;
 
         case "networksChanged":
           void invalidateAssetBalances(queryClient, event.chainRefs);
-          refreshNetworks(queryClient);
-          refreshNetworkRpcConfigurations(queryClient, event.chainRefs);
+          void refreshNetworks(queryClient);
+          void refreshNetworkRpcConfigurations(queryClient, event.chainRefs);
           refreshTokenPreviews(queryClient, event.chainRefs);
           break;
 
         case "assetsChanged":
           void invalidateAssetBalances(queryClient, event.chainRefs);
-          refreshTokens(queryClient);
+          void refreshTokens(queryClient);
           break;
 
         case "permissionsChanged":

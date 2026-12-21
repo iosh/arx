@@ -16,13 +16,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/primitives/dropdown-menu";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useSelectAccount } from "@/ui/wallet/accounts/useSelectAccount";
-import { useMnemonicSource, useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSource, useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 
 export function AccountSwitcher({ selectedGroup }: Readonly<{ selectedGroup: AccountGroup | undefined }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const [open, setOpen] = useState(false);
   const { mutate: selectAccount, isPending: isSelectingAccount } = useSelectAccount();
   const { data: accountGroups } = useVisibleAccounts();
@@ -74,7 +74,7 @@ export function AccountSwitcher({ selectedGroup }: Readonly<{ selectedGroup: Acc
 }
 
 function AccountSwitchTrigger({ accountGroup }: { accountGroup: AccountGroup | undefined }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { data: source } = useMnemonicSource(accountGroup);
   const name = accountGroup ? getAccountName(accountGroup, t) : null;
   const sourceName = accountGroup?.source.type === "private-key" ? t("privateKeyImport") : source?.name;
@@ -143,7 +143,7 @@ function AccountSwitchItem({
   disabled: boolean;
   onSelect(accountGroupId: AccountGroupId): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const accountName = getAccountName(accountGroup, t);
 
   return (

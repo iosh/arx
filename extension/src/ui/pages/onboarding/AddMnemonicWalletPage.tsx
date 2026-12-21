@@ -145,7 +145,7 @@ function MnemonicAccountMoveSheet({
   move: ReturnType<typeof useAddMnemonicWallet>["move"];
   returnFocusRef: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   if (!move) return null;
 
   return (

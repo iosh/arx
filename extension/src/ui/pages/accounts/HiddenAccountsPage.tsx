@@ -5,15 +5,15 @@ import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
+import { useAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { getWalletAccounts } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicWallet } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicWallet } from "@/ui/wallet/keyring/keySourceQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function HiddenAccountsPage({ keySourceId }: { keySourceId: KeySourceId }) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { data: accounts } = useAccounts();
   const { data: mnemonicWallet } = useMnemonicWallet(keySourceId);
   const restoring = useWalletMutation({ mutationFn: wallet.accounts.setHidden, gcTime: 0 });

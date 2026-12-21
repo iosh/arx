@@ -23,7 +23,7 @@ export function MnemonicForm({
   progress?: { current: number; total: number };
   submitDisabled?: boolean;
 }) {
-  const { t } = useTranslation("onboarding");
+  const { t } = useTranslation(["onboarding", "accounts"]);
   const id = useId();
   const {
     register,
@@ -71,7 +71,7 @@ export function MnemonicForm({
           >
             <div className="flex items-center justify-between gap-3">
               <span id={`${id}-label`} className="text-sm font-medium">
-                {t("recoveryPhrase")}
+                {t("accounts:recoveryPhrase")}
               </span>
               <RadioGroup.Root
                 aria-label={t("importPhraseLength")}

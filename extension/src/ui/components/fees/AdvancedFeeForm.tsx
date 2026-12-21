@@ -142,7 +142,7 @@ function Eip1559FeeForm({
   onBack?: () => void;
   onApply(fee: Extract<Eip155FeeInput, { type: "custom"; feeMarket: "eip1559" }>): void;
 }>) {
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation(["transactions", "common"]);
   const {
     control,
     watch,
@@ -282,7 +282,7 @@ function LegacyFeeForm({
   onBack?: () => void;
   onApply(fee: Extract<Eip155FeeInput, { type: "custom"; feeMarket: "legacy" }>): void;
 }>) {
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation(["transactions", "common"]);
   const {
     control,
     watch,
@@ -382,7 +382,7 @@ function FormFooter({
   decimals: number;
   disabled: boolean;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["transactions", "common"]);
 
   return (
     <>

@@ -44,7 +44,7 @@ export function ReviewStep({
   onBack: () => void;
   onSelectFee: (fee: Eip155FeeInput) => void;
 }>) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["transactions", "common"]);
   const navigate = useNavigate();
   const { client: wallet } = useWallet();
   const { assetId, network } = asset;
@@ -230,7 +230,7 @@ type BalanceShortfallAlert = Readonly<{
 function getBalanceShortfallAlerts(
   quote: Extract<TransferQuote, { status: "insufficient_balance" }>,
   asset: ResolvedAsset,
-  t: TFunction<["wallet", "common"]>,
+  t: TFunction<readonly ["transactions", "common"]>,
 ): BalanceShortfallAlert[] {
   const { symbol: assetSymbol, decimals: assetDecimals } = asset.metadata;
   const { symbol: feeSymbol, decimals: feeDecimals } = asset.network.nativeCurrency;

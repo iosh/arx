@@ -1,0 +1,26 @@
+import type { SettingsMessages } from "../en/settings";
+
+export const settings = {
+  settings: "设置",
+  backToSettings: "返回设置",
+  autoLock: "自动锁定",
+  autoLockNotice: "从最后一次在 ARX 中操作起计时。",
+  autoLockMinutes_one: "{{count}} 分钟",
+  autoLockMinutes_other: "{{count}} 分钟",
+  autoLockHours_one: "{{count}} 小时",
+  autoLockHours_other: "{{count}} 小时",
+  changeUnlockPassword: "修改解锁密码",
+  currentPassword: "当前密码",
+  newPassword: "新密码",
+  confirmNewPassword: "确认新密码",
+  passwordChanged: "解锁密码已修改",
+  appearance: "外观",
+  themeSystem: "跟随系统",
+  themeLight: "浅色",
+  themeDark: "深色",
+  version: "版本",
+  resetWallet: "重置钱包",
+  resetWalletTitle: "重置钱包？",
+  resetWalletDescription: "将清除本机的全部钱包、账户和设置。如未备份恢复短语和私钥，资产将无法找回。",
+  resetWalletBackupConfirm: "我已备份全部恢复短语和私钥",
+} as const satisfies SettingsMessages;

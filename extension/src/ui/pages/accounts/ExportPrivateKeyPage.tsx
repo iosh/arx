@@ -11,7 +11,7 @@ import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -29,7 +29,7 @@ export function ExportPrivateKeyPage({
   accountGroupId: AccountGroupId;
   accountId: string;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const navigate = useNavigate();
   const { data: accountGroups } = useVisibleAccounts();
   const accountGroup = accountGroups?.find((candidate) => candidate.accountGroupId === accountGroupId);
@@ -56,7 +56,7 @@ export function ExportPrivateKeyPage({
 
 function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "onboarding"]);
+  const { t } = useTranslation(["accounts", "onboarding", "common"]);
   const router = useRouter();
   const reportError = useWalletError();
   const id = useId();
@@ -126,12 +126,12 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
           {privateKey === null ? (
             <Field className="gap-2">
               <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
-                {t("unlockPassword")}
+                {t("common:unlockPassword")}
               </FieldLabel>
               <PasswordInput
                 {...register("password", { required: true })}
                 id={id}
-                fieldLabel={t("unlockPassword")}
+                fieldLabel={t("common:unlockPassword")}
                 placeholder={t("onboarding:unlockPasswordPlaceholder")}
                 autoComplete="current-password"
                 className="pl-3.5 font-semibold"
@@ -142,7 +142,7 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
               />
               {incorrect && (
                 <FieldDescription id={`${id}-description`} aria-live="polite" className="px-1">
-                  <span className="text-destructive-foreground">{t("incorrectPassword")}</span>
+                  <span className="text-destructive-foreground">{t("common:incorrectPassword")}</span>
                 </FieldDescription>
               )}
             </Field>
@@ -167,7 +167,7 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
 }
 
 function PrivateKeyCard({ privateKey }: { privateKey: string }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const { copy, isCopying, copied, copyFailed } = useCopyToClipboard();
   return (
     <section aria-label={t("privateKey")} className="shrink-0 rounded-2xl bg-card p-4 text-card-foreground">

@@ -17,7 +17,7 @@ export function AccountAddressCard({
   copyable?: boolean;
   receivable?: boolean;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
 
   return (
     <section
@@ -50,7 +50,7 @@ function AddressRow({
   copyable: boolean;
   receivable: boolean;
 }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["accounts", "common"]);
   const { Icon, labelKey } = getNamespaceUi(account.namespace);
   const { copy, isCopying, copied, copyFailed } = useCopyToClipboard();
   const details = (
@@ -70,7 +70,7 @@ function AddressRow({
       <div className="flex min-h-15 items-center gap-3 px-4 py-2">
         {receivable ? (
           <Link
-            to="/wallet/accounts/$accountGroupId/receive/$accountId"
+            to="/wallet/receive/$accountGroupId/$accountId"
             params={{ accountGroupId, accountId: account.accountId }}
             aria-label={t("showAddressQrCode")}
             className="flex min-w-0 flex-1 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -86,9 +86,9 @@ function AddressRow({
             variant="secondary"
             size="icon-sm"
             className="rounded-[10px]"
-            aria-label={t("copyAddress")}
+            aria-label={t("common:copyAddress")}
             aria-busy={isCopying}
-            title={t(copied ? "addressCopied" : "copyAddress")}
+            title={t(copied ? "common:addressCopied" : "common:copyAddress")}
             disabled={isCopying}
             onClick={() => copy(account.defaultAddress)}
           >
@@ -98,7 +98,7 @@ function AddressRow({
       </div>
       {copyable && (
         <p role="status" className={copyFailed ? "px-4 pb-2 text-xs text-destructive-foreground" : "sr-only"}>
-          {copied ? t("addressCopied") : copyFailed ? t("copyAddressFailed") : ""}
+          {copied ? t("common:addressCopied") : copyFailed ? t("common:copyAddressFailed") : ""}
         </p>
       )}
     </div>

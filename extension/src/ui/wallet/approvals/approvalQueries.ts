@@ -8,20 +8,20 @@ export const approvalsQueryOptions = (wallet: WalletClient) =>
   queryOptions({
     queryKey: approvalsQueryKey,
     queryFn: () => wallet.approvals.list(),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 export const unlockRequestsQueryOptions = (wallet: WalletClient) =>
   queryOptions({
     queryKey: unlockRequestsQueryKey,
     queryFn: () => wallet.approvals.listUnlockRequests(),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 export const refreshApprovals = (queryClient: QueryClient) => {
-  void queryClient.invalidateQueries({ queryKey: approvalsQueryKey });
+  void queryClient.cancelQueries({ queryKey: approvalsQueryKey, exact: true });
+  void queryClient.invalidateQueries({ queryKey: approvalsQueryKey, exact: true });
 };
 
 export const refreshUnlockRequests = (queryClient: QueryClient) => {
-  void queryClient.invalidateQueries({ queryKey: unlockRequestsQueryKey });
+  void queryClient.cancelQueries({ queryKey: unlockRequestsQueryKey, exact: true });
+  void queryClient.invalidateQueries({ queryKey: unlockRequestsQueryKey, exact: true });
 };

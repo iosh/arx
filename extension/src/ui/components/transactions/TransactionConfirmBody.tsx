@@ -49,7 +49,7 @@ export function TransactionConfirmBody({
   extraDetails?: ReactNode;
   bottomNotice?: ReactNode;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("common");
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
 
   const feeSymbol = network?.nativeCurrency.symbol ?? "";

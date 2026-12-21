@@ -6,7 +6,7 @@ import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 type AddNetworkApprovalRequest = Extract<Approval, { type: "addNetwork" }>;
@@ -21,7 +21,7 @@ export function AddNetworkApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["approvals", "networks", "common"]);
   const { data: networks } = useNetworks();
 
   const { definition, defaultRpcEndpoints } = approval.request;
@@ -79,16 +79,16 @@ export function AddNetworkApproval({
         )}
 
         <DetailCard>
-          <DetailRow label={t("rpcNodes")} align="start">
+          <DetailRow label={t("networks:rpcNodes")} align="start">
             <span dir="ltr" className="break-all">
               {rpcEndpoint}
             </span>
           </DetailRow>
-          <DetailRow label={t("nativeCurrency")}>
+          <DetailRow label={t("networks:nativeCurrency")}>
             <span dir="ltr">{definition.nativeCurrency.symbol}</span>
           </DetailRow>
           {explorerUrl && (
-            <DetailRow label={t("blockExplorer")} align="start">
+            <DetailRow label={t("networks:blockExplorer")} align="start">
               <span dir="ltr" className="break-all">
                 {explorerUrl}
               </span>
@@ -108,7 +108,7 @@ export function AddNetworkApproval({
                 onClick={() => void chainRefQuery.refetch()}
                 className="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
               >
-                {t("retry")}
+                {t("common:retry")}
               </button>
             }
           >
@@ -143,7 +143,7 @@ export function AddNetworkApproval({
           loading={approveMutation.isPending}
           className="flex-1"
         >
-          {t("addNetwork")}
+          {t("networks:addNetwork")}
         </Button>
       </footer>
     </div>

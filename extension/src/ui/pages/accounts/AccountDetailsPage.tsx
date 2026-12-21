@@ -9,9 +9,9 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { RenameSheet } from "@/ui/components/RenameSheet";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSource } from "@/ui/wallet/keyring/keySourceQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { AccountAddressCard } from "./AccountAddressCard";
@@ -21,7 +21,7 @@ import { useKeySourceRemoval } from "./useKeySourceRemoval";
 
 export function AccountDetailsPage({ accountGroupId }: { accountGroupId: AccountGroupId }) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const navigate = useNavigate();
   const reportError = useWalletError();
   const hiding = useWalletMutation({ mutationFn: wallet.accounts.setHidden, gcTime: 0 });

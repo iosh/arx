@@ -13,7 +13,7 @@ export function PrivateKeyInput({
   surface = "onboarding",
   ...props
 }: ComponentProps<"textarea"> & { surface?: "popup" | "onboarding" }) {
-  const { t } = useTranslation(["onboarding", "common"]);
+  const { t } = useTranslation(["accounts", "common"]);
   const [visible, setVisible] = useState(false);
   const popup = surface === "popup";
 

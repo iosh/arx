@@ -2,8 +2,9 @@ import type { KeySourceId } from "@arx/core/wallet";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useConfirmMnemonicBackup } from "@/ui/wallet/keyring/useConfirmMnemonicBackup";
-import { useCreateMnemonicWallet } from "@/ui/wallet/useWalletMutations";
+import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { CreatePasswordForm } from "./CreatePasswordForm";
 import { MnemonicBackup } from "./mnemonic/MnemonicBackup";
 import type { MnemonicWord } from "./mnemonic/mnemonic";
@@ -39,8 +40,16 @@ export function CreateWalletPage() {
 }
 
 function CreateMnemonicWalletForm({ onCreated }: { onCreated(result: WalletCreationResult): void }) {
-  const { t } = useTranslation("wallet");
-  const { mutateAsync: createWallet, reset: resetCreation } = useCreateMnemonicWallet();
+  const { t } = useTranslation("accounts");
+  const { client: wallet } = useWallet();
+  const { mutateAsync: createWallet, reset: resetCreation } = useWalletMutation({
+    mutationFn: async ({ password, name }: { password: string; name: string }) => {
+      const mnemonic = await wallet.keySources.generateMnemonic();
+      const result = await wallet.createFromMnemonic({ password, mnemonic, name });
+      return result.status === "initialized" ? { ...result, mnemonic } : result;
+    },
+    gcTime: 0,
+  });
 
   async function create(password: string) {
     const result = await createWallet({ password, name: t("defaultWalletName", { number: 1 }) }).catch(() => undefined);

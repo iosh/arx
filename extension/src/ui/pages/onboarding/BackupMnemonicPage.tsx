@@ -9,15 +9,15 @@ import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
 import { Button } from "@/ui/primitives/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
+import { useMnemonicWallet } from "@/ui/wallet/keyring/keySourceQueries";
 import { useConfirmMnemonicBackup } from "@/ui/wallet/keyring/useConfirmMnemonicBackup";
-import { useMnemonicWallet } from "@/ui/wallet/keyring/useMnemonicSources";
 import { MnemonicBackup } from "./mnemonic/MnemonicBackup";
 import { MnemonicDisplay } from "./mnemonic/MnemonicDisplay";
 import type { MnemonicWord } from "./mnemonic/mnemonic";
 
 export function BackupMnemonicPage({ keySourceId }: { keySourceId: KeySourceId }) {
   const { status } = useWallet();
-  const { t } = useTranslation(["onboarding", "wallet"]);
+  const { t } = useTranslation(["onboarding", "accounts"]);
   const { data: mnemonicWallet } = useMnemonicWallet(keySourceId);
 
   if (status === "uninitialized") return <Navigate to="/onboarding" replace />;
@@ -26,7 +26,7 @@ export function BackupMnemonicPage({ keySourceId }: { keySourceId: KeySourceId }
     return (
       <OnboardingLayout>
         <OnboardingCard title={t("viewPhraseTitle")} description={t("viewPhraseDescription")}>
-          <p className="text-sm text-muted-foreground">{t("wallet:walletUnavailable")}</p>
+          <p className="text-sm text-muted-foreground">{t("accounts:walletUnavailable")}</p>
         </OnboardingCard>
       </OnboardingLayout>
     );
@@ -101,7 +101,7 @@ function RevealMnemonicForm({
 }) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("onboarding");
-  const { t: walletText } = useTranslation("wallet");
+  const { t: walletText } = useTranslation("common");
   const id = useId();
   const {
     register,
@@ -154,7 +154,7 @@ function RevealMnemonicForm({
           </FieldDescription>
         </Field>
         <Button type="submit" size="lg" className="w-full" disabled={!isValid || pending || disabled} loading={pending}>
-          {t("continue")}
+          {walletText("continue")}
         </Button>
       </form>
     </OnboardingCard>

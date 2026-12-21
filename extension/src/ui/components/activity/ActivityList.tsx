@@ -12,7 +12,7 @@ import { Button } from "@/ui/primitives/button";
 import { Spinner } from "@/ui/primitives/spinner";
 import { formatShortDate, formatTime } from "@/ui/utils/date";
 import { formatShortHex } from "@/ui/utils/units";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import {
   findTransactionToken,
@@ -48,7 +48,7 @@ export function ActivityList({
   emptyMessage: string;
   emptyAction?: Readonly<{ label: string; onClick: () => void }>;
 }>) {
-  const { t, i18n } = useTranslation(["wallet", "common"]);
+  const { t, i18n } = useTranslation(["transactions", "common"]);
   const { client: wallet } = useWallet();
   const { data: savedTokens } = useTokens();
 
@@ -152,7 +152,7 @@ function ActivityRow({
   showNetworkName: boolean;
   locale: string;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
 
   const isFailed = tx.state.status === "failed";
   const isDapp = tx.initiator.type === "dapp";
@@ -206,7 +206,10 @@ function ActivityRow({
   );
 }
 
-function groupTransactions(transactions: readonly Transaction[], t: TFunction<["wallet", "common"]>): ActivityGroup[] {
+function groupTransactions(
+  transactions: readonly Transaction[],
+  t: TFunction<readonly ["transactions", "common"]>,
+): ActivityGroup[] {
   const buckets: Record<ActivityGroupKey, Transaction[]> = {
     pending: [],
     today: [],
@@ -256,7 +259,7 @@ function getActivitySecondaryRight(
   tx: Transaction,
   groupKey: ActivityGroupKey,
   locale: string,
-  t: TFunction<"wallet">,
+  t: TFunction<"transactions">,
 ): string {
   switch (tx.state.status) {
     case "pending":

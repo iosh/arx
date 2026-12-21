@@ -28,9 +28,9 @@ import { Spinner } from "@/ui/primitives/spinner";
 import { formatDateTime } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { getExplorerTxLink } from "@/ui/utils/url";
-import { useTokens } from "@/ui/wallet/assets/useTokens";
+import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import {
   findTransactionToken,
   getActivityAmount,
@@ -54,7 +54,7 @@ export function ActivityDetailPage({
   transactionId: TransactionId;
   broadcastUnknown?: boolean;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
   const { client: wallet } = useWallet();
   const txQuery = useQuery(transactionQueryOptions(wallet, transactionId));
   const networksQuery = useNetworks();
@@ -139,7 +139,7 @@ function getDetailStatus(tx: Transaction): DetailDisplayStatus {
 function buildDappIntentDisplay(
   intent: Eip155TransactionIntent,
   token: Token | undefined,
-  t: TFunction<"wallet">,
+  t: TFunction<readonly ["transactions", "approvals", "common"]>,
 ): Readonly<{
   approvalSummary: ActivityApprovalSummary | null;
   contractTarget: ActivityContractTarget | null;
@@ -152,8 +152,10 @@ function buildDappIntentDisplay(
       return {
         approvalSummary: {
           avatarSymbol: token?.symbol ?? "?",
-          headline: intent.isUnlimited ? t("approvalPermitUnlimited", { symbol }) : `${formattedAmount} ${symbol}`,
-          caption: t("approvalPermitLimitCaption"),
+          headline: intent.isUnlimited
+            ? t("approvals:approvalPermitUnlimited", { symbol })
+            : `${formattedAmount} ${symbol}`,
+          caption: t("approvals:approvalPermitLimitCaption"),
           spenderAddress: intent.displaySpender,
         },
         contractTarget: null,
@@ -164,8 +166,12 @@ function buildDappIntentDisplay(
     case "nftSetApprovalForAll":
       return {
         approvalSummary: {
-          headline: intent.approved ? t("approvalNftGrantAllTitle") : t("approvalNftRevokeAllTitle"),
-          caption: intent.approved ? t("approvalNftGrantAllCaption") : t("approvalNftRevokeAllCaption"),
+          headline: intent.approved
+            ? t("approvals:approvalNftGrantAllTitle")
+            : t("approvals:approvalNftRevokeAllTitle"),
+          caption: intent.approved
+            ? t("approvals:approvalNftGrantAllCaption")
+            : t("approvals:approvalNftRevokeAllCaption"),
           spenderAddress: intent.displayOperator,
         },
         contractTarget: { kind: "contract", displayAddress: intent.displayCollectionAddress },
@@ -201,7 +207,7 @@ function buildActivityView(
   network: Network | undefined,
   token: Token | undefined,
   broadcastUnknown: boolean,
-  t: TFunction<"wallet">,
+  t: TFunction<readonly ["transactions", "approvals", "common"]>,
 ): ActivityView {
   const displayStatus = getDetailStatus(tx);
   const isActive = tx.state.status === "pending";
@@ -313,7 +319,7 @@ function ActivityDetailContent({
   token: Token | undefined;
   broadcastUnknown: boolean;
 }>) {
-  const { t, i18n } = useTranslation("wallet");
+  const { t, i18n } = useTranslation(["transactions", "approvals", "common"]);
   const recipientClipboard = useCopyToClipboard();
   const hashClipboard = useCopyToClipboard();
   const [sheetDraft, setSheetDraft] = useState<SheetDraft | null>(null);
@@ -387,7 +393,7 @@ function ActivityDetailContent({
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
-                  {view.approvalSummary ? t("approvalPermitSpender") : t("recipientAddress")}
+                  {view.approvalSummary ? t("approvals:approvalPermitSpender") : t("recipientAddress")}
                 </p>
                 <Button
                   type="button"
@@ -449,12 +455,12 @@ function ActivityDetailContent({
             />
           )}
 
-          <DetailRow label={t("network")}>
+          <DetailRow label={t("common:network")}>
             <span className="flex items-center justify-end gap-1.5">
               <span className="truncate">{network ? getNetworkLabel(network) : tx.chainRef}</span>
               {network?.isTestnet && (
                 <span className="shrink-0 rounded bg-secondary px-1 text-xs font-normal text-muted-foreground">
-                  {t("testnet")}
+                  {t("common:testnet")}
                 </span>
               )}
             </span>
@@ -584,7 +590,7 @@ const STATUS_LINE_CONFIG = {
 >;
 
 function StatusLine({ status }: Readonly<{ status: DetailDisplayStatus }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("transactions");
   const config = STATUS_LINE_CONFIG[status];
   const Icon = config.icon;
 

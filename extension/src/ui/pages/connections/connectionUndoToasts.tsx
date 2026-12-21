@@ -1,5 +1,4 @@
 import type { AccountId, Permission } from "@arx/core/wallet";
-import type { TFunction } from "i18next";
 import { Unlink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -8,13 +7,18 @@ import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
+type ConnectionToastT = (
+  key: "allSitesDisconnected" | "siteDisconnected" | "accountRemovedFromSite",
+  options: { ns: "connections"; site?: string; accountName?: string },
+) => string;
+
 export const formatOriginHostname = (origin: string): string => {
   const { mutedPrefix, primary } = parseOriginDisplay(origin);
   return `${mutedPrefix}${primary}`;
 };
 
-export function showAllSitesDisconnectedToast(snapshot: readonly Permission[], t: TFunction<"wallet">) {
-  const message = t("allSitesDisconnected");
+export function showAllSitesDisconnectedToast(snapshot: readonly Permission[], t: ConnectionToastT) {
+  const message = t("allSitesDisconnected", { ns: "connections" });
   const toastId = "connections:disconnect-all";
   toast.success(message, {
     id: toastId,
@@ -23,8 +27,8 @@ export function showAllSitesDisconnectedToast(snapshot: readonly Permission[], t
   });
 }
 
-export function showSiteDisconnectedToast(origin: string, snapshot: readonly Permission[], t: TFunction<"wallet">) {
-  const message = t("siteDisconnected", { site: formatOriginHostname(origin) });
+export function showSiteDisconnectedToast(origin: string, snapshot: readonly Permission[], t: ConnectionToastT) {
+  const message = t("siteDisconnected", { ns: "connections", site: formatOriginHostname(origin) });
   const toastId = `connections:disconnect:${origin}`;
   toast.success(message, {
     id: toastId,
@@ -37,9 +41,9 @@ export function showAccountRemovedFromSiteToast(
   origin: string,
   accountName: string,
   snapshot: readonly Permission[],
-  t: TFunction<"wallet">,
+  t: ConnectionToastT,
 ) {
-  const message = t("accountRemovedFromSite", { accountName });
+  const message = t("accountRemovedFromSite", { ns: "connections", accountName });
   const toastId = `connections:remove-account:${origin}`;
   toast.success(message, {
     id: toastId,
@@ -58,7 +62,7 @@ function UndoPermissionsButton({
   message: string;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["connections", "common"]);
 
   const restoreMutation = useWalletMutation({
     gcTime: 0,

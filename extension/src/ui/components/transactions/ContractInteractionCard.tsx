@@ -18,12 +18,12 @@ export function ContractInteractionCard({
   feeDecimals: number;
   methodSelector?: string;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["approvals", "transactions"]);
 
   return (
     <section className="flex shrink-0 flex-col gap-2.5 rounded-2xl bg-card p-3.5 shadow-[0_1px_3px_var(--shadow)]">
       <p className="text-xs font-medium text-muted-foreground">
-        {isDeployment ? t("contractDeployment") : t("approvalContractInteraction")}
+        {isDeployment ? t("transactions:contractDeployment") : t("approvalContractInteraction")}
       </p>
 
       {attachedValue > 0n && (
@@ -52,7 +52,7 @@ export function ContractInteractionCard({
 }
 
 export function InteractingContractRow({ displayAddress }: Readonly<{ displayAddress: string | null }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["transactions", "approvals"]);
   const { shortAddress } = getNamespaceUi("eip155");
 
   return (
@@ -62,7 +62,7 @@ export function InteractingContractRow({ displayAddress }: Readonly<{ displayAdd
       ) : (
         <span className="block text-right">
           <span className="block text-[13px] leading-tight font-semibold text-foreground">
-            {t("approvalSpenderUnknownContract")}
+            {t("approvals:approvalSpenderUnknownContract")}
           </span>
           <span dir="ltr" className="block text-xs leading-tight font-medium text-muted-foreground">
             {shortAddress(displayAddress)}

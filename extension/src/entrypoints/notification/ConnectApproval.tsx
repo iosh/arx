@@ -3,11 +3,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountSelectList } from "@/ui/components/accounts/AccountSelectList";
 import { Button } from "@/ui/primitives/button";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { orderAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 type AccountAccessApproval = Extract<Approval, { type: "accountAccess" }>;
@@ -45,7 +45,7 @@ export function ConnectApproval({
   rejecting: boolean;
 }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "approvals"]);
   const { data: visibleAccounts } = useVisibleAccounts();
   const { data: wallets } = useMnemonicSources();
   const { data: permissions } = usePermissions();
@@ -127,7 +127,7 @@ export function ConnectApproval({
 
       <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
-          {t("reject")}
+          {t("approvals:reject")}
         </Button>
         <Button
           type="button"

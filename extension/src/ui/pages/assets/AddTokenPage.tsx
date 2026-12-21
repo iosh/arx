@@ -18,9 +18,9 @@ import { Button } from "@/ui/primitives/button";
 import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { Input } from "@/ui/primitives/input";
 import { Spinner } from "@/ui/primitives/spinner";
-import { refreshTokens, tokenPreviewQueryOptions, upsertTokenCache, useTokens } from "@/ui/wallet/assets/useTokens";
+import { refreshTokens, tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
@@ -31,7 +31,7 @@ type AddressFeedback =
   | { kind: "info"; message: string; canRetry: boolean };
 
 export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["assets", "networks"]);
   const { client: wallet } = useWallet();
   const networkQuery = useNetworks();
   const networks = networkQuery.data ?? [];
@@ -64,7 +64,14 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
       : undefined;
 
   const preview = useQuery(tokenPreviewQueryOptions(wallet, target));
-  const saving = useWalletMutation({ mutationFn: wallet.assets.addToken, gcTime: 0 });
+  const saving = useWalletMutation({
+    mutationFn: async (input: TokenInput) => {
+      const saved = await wallet.assets.addToken(input);
+      await refreshTokens(queryClient);
+      return saved;
+    },
+    gcTime: 0,
+  });
   const pending = saving.isPending;
 
   useEffect(() => {
@@ -129,17 +136,16 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
     saving.mutate(
       { namespace: network.namespace, chainRef: network.chainRef, address },
       {
-        onSuccess: async (saved) => {
-          await upsertTokenCache(queryClient, saved);
+        onSuccess: (saved) => {
           void navigate({
-            to: "/wallet/tokens",
+            to: "/wallet/assets/manage",
             search: { added: saved.assetId },
             replace: true,
           });
         },
         onError: (error) => {
           if (isWalletApiError(error, TokenAlreadyAddedError)) {
-            refreshTokens(queryClient);
+            void refreshTokens(queryClient);
             return;
           }
 
@@ -178,7 +184,7 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
           <Field className="gap-1.5">
             <FieldLabel htmlFor={`${id}-network`} className="px-1 text-xs font-normal text-muted-foreground">
-              {t("networks")}
+              {t("networks:networks")}
             </FieldLabel>
 
             <NetworkSelector
@@ -281,7 +287,7 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">{t("currencyDecimals")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("networks:currencyDecimals")}</dt>
                   <dd className="mt-1 text-sm font-semibold">{token.decimals}</dd>
                 </div>
               </dl>
@@ -296,7 +302,7 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
 
           {networkQuery.isError && (
             <p role="status" className="px-1 text-xs text-muted-foreground">
-              {t("networkListUnavailable")}
+              {t("networks:networkListUnavailable")}
             </p>
           )}
         </div>

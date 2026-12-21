@@ -8,14 +8,14 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
 import { Spinner } from "@/ui/primitives/spinner";
+import { useAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 import { useAccountCreation } from "./useAccountCreation";
 
 export function AccountsPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["accounts", "common"]);
   const { data: accountGroups } = useAccounts();
   const { data: wallets } = useMnemonicSources();
   const creation = useAccountCreation();
@@ -29,7 +29,7 @@ export function AccountsPage() {
       <PageHeader
         title={t("accounts")}
         onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("backToWallet")}
+        backLabel={t("common:backToWallet")}
         action={
           <Button
             variant="ghost"
@@ -123,7 +123,7 @@ export function AccountsPage() {
 }
 
 function AccountRows({ accountGroups }: { accountGroups: readonly AccountGroup[] }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
 
   return (
     <ul>

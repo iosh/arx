@@ -8,11 +8,11 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { OriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
-import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
+import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useDappNetworkSelections, usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
-import { useNetworks } from "@/ui/wallet/networks/useNetworks";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
+import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { AddConnectedAccountsSheet } from "./AddConnectedAccountsSheet";
 import {
@@ -40,7 +40,7 @@ function AuthorizedAccountRow({
   onSetPrimary: () => void;
   onRemove: (accountName: string) => void;
 }>) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "accounts"]);
   const accountName = getAccountName(group, t);
 
   const rowContent = (
@@ -51,7 +51,7 @@ function AuthorizedAccountRow({
           <span className="truncate text-sm font-semibold">{accountName}</span>
           {isPrimary && (
             <span className="shrink-0 rounded bg-brand-subtle px-1.5 py-px text-xs font-semibold text-brand">
-              {t("currentAccount")}
+              {t("accounts:currentAccount")}
             </span>
           )}
         </span>
@@ -98,7 +98,7 @@ export function ConnectionDetailPage({ origin }: Readonly<{ origin: string }>) {
   const { client: wallet } = useWallet();
   const navigate = useNavigate();
   const router = useRouter();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["connections", "accounts"]);
   const { t: tCommon } = useTranslation("common");
 
   const { data: permissions } = usePermissions();
@@ -299,7 +299,7 @@ export function ConnectionDetailPage({ origin }: Readonly<{ origin: string }>) {
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
                           <Plus aria-hidden="true" className="size-4" />
                         </span>
-                        {t("addAccount")}
+                        {t("accounts:addAccount")}
                       </button>
                     )}
                   </div>

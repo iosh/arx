@@ -5,20 +5,18 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
 export const permissionsQueryKey = ["wallet", "permissions"] as const;
 export const dappNetworkSelectionsQueryKey = ["wallet", "dappNetworkSelections"] as const;
-export const activeTabOriginQueryKey = ["activeTabOrigin"] as const;
+export const activeTabOriginQueryKey = ["platform", "activeTabOrigin"] as const;
 
 export const permissionsQueryOptions = (wallet: WalletClient) =>
   queryOptions({
     queryKey: permissionsQueryKey,
     queryFn: () => wallet.permissions.list(),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 export const dappNetworkSelectionsQueryOptions = (wallet: WalletClient) =>
   queryOptions({
     queryKey: dappNetworkSelectionsQueryKey,
     queryFn: () => wallet.dappConnections.listNetworkSelections(),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 export function usePermissions() {

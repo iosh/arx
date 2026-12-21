@@ -28,7 +28,7 @@ export function NetworkDeleteDialog({
   pending: boolean;
   onConfirm(): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation(["networks", "common"]);
 
   return (
     <AlertDialog
@@ -61,7 +61,7 @@ export function NetworkDeleteDialog({
         <div className="flex gap-3">
           <AlertDialogCancel asChild>
             <Button type="button" variant="outline" className="h-11 flex-1" disabled={pending}>
-              {t("cancel")}
+              {t("common:cancel")}
             </Button>
           </AlertDialogCancel>
           <AlertDialogAction asChild>

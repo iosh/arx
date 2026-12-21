@@ -4,15 +4,15 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { Button } from "@/ui/primitives/button";
 import { Checkbox } from "@/ui/primitives/checkbox";
+import { useAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
-import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
-import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
+import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function ForgotPasswordScreen({ onBack }: Readonly<{ onBack: () => void }>) {
   const { client: wallet } = useWallet();
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const checkboxId = useId();
   const [backedUp, setBackedUp] = useState(false);
 

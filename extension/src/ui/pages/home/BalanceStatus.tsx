@@ -14,11 +14,11 @@ export function BalanceStatus({
   networkName?: string;
   onRefresh(): Promise<void>;
 }) {
-  const { t, i18n } = useTranslation("wallet");
+  const { t, i18n } = useTranslation(["assets", "networks"]);
   const { updating, failedNetworkCount, updatedAt, canRefresh } = status;
   const parts: string[] = [];
 
-  if (networkName) parts.push(t("filteredNetwork", { network: networkName }));
+  if (networkName) parts.push(t("networks:filteredNetwork", { network: networkName }));
 
   if (updating) {
     parts.push(t("updatingBalances"));

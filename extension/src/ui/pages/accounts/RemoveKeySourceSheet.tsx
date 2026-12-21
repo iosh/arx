@@ -27,7 +27,7 @@ export function RemoveKeySourceSheet({
   leadingAction?: ReactNode;
   onConfirm(): void;
 }) {
-  const { t } = useTranslation("wallet");
+  const { t } = useTranslation("accounts");
   const [open, setOpen] = useState(false);
   const [backedUp, setBackedUp] = useState(false);
   const helpId = useId();

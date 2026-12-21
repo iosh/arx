@@ -30,7 +30,7 @@ export function ConfirmAccountMoveSheet({
   onConfirm(): void;
   returnFocusRef: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation(["wallet", "common"]);
+  const { t } = useTranslation(["accounts", "common"]);
   const accountName = getAccountName(accountGroup, t);
   const namespaceLabel = accountGroup.accounts
     .map((account) => t(getNamespaceUi(account.namespace).labelKey))
@@ -94,7 +94,7 @@ export function ConfirmAccountMoveSheet({
         </p>
         <div className="flex gap-2.5">
           <Button variant="outline" className="flex-1" disabled={isPending} onClick={onCancel}>
-            {t("cancel")}
+            {t("common:cancel")}
           </Button>
           <Button className="flex-1" disabled={isPending} loading={isPending} onClick={onConfirm}>
             {t("moveAccount")}

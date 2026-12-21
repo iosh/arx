@@ -9,7 +9,7 @@ export {
   LastVisibleAccountHiddenError,
 } from "../accounts/errors.js";
 export type { Account, AccountAddress, AccountGroup, AccountPreview, AccountsChanged } from "../accounts/types.js";
-export { ApprovalCancelledError, ApprovalNotFoundError, ApprovalRejectedError } from "../approvals/errors.js";
+export { ApprovalNotFoundError } from "../approvals/errors.js";
 export type {
   AccountAccessApprovalRequest,
   Approval,
@@ -100,9 +100,10 @@ export type {
 export type { TransactionConfirmation } from "../namespaces/eip155/transactions/types.js";
 export { isSupportedNamespace, type Namespace, SUPPORTED_NAMESPACES } from "../namespaces/types.js";
 export type { ChainRef, ParsedChainRef } from "../networks/chainRef.js";
-export { parseChainRef } from "../networks/chainRef.js";
+export { parseChainRef, splitChainRef } from "../networks/chainRef.js";
 export {
   ChainNamespaceMismatchError,
+  InvalidAddressError,
   NetworkAlreadyExistsError,
   NetworkBlockExplorerExistsError,
   NetworkConfigurationChangedError,
@@ -113,7 +114,7 @@ export {
   NetworkRpcEndpointReadError,
   NetworkRpcEndpointRequiredError,
 } from "../networks/errors.js";
-export { type AddressTypeResult, type GetAddressTypeInput, InvalidAddressError } from "../networks/getAddressType.js";
+export type { AddressTypeResult, GetAddressTypeInput } from "../networks/getAddressType.js";
 export type {
   BlockExplorer,
   ChainDefinition,
@@ -128,7 +129,6 @@ export type {
   RpcEndpoint,
 } from "../networks/types.js";
 export type { UnlockRequest, UnlockRequestsChanged } from "../permissions/createDappAuthorization.js";
-export { PermissionAccountAccessUnavailableError, PermissionRequestPendingError } from "../permissions/errors.js";
 export type {
   AccountAccessRequest,
   AccountSelection,

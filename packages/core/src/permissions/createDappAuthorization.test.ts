@@ -210,7 +210,7 @@ describe("dapp account authorization", () => {
   it("disconnects one origin and lets its still-open tab request access again", async () => {
     const harness = createHarness({ permissions: [grant, otherGrant], networkSelections: [optimism] });
     const old = harness.authorization.requestAccountPermission(site);
-    await harness.authorization.permissions.disconnectOrigin(site);
+    await harness.authorization.permissions.disconnectOrigin(site.origin);
     await expect(old).rejects.toBeInstanceOf(ApprovalCancelledError);
     expect(harness.dappConnections.getConnectionState(site)).toEqual({ chainRef: optimism.chainRef, accounts: [] });
     expect(harness.permissions.get(other)).toEqual(otherGrant);

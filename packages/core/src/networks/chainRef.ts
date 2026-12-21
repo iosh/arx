@@ -1,4 +1,5 @@
 import { isSupportedNamespace, type Namespace } from "../namespaces/types.js";
+import { ChainNamespaceMismatchError } from "./errors.js";
 
 const CHAIN_REFERENCE_PATTERN = /^[-_a-zA-Z0-9]{1,32}$/;
 
@@ -30,4 +31,15 @@ export const parseChainRef = (value: unknown): ParsedChainRef => {
   }
 
   return { namespace, reference };
+};
+
+export const assertChainNamespace = (chainRef: ChainRef, expectedNamespace: Namespace): void => {
+  const { namespace: actualNamespace } = splitChainRef(chainRef);
+  if (actualNamespace !== expectedNamespace) {
+    throw new ChainNamespaceMismatchError({
+      chainRef,
+      expectedNamespace,
+      actualNamespace,
+    });
+  }
 };

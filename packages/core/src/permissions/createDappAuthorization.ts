@@ -22,7 +22,7 @@ export type PermissionsApi = PermissionsReader &
   Readonly<{
     setAccounts(permission: Permission): Promise<void>;
     revoke(scope: DappScope): Promise<void>;
-    disconnectOrigin(input: Readonly<{ origin: string }>): Promise<void>;
+    disconnectOrigin(origin: string): Promise<void>;
     disconnectAll(): Promise<void>;
   }>;
 
@@ -172,7 +172,7 @@ export const createDappAuthorization = (options: CreateDappAuthorizationOptions)
     });
   };
 
-  const disconnectOrigin = async ({ origin }: Readonly<{ origin: string }>): Promise<void> => {
+  const disconnectOrigin = async (origin: string): Promise<void> => {
     await options.mutations.run(async (commit) => {
       const permissionUpdate = options.permissions.prepareRevokeOrigin(origin);
       await commitUpdates(commit, [permissionUpdate]);

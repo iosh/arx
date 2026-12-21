@@ -117,7 +117,7 @@ export function ConnectionDetailPage({ origin }: Readonly<{ origin: string }>) {
   });
 
   const disconnectMutation = useWalletMutation({
-    mutationFn: () => wallet.permissions.disconnectOrigin({ origin }),
+    mutationFn: () => wallet.permissions.disconnectOrigin(origin),
   });
 
   const selectNetworkMutation = useWalletMutation({

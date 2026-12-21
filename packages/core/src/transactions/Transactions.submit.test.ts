@@ -386,9 +386,7 @@ describe("Transactions.submit", () => {
     const fixture = createFixture();
     fixture.signDigest.mockRejectedValueOnce(new WalletLockedError());
 
-    await expect(fixture.transactions.submit(prepared())).rejects.toMatchObject({
-      code: "eip155.transaction.signing_unavailable",
-    });
+    await expect(fixture.transactions.submit(prepared())).rejects.toBeInstanceOf(WalletLockedError);
     expect(fixture.commit).not.toHaveBeenCalled();
     expect(fixture.broadcast).not.toHaveBeenCalled();
   });

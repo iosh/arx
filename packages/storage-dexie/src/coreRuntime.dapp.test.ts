@@ -275,7 +275,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(restored.dappConnections.request({ scope, method: "eth_blockNumber" })).resolves.toBe("0x1234");
     expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([overrideEndpoint]);
 
-    await restored.wallet.networks.removeCustom({ chainRef });
+    await restored.wallet.networks.removeCustom(chainRef);
     const { customNetworks, networkRpcOverrides, dappNetworkSelections } = restoredPersistence.readers;
     await expect(customNetworks.listAll()).resolves.toEqual([]);
     await expect(networkRpcOverrides.listAll()).resolves.toEqual([]);
@@ -340,7 +340,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
       wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type }),
     ).rejects.toMatchObject({ code: "wallet.locked" });
 
-    await expect(wallet.unlock({ password: "password" })).resolves.toBe(true);
+    await expect(wallet.unlock("password")).resolves.toBe(true);
     await expect(accounts).resolves.toEqual([address]);
     await wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
     // EIP-191 empty-byte signature for the public private-key fixture.
@@ -354,7 +354,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
         params: [{ eth_accounts: {} }],
       }),
     ).resolves.toBeNull();
-    await expect(wallet.permissions.get(scope)).resolves.toBeNull();
+    await expect(wallet.permissions.list()).resolves.toEqual([]);
     await expect(dappConnections.request({ scope, method: "eth_accounts" })).resolves.toEqual([]);
     await expect(dappConnections.request({ scope, method: "wallet_getPermissions" })).resolves.toEqual([]);
     await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });

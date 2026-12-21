@@ -192,7 +192,7 @@ const createWalletWithTwoAuthorizedAccounts = async () => {
   const harness = createHarness();
   const created = await initializeWallet(harness.wallet);
   const accounts = harness.accounts;
-  const { accountGroup: group } = await harness.wallet.createHdAccountGroup({ keySourceId: created.keySourceId });
+  const { accountGroup: group } = await harness.wallet.createHdAccountGroup(created.keySourceId);
   const scope = { origin: "https://dapp.example", namespace: EIP155_NAMESPACE } as const;
   await harness.grantPermission({
     ...scope,
@@ -436,7 +436,7 @@ describe("WalletCoordinator", () => {
   it("exports the requested secrets only after current-password verification", async () => {
     const { accounts, wallet } = createHarness();
     const source = await initializeWallet(wallet);
-    const derived = await wallet.createHdAccountGroup({ keySourceId: source.keySourceId });
+    const derived = await wallet.createHdAccountGroup(source.keySourceId);
     assert(derived.status === "created");
     const imported = await wallet.importPrivateKey({ privateKey: PRIVATE_KEY, namespace: EIP155_NAMESPACE });
     assert(imported.status === "added");
@@ -445,14 +445,14 @@ describe("WalletCoordinator", () => {
       { accountId: firstAccountId(accounts, imported.accountGroupId), privateKey: `0x${PRIVATE_KEY}` },
     ];
 
-    await expect(wallet.exportMnemonic({ keySourceId: source.keySourceId, password: "password" })).resolves.toEqual({
-      mnemonic: PRIMARY_MNEMONIC,
-    });
+    await expect(wallet.exportMnemonic({ keySourceId: source.keySourceId, password: "password" })).resolves.toBe(
+      PRIMARY_MNEMONIC,
+    );
     await expect(wallet.exportMnemonic({ keySourceId: source.keySourceId, password: "incorrect" })).resolves.toBeNull();
     for (const key of keys) {
-      await expect(wallet.exportPrivateKey({ accountId: key.accountId, password: "password" })).resolves.toEqual({
-        privateKey: key.privateKey,
-      });
+      await expect(wallet.exportPrivateKey({ accountId: key.accountId, password: "password" })).resolves.toBe(
+        key.privateKey,
+      );
       await expect(wallet.exportPrivateKey({ accountId: key.accountId, password: "incorrect" })).resolves.toBeNull();
     }
     expect(accounts.getSelectedGroup().accountGroupId).toBe(imported.accountGroupId);
@@ -497,7 +497,7 @@ describe("WalletCoordinator", () => {
     assert(imported.status === "added");
     await accounts.select(imported.accountGroupId);
 
-    const candidate = await wallet.createHdAccountGroup({ keySourceId: first.keySourceId });
+    const candidate = await wallet.createHdAccountGroup(first.keySourceId);
     assert(candidate.status === "move-available");
     expect(candidate).toEqual({
       status: "move-available",
@@ -518,7 +518,7 @@ describe("WalletCoordinator", () => {
     expect(keyring.getKeySource(imported.keySourceId)).toBeNull();
     expect((await readCommittedSources()).map((source) => source.keySourceId)).toEqual([first.keySourceId]);
 
-    const next = await wallet.createHdAccountGroup({ keySourceId: first.keySourceId });
+    const next = await wallet.createHdAccountGroup(first.keySourceId);
     expect(next).toMatchObject({
       status: "created",
       accountGroup: {
@@ -584,7 +584,7 @@ describe("WalletCoordinator", () => {
     const { accounts, approvals, commits, grantPermission, keyring, permissions, wallet } = harness;
     const first = await initializeWallet(wallet);
     const commitCount = commits.length;
-    await expect(wallet.removeKeySource({ keySourceId: first.keySourceId })).rejects.toMatchObject({
+    await expect(wallet.removeKeySource(first.keySourceId)).rejects.toMatchObject({
       code: "wallet.last_key_source_removal",
     });
     expect(commits).toHaveLength(commitCount);
@@ -595,8 +595,8 @@ describe("WalletCoordinator", () => {
       backupStatus: "confirmed",
     });
     assert(second.status === "added");
-    const another = await wallet.createHdAccountGroup({ keySourceId: second.keySourceId });
-    const hidden = await wallet.createHdAccountGroup({ keySourceId: second.keySourceId });
+    const another = await wallet.createHdAccountGroup(second.keySourceId);
+    const hidden = await wallet.createHdAccountGroup(second.keySourceId);
     await wallet.setAccountGroupHidden({
       accountGroupId: groupIdForAccount(accounts, hidden.accountGroup.accounts[0].accountId),
       hidden: true,
@@ -619,7 +619,7 @@ describe("WalletCoordinator", () => {
     }
 
     const removalCommitCount = commits.length;
-    await wallet.removeKeySource({ keySourceId: second.keySourceId });
+    await wallet.removeKeySource(second.keySourceId);
     expect(commits).toHaveLength(removalCommitCount + 1);
     expect(keyring.getKeySource(second.keySourceId)).toBeNull();
     expect(keyring.listKeySources().map(({ keySourceId }) => keySourceId)).toEqual([first.keySourceId]);
@@ -653,7 +653,7 @@ describe("WalletCoordinator", () => {
     expect(commits).toHaveLength(privateDuplicateCommitCount);
     expect(accounts.getSelectedGroup().accountGroupId).toBe(first.accountGroupId);
 
-    await wallet.createHdAccountGroup({ keySourceId: first.keySourceId });
+    await wallet.createHdAccountGroup(first.keySourceId);
     await accounts.select(imported.accountGroupId);
     await wallet.setAccountGroupHidden({ accountGroupId: first.accountGroupId, hidden: true });
     const hdDuplicateCommitCount = commits.length;
@@ -691,7 +691,7 @@ describe("WalletCoordinator", () => {
     requestAccountSign(harness, signingAccount);
     const failure = new Error("commit failed");
     setCommitFailure(failure);
-    await expect(wallet.removeKeySource({ keySourceId: imported.keySourceId })).rejects.toBe(failure);
+    await expect(wallet.removeKeySource(imported.keySourceId)).rejects.toBe(failure);
     expect(keyring.getKeySource(imported.keySourceId)).not.toBeNull();
     expect(accounts.getGroup(imported.accountGroupId)).toMatchObject({ selected: true });
     expect(permissions.get(scope)?.accountIds).toEqual([firstAccountId(accounts, imported.accountGroupId)]);
@@ -700,7 +700,7 @@ describe("WalletCoordinator", () => {
     setCommitFailure(null);
     const commitCount = commits.length;
     const commit = holdNextCommit();
-    const removing = wallet.removeKeySource({ keySourceId: imported.keySourceId });
+    const removing = wallet.removeKeySource(imported.keySourceId);
     await commit.started;
     requestAccountSign(harness, firstAccountId(accounts, imported.accountGroupId));
     commit.release();
@@ -750,7 +750,7 @@ describe("WalletCoordinator", () => {
     if (source?.type !== "bip39") throw new Error("missing test source");
     await wallet.lock();
 
-    await keyring.confirmMnemonicBackup({ keySourceId: source.keySourceId });
+    await keyring.confirmMnemonicBackup(source.keySourceId);
 
     expect(keyring.getSoftwareKeyStatus()).toBe("locked");
     expect(keyring.getKeySource(source.keySourceId)).toMatchObject({ backupStatus: "confirmed" });
@@ -759,7 +759,7 @@ describe("WalletCoordinator", () => {
 
     const commitCount = commits.length;
     const eventCount = keyringChanges.length;
-    await keyring.confirmMnemonicBackup({ keySourceId: source.keySourceId });
+    await keyring.confirmMnemonicBackup(source.keySourceId);
 
     expect(commits).toHaveLength(commitCount);
     expect(keyringChanges).toHaveLength(eventCount);
@@ -788,7 +788,7 @@ describe("WalletCoordinator", () => {
         accountId: firstAccountId(accounts, created.accountGroupId),
         password: "password",
       }),
-    ).resolves.toEqual({ privateKey: `0x${PRIVATE_KEY}` });
+    ).resolves.toBe(`0x${PRIVATE_KEY}`);
   });
 
   it("clears decoded secrets on lock without committing persistence", async () => {
@@ -850,9 +850,7 @@ describe("WalletCoordinator", () => {
       return matches;
     });
 
-    await expect(wallet.exportPrivateKey({ accountId, password: "password" })).resolves.toEqual({
-      privateKey: `0x${FIRST_PRIVATE_KEY}`,
-    });
+    await expect(wallet.exportPrivateKey({ accountId, password: "password" })).resolves.toBe(`0x${FIRST_PRIVATE_KEY}`);
     await vi.advanceTimersByTimeAsync(0);
     expect(keyring.getSoftwareKeyStatus()).toBe("locked");
     await expect(wallet.exportPrivateKey({ accountId, password: "password" })).rejects.toMatchObject({
@@ -958,7 +956,7 @@ describe("WalletCoordinator", () => {
         accountId: firstAccountId(accounts, imported.accountGroupId),
         password: "password",
       }),
-    ).resolves.toEqual({ privateKey: `0x${FIRST_PRIVATE_KEY}` });
+    ).resolves.toBe(`0x${FIRST_PRIVATE_KEY}`);
     expect(keyringChanges).toHaveLength(eventCount);
 
     setCommitFailure(null);

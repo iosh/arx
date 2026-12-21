@@ -239,49 +239,49 @@ export class WalletCoordinator {
     });
   }
 
-  async removeKeySource(params: { keySourceId: KeySourceId }): Promise<void> {
+  async removeKeySource(keySourceId: KeySourceId): Promise<void> {
     return this.#mutations.run(async (commit) => {
       this.assertUnlocked();
-      if (!this.#keyring.getKeySource(params.keySourceId)) throw new KeySourceNotFoundError(params.keySourceId);
+      if (!this.#keyring.getKeySource(keySourceId)) throw new KeySourceNotFoundError(keySourceId);
       if (this.#keyring.listKeySources().length === 1) throw new WalletLastKeySourceRemovalError();
-      const removal = this.#accounts.prepareRemoveSourceGroups(params.keySourceId);
+      const removal = this.#accounts.prepareRemoveSourceGroups(keySourceId);
       const permissionUpdate = this.#permissions.prepareRemoveAccountReferences(removal.removedAccountIds);
-      const keyringUpdate = this.#keyring.prepareRemoveKeySource(params.keySourceId);
+      const keyringUpdate = this.#keyring.prepareRemoveKeySource(keySourceId);
       await this.commitKeyringUpdate(commit, keyringUpdate, [removal.update, permissionUpdate]);
       this.cancelAccountApprovals(removal.removedAccountIds);
       this.#dappConnections.refreshAccountsForOpenConnections();
     });
   }
 
-  async exportMnemonic(params: { keySourceId: KeySourceId; password: string }): Promise<{ mnemonic: string } | null> {
+  async exportMnemonic(params: { keySourceId: KeySourceId; password: string }): Promise<string | null> {
     return this.#mutations.run(async () => {
       this.assertUnlocked();
       const source = this.#keyring.getKeySource(params.keySourceId);
       if (!source) throw new KeySourceNotFoundError(params.keySourceId);
       if (source.type !== "bip39") throw new Error("Mnemonic export requires a BIP39 source.");
       if (!(await this.#keyring.verifyPassword(params.password))) return null;
-      return { mnemonic: this.#keyring.exportMnemonic(params.keySourceId) };
+      return this.#keyring.exportMnemonic(params.keySourceId);
     });
   }
 
-  async exportPrivateKey(params: { accountId: AccountId; password: string }): Promise<{ privateKey: string } | null> {
+  async exportPrivateKey(params: { accountId: AccountId; password: string }): Promise<string | null> {
     return this.#mutations.run(async () => {
       this.assertUnlocked();
       if (!this.#accounts.getAccount(params.accountId)) throw new AccountNotFoundError(params.accountId);
       if (!(await this.#keyring.verifyPassword(params.password))) return null;
-      return { privateKey: this.#accountKeys.exportPrivateKey(params.accountId) };
+      return this.#accountKeys.exportPrivateKey(params.accountId);
     });
   }
 
-  async createHdAccountGroup(params: { keySourceId: KeySourceId }): Promise<HdAccountGroupCreationResult> {
+  async createHdAccountGroup(keySourceId: KeySourceId): Promise<HdAccountGroupCreationResult> {
     return this.#mutations.run(async (commit) => {
       this.assertUnlocked();
-      const { accountIndex, accounts } = this.deriveNextGroupAccounts(params.keySourceId);
+      const { accountIndex, accounts } = this.deriveNextGroupAccounts(keySourceId);
       const candidate = this.findMoveCandidate(accounts);
       if (candidate) return { status: "move-available", ...candidate };
       const creation = this.#accounts.prepareAddGroup({
         accountGroupId: crypto.randomUUID(),
-        source: { type: "bip39", keySourceId: params.keySourceId, accountIndex },
+        source: { type: "bip39", keySourceId, accountIndex },
         accounts,
         createdAt: this.#time.now(),
       });

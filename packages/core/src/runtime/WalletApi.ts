@@ -75,7 +75,7 @@ export type WalletApiEvent =
   | TransactionsChanged;
 
 export type WalletKeySourcesApi = Readonly<{
-  generateMnemonic(): Promise<{ mnemonic: string }>;
+  generateMnemonic(): Promise<string>;
   list(): Promise<readonly KeySource[]>;
   /** Saves the source and selects its first account group atomically; other outcomes leave state unchanged. */
   addMnemonic(input: AddMnemonicSourceInput): Promise<AddMnemonicSourceResult>;
@@ -87,28 +87,28 @@ export type WalletKeySourcesApi = Readonly<{
   /** Saves and selects the account group atomically; duplicates, including hidden accounts, leave state unchanged. */
   importPrivateKey(input: PrivateKeySourceInput): Promise<ImportPrivateKeySourceResult>;
   renameMnemonic(input: { keySourceId: KeySourceId; name: string }): Promise<void>;
-  confirmMnemonicBackup(input: { keySourceId: KeySourceId }): Promise<void>;
+  confirmMnemonicBackup(keySourceId: KeySourceId): Promise<void>;
   /** Requires an unlocked wallet. Returns null if the password does not match. */
-  exportMnemonic(input: { keySourceId: KeySourceId; password: string }): Promise<{ mnemonic: string } | null>;
+  exportMnemonic(input: { keySourceId: KeySourceId; password: string }): Promise<string | null>;
   /** Removes the source and its groups atomically, then cancels their pending approvals. */
-  remove(input: { keySourceId: KeySourceId }): Promise<void>;
+  remove(keySourceId: KeySourceId): Promise<void>;
 }>;
 
 export type WalletAccountsApi = Readonly<{
   listGroups(): Promise<readonly AccountGroup[]>;
   /** Returns null if the private key is invalid for the requested namespace. */
   previewPrivateKeyAccount(input: { privateKey: string; namespace: Namespace }): Promise<AccountPreview | null>;
-  create(input: { keySourceId: KeySourceId }): Promise<HdAccountGroupCreationResult>;
+  create(keySourceId: KeySourceId): Promise<HdAccountGroupCreationResult>;
   move(input: MovePrivateKeyAccountInput): Promise<AccountGroup>;
   /** Requires an unlocked wallet. Returns null for an incorrect password; derives or returns only this account's key. */
-  exportPrivateKey(input: { accountId: AccountId; password: string }): Promise<{ privateKey: string } | null>;
+  exportPrivateKey(input: { accountId: AccountId; password: string }): Promise<string | null>;
   rename(input: { accountGroupId: AccountGroupId; alias?: string }): Promise<void>;
   /**
    * Keeps one visible group per recovery source and cancels pending sign and transaction approvals for hidden accounts.
    * Restoring preserves selection and does not restore dapp grants.
    */
   setHidden(input: { accountGroupId: AccountGroupId; hidden: boolean }): Promise<SetAccountGroupHiddenResult>;
-  select(input: { accountGroupId: AccountGroupId }): Promise<void>;
+  select(accountGroupId: AccountGroupId): Promise<void>;
 }>;
 
 /** Metadata, explorer, and RPC edits return their committed state. */
@@ -122,9 +122,9 @@ export type WalletNetworksApi = Readonly<{
   addCustom(input: CustomNetworkInput): Promise<void>;
   updateCustom(input: CustomNetworkUpdate): Promise<Network>;
   updateBlockExplorers(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<Network>;
-  removeCustom(input: { chainRef: ChainRef }): Promise<void>;
+  removeCustom(chainRef: ChainRef): Promise<void>;
   updateRpcEndpoints(input: { chainRef: ChainRef; update: NetworkUrlUpdate }): Promise<NetworkRpcConfiguration>;
-  clearRpcOverride(input: { chainRef: ChainRef }): Promise<NetworkRpcConfiguration>;
+  clearRpcOverride(chainRef: ChainRef): Promise<NetworkRpcConfiguration>;
 }>;
 
 export type WalletAssetsApi = Readonly<{
@@ -138,7 +138,7 @@ export type WalletAssetsApi = Readonly<{
   addToken(input: TokenInput): Promise<Token>;
 
   /** Ensures the token is absent; missing tokens succeed without a write or event. */
-  removeToken(input: { assetId: AssetId }): Promise<void>;
+  removeToken(assetId: AssetId): Promise<void>;
 
   getTokenBalance(input: TokenBalanceInput): Promise<string | null>;
 
@@ -146,12 +146,9 @@ export type WalletAssetsApi = Readonly<{
 }>;
 
 export type WalletPermissionsApi = Readonly<{
-  get(scope: DappScope): Promise<Permission | null>;
   list(): Promise<readonly Permission[]>;
-  listByOrigin(origin: string): Promise<readonly Permission[]>;
   setAccounts(input: Permission): Promise<void>;
-  revoke(scope: DappScope): Promise<void>;
-  disconnectOrigin(input: { origin: string }): Promise<void>;
+  disconnectOrigin(origin: string): Promise<void>;
   disconnectAll(): Promise<void>;
 }>;
 
@@ -161,12 +158,11 @@ export type WalletDappConnectionsApi = Readonly<{
 }>;
 
 export type WalletApprovalsApi = Readonly<{
-  get(approvalId: ApprovalId): Promise<Approval | null>;
   list(): Promise<readonly Approval[]>;
   /** Lists authorized sites waiting for unlock to receive their accounts. */
   listUnlockRequests(): Promise<readonly UnlockRequest[]>;
   approve(input: ApproveInput): Promise<void>;
-  reject(input: { approvalId: ApprovalId }): Promise<void>;
+  reject(approvalId: ApprovalId): Promise<void>;
   rejectUnlockRequest(scope: DappScope): Promise<void>;
   rejectAll(): Promise<void>;
 }>;
@@ -200,14 +196,14 @@ export type WalletApi = Readonly<{
    * Returns false if the password does not match.
    * An already unlocked wallet returns true without checking the password.
    */
-  unlock(input: { password: string }): Promise<boolean>;
+  unlock(password: string): Promise<boolean>;
   lock(): Promise<void>;
   /** Returns false when the current password does not match; success does not renew the session. */
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<boolean>;
   /** Clears all local wallet data, settings, permissions, and pending requests, returning to uninitialized. */
   reset(): Promise<void>;
   getAutoLockDuration(): Promise<number>;
-  setAutoLockDuration(input: { durationMs: number }): Promise<void>;
+  setAutoLockDuration(durationMs: number): Promise<void>;
   /** Notifies the wallet of authenticated first-party UI input; expired sessions stay locked. */
   notifyUserActivity(): Promise<void>;
 

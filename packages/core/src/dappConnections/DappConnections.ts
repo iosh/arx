@@ -1,7 +1,7 @@
 import type { Accounts } from "../accounts/Accounts.js";
 import type { Namespace } from "../namespaces/types.js";
-import { type ChainRef, splitChainRef } from "../networks/chainRef.js";
-import { ChainNamespaceMismatchError, NetworkNotFoundError } from "../networks/errors.js";
+import { assertChainNamespace, type ChainRef, splitChainRef } from "../networks/chainRef.js";
+import { NetworkNotFoundError } from "../networks/errors.js";
 import type { NetworksReader } from "../networks/types.js";
 import type { PermissionsReader } from "../permissions/Permissions.js";
 import { type DappScope, dappScopeKey } from "../permissions/scope.js";
@@ -255,15 +255,7 @@ export class DappConnections {
   }
 
   #requireNetwork(selection: DappNetworkSelectionRecord): void {
-    const network = this.#networks.get(selection.chainRef);
-    if (!network) throw new NetworkNotFoundError(selection.chainRef);
-
-    if (network.namespace !== selection.namespace) {
-      throw new ChainNamespaceMismatchError({
-        chainRef: selection.chainRef,
-        expectedNamespace: selection.namespace,
-        actualNamespace: network.namespace,
-      });
-    }
+    assertChainNamespace(selection.chainRef, selection.namespace);
+    if (!this.#networks.get(selection.chainRef)) throw new NetworkNotFoundError(selection.chainRef);
   }
 }

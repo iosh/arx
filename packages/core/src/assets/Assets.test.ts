@@ -153,7 +153,7 @@ describe("assets", () => {
     const saved = assets.listTokens();
     events.length = 0;
     commit.mockRejectedValueOnce(failure);
-    await expect(assets.removeToken({ assetId: TOKEN_ID })).rejects.toBe(failure);
+    await expect(assets.removeToken(TOKEN_ID)).rejects.toBe(failure);
     expect(assets.listTokens()).toEqual(saved);
     expect(events).toEqual([]);
   });

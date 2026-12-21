@@ -32,10 +32,6 @@ export class Approvals {
     this.#publishChanged = options.publishChanged;
   }
 
-  get(approvalId: ApprovalId): Approval | null {
-    return this.#pending.get(approvalId)?.approval ?? null;
-  }
-
   list(): readonly Approval[] {
     return Array.from(this.#pending.values(), ({ approval }) => approval);
   }
@@ -59,7 +55,8 @@ export class Approvals {
   }
 
   reject(approvalId: ApprovalId): void {
-    const pending = this.#getPending(approvalId);
+    const pending = this.#pending.get(approvalId);
+    if (!pending) return;
     this.#remove([approvalId]);
     pending.reject(new ApprovalRejectedError());
   }

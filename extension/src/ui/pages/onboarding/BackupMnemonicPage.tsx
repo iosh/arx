@@ -114,19 +114,19 @@ function RevealMnemonicForm({
 
   async function submit({ password }: { password: string }) {
     try {
-      const unlocked = await wallet.unlock({ password });
+      const unlocked = await wallet.unlock(password);
       if (!unlocked) {
         setError("password", { type: "incorrectPassword" });
         return;
       }
 
-      const result = await wallet.keySources.exportMnemonic({ keySourceId, password });
-      if (result === null) {
+      const mnemonic = await wallet.keySources.exportMnemonic({ keySourceId, password });
+      if (mnemonic === null) {
         setError("password", { type: "incorrectPassword" });
         return;
       }
 
-      onReveal(result.mnemonic);
+      onReveal(mnemonic);
     } catch (error) {
       // The shared lock and source state determine the page after these refusals.
       if (isWalletApiError(error, WalletLockedError) || isWalletApiError(error, KeySourceNotFoundError)) return;

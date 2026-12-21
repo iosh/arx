@@ -96,27 +96,3 @@ export class Eip155TransactionInvalidError extends ArxBaseError {
     });
   }
 }
-
-export class Eip155TransactionSigningError extends ArxBaseError {
-  static readonly code = "eip155.transaction.signing_failed";
-
-  constructor(chainRef: ChainRef, cause: unknown) {
-    super("Unable to sign the EIP-155 transaction.", {
-      code: Eip155TransactionSigningError.code,
-      details: { chainRef },
-      cause,
-    });
-  }
-}
-
-export class Eip155TransactionSigningUnavailableError extends ArxBaseError {
-  static readonly code = "eip155.transaction.signing_unavailable";
-
-  constructor(chainRef: ChainRef, cause: unknown) {
-    super("The EIP-155 transaction cannot be signed with the requested account.", {
-      code: Eip155TransactionSigningUnavailableError.code,
-      details: { chainRef },
-      cause,
-    });
-  }
-}

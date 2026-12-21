@@ -32,7 +32,7 @@ type CreateWalletApiOptions = Readonly<{
     DappAuthorization,
     "permissions" | "listUnlockRequests" | "rejectUnlockRequest" | "rejectAll"
   >;
-  approvals: Pick<Approvals, "get" | "list" | "approve" | "reject">;
+  approvals: Pick<Approvals, "list" | "approve" | "reject">;
   transactions: Transactions;
   prepareTransfer: TransferPreparer;
 }>;
@@ -60,24 +60,24 @@ export const createWalletApi = ({
   createFromMnemonic: async (input) => coordinator.createFromMnemonic(input),
   restoreFromMnemonic: async (input) => coordinator.restoreFromMnemonic(input),
   createFromPrivateKey: async (input) => coordinator.createFromPrivateKey(input),
-  unlock: async ({ password }) => coordinator.unlock(password),
+  unlock: async (password) => coordinator.unlock(password),
   lock: async () => coordinator.lock(),
   changePassword: async (input) => coordinator.changePassword(input),
   reset: async () => walletReset.reset(),
   getAutoLockDuration: async () => autoLock.getDuration(),
-  setAutoLockDuration: async ({ durationMs }) => coordinator.setAutoLockDuration(durationMs),
+  setAutoLockDuration: async (durationMs) => coordinator.setAutoLockDuration(durationMs),
   notifyUserActivity: async () => coordinator.notifyUserActivity(),
 
   keySources: {
-    generateMnemonic: async () => ({ mnemonic: generateBip39Mnemonic() }),
+    generateMnemonic: async () => generateBip39Mnemonic(),
     list: async () => keyring.listKeySources(),
     addMnemonic: async (input) => coordinator.addMnemonic(input),
     addMnemonicAndMoveAccount: async (input) => coordinator.addMnemonicAndMoveAccount(input),
     importPrivateKey: async (input) => coordinator.importPrivateKey(input),
     renameMnemonic: async (input) => keyring.renameMnemonicSource(input),
-    confirmMnemonicBackup: async (input) => keyring.confirmMnemonicBackup(input),
+    confirmMnemonicBackup: async (keySourceId) => keyring.confirmMnemonicBackup(keySourceId),
     exportMnemonic: async (input) => coordinator.exportMnemonic(input),
-    remove: async (input) => coordinator.removeKeySource(input),
+    remove: async (keySourceId) => coordinator.removeKeySource(keySourceId),
   },
 
   accounts: {
@@ -86,12 +86,12 @@ export const createWalletApi = ({
       const accountId = keyring.previewPrivateKeyAccount(input);
       return accountId === null ? null : accounts.getPublicIdentity(accountId);
     },
-    create: async (input) => coordinator.createHdAccountGroup(input),
+    create: async (keySourceId) => coordinator.createHdAccountGroup(keySourceId),
     move: async (input) => coordinator.movePrivateKeyAccount(input),
     exportPrivateKey: async (input) => coordinator.exportPrivateKey(input),
     rename: async (input) => accounts.rename(input),
     setHidden: async (input) => coordinator.setAccountGroupHidden(input),
-    select: async ({ accountGroupId }) => accounts.select(accountGroupId),
+    select: async (accountGroupId) => accounts.select(accountGroupId),
   },
 
   networks: {
@@ -102,9 +102,9 @@ export const createWalletApi = ({
     addCustom: async (input) => networks.addCustom(input),
     updateCustom: async (input) => networks.updateCustom(input),
     updateBlockExplorers: async (input) => networks.updateBlockExplorers(input),
-    removeCustom: async ({ chainRef }) => customNetworkRemoval.removeCustom(chainRef),
+    removeCustom: async (chainRef) => customNetworkRemoval.removeCustom(chainRef),
     updateRpcEndpoints: async (input) => networks.updateRpcEndpoints(input),
-    clearRpcOverride: async ({ chainRef }) => networks.clearRpcOverride(chainRef),
+    clearRpcOverride: async (chainRef) => networks.clearRpcOverride(chainRef),
   },
 
   assets: {
@@ -114,7 +114,7 @@ export const createWalletApi = ({
 
     addToken: async (input) => assets.addToken(input),
 
-    removeToken: async (input) => assets.removeToken(input),
+    removeToken: async (assetId) => assets.removeToken(assetId),
 
     getTokenBalance: async (input) => assets.getTokenBalance(input),
 
@@ -122,12 +122,9 @@ export const createWalletApi = ({
   },
 
   permissions: {
-    get: async (scope) => permissions.get(scope),
     list: async () => permissions.list(),
-    listByOrigin: async (origin) => permissions.listByOrigin(origin),
     setAccounts: async (input) => permissions.setAccounts(input),
-    revoke: async (scope) => permissions.revoke(scope),
-    disconnectOrigin: async (input) => permissions.disconnectOrigin(input),
+    disconnectOrigin: async (origin) => permissions.disconnectOrigin(origin),
     disconnectAll: async () => permissions.disconnectAll(),
   },
 
@@ -137,14 +134,13 @@ export const createWalletApi = ({
   },
 
   approvals: {
-    get: async (approvalId) => approvals.get(approvalId),
     list: async () => approvals.list(),
     listUnlockRequests: async () => listUnlockRequests(),
     approve: async (input) => {
       assertWalletUnlocked(coordinator.getStatus());
       approvals.approve(input);
     },
-    reject: async ({ approvalId }) => {
+    reject: async (approvalId) => {
       approvals.reject(approvalId);
     },
     rejectUnlockRequest: async (scope) => {

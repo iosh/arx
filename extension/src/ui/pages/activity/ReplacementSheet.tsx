@@ -5,6 +5,7 @@ import {
   type TransactionId,
   type TransactionReplacementType,
   TransactionReplacementUnavailableError,
+  WalletLockedError,
 } from "@arx/core/wallet";
 import { isWalletApiError, WalletChannelDisconnectedError } from "@arx/wallet-api/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -113,6 +114,7 @@ export function ReplacementSheet({
         onClose();
       },
       onError: (error) => {
+        if (isWalletApiError(error, WalletLockedError)) return;
         setSubmitError(formatKnownError(error, t("replacementFailed")));
         if (!isWalletApiError(error, WalletChannelDisconnectedError) && !isUnrecoverableError(error)) {
           void quoteQuery.refetch();

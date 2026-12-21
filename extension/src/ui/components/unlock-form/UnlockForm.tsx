@@ -39,7 +39,7 @@ export function UnlockForm({
   }, [focusPassword, setFocus]);
 
   async function unlock({ password }: { password: string }) {
-    const unlocked = await wallet.unlock({ password });
+    const unlocked = await wallet.unlock(password);
     if (!unlocked) {
       setError("password", { type: "incorrectPassword" });
     }

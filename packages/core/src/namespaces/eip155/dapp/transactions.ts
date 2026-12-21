@@ -1,7 +1,6 @@
 import type { Address } from "ox/Address";
 import * as Hex from "ox/Hex";
 import { z } from "zod";
-import { AccountNotFoundError } from "../../../accounts/errors.js";
 import { ChainJsonRpcHttpTransportError } from "../../../chainJsonRpc/JsonRpcHttpTransport.js";
 import { defineDappMethod, invalidDappParams } from "../../../dappConnections/defineDappMethod.js";
 import {
@@ -13,11 +12,11 @@ import type { DappRequestMethod } from "../../../dappConnections/requestTypes.js
 import type { DappAuthorization } from "../../../permissions/createDappAuthorization.js";
 import type { Transactions } from "../../../transactions/Transactions.js";
 import type { TransactionSubmission } from "../../../transactions/types.js";
+import { isAccountSigningUnavailableError } from "../../../wallet/accountKeys.js";
 import { accountIdFromAddress } from "../accounts.js";
 import type { BroadcastEip155RawTransaction } from "../broadcastRawTransaction.js";
 import { chainIdFromChainRef } from "../chainId.js";
 import { EIP155_NAMESPACE } from "../constants.js";
-import { Eip155TransactionSigningUnavailableError } from "../transactions/errors.js";
 import { type AuthorizedAccountDependencies, getAuthorizedAccount } from "./authorizedAccount.js";
 import { decodeSendTransactionParams } from "./transactionParams.js";
 
@@ -75,7 +74,7 @@ export const createEip155DappTransactionHandlers = ({
           transaction: preparedTransaction,
         });
       } catch (error) {
-        if (error instanceof AccountNotFoundError || error instanceof Eip155TransactionSigningUnavailableError) {
+        if (isAccountSigningUnavailableError(error)) {
           throw new RpcUnauthorizedError();
         }
         throw error;

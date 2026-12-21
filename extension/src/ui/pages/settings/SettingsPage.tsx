@@ -163,7 +163,7 @@ function AutoLockSheet({
   const formatAutoLock = useFormatAutoLock();
 
   const updateDuration = useWalletMutation({
-    mutationFn: (durationMs: number) => wallet.setAutoLockDuration({ durationMs }),
+    mutationFn: (durationMs: number) => wallet.setAutoLockDuration(durationMs),
   });
 
   function handleSelect(durationMs: number) {

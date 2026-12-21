@@ -59,7 +59,7 @@ function NewMnemonicWallet(context: AddMnemonicWalletContext) {
     generateMnemonic();
   }, [generateMnemonic]);
 
-  const mnemonic = generation.data?.mnemonic;
+  const mnemonic = generation.data;
   const words: readonly MnemonicWord[] | undefined = mnemonic
     ?.split(" ")
     .map((word, index) => ({ position: index + 1, word }));

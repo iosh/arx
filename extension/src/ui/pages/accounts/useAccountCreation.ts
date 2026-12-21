@@ -13,7 +13,7 @@ export function useAccountCreation(onComplete?: () => void) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("wallet");
   const creation = useWalletMutation({
-    mutationFn: ({ keySourceId }: CreationTarget) => wallet.accounts.create({ keySourceId }),
+    mutationFn: ({ keySourceId }: CreationTarget) => wallet.accounts.create(keySourceId),
   });
   const moving = useWalletMutation({
     mutationFn: wallet.accounts.move,

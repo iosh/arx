@@ -1,9 +1,9 @@
 import type { Address } from "ox/Address";
-import { ArxBaseError } from "../errors.js";
 import { parseAddress } from "../namespaces/address.js";
 import { addressTypeFromCode, type Eip155AddressType } from "../namespaces/eip155/address.js";
 import type { Eip155Rpc } from "../namespaces/eip155/rpc.js";
-import type { ChainRef } from "./chainRef.js";
+import { assertChainNamespace, type ChainRef } from "./chainRef.js";
+import { InvalidAddressError } from "./errors.js";
 
 export type GetAddressTypeInput = Readonly<{
   namespace: "eip155";
@@ -16,19 +16,10 @@ export type AddressTypeResult = Readonly<{
   type: Eip155AddressType;
 }>;
 
-export class InvalidAddressError extends ArxBaseError {
-  static readonly code = "network.address_invalid";
-
-  constructor(input: { namespace: string; address: string }) {
-    super(`Invalid ${input.namespace} address "${input.address}".`, {
-      code: InvalidAddressError.code,
-      details: input,
-    });
-  }
-}
-
 export const createGetAddressType = (deps: Readonly<{ eip155Rpc: Pick<Eip155Rpc, "getCode"> }>) => {
   return async (input: GetAddressTypeInput): Promise<AddressTypeResult> => {
+    assertChainNamespace(input.chainRef, input.namespace);
+
     const parsed = parseAddress({ namespace: input.namespace, address: input.address });
     if (parsed === null) {
       throw new InvalidAddressError({ namespace: input.namespace, address: input.address });

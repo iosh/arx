@@ -79,13 +79,13 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
     reveal.mutate(
       { accountId, password },
       {
-        onSuccess: (result) => {
-          if (result === null) {
+        onSuccess: (exportedKey) => {
+          if (exportedKey === null) {
             setError("password", { type: "incorrectPassword" });
             return;
           }
           reset();
-          setPrivateKey(result.privateKey);
+          setPrivateKey(exportedKey);
         },
         onError: (error) => {
           // The shared account query removes this flow when the target disappears.

@@ -5,6 +5,6 @@ import { useWalletMutation } from "../useWalletMutation";
 export function useConfirmMnemonicBackup() {
   const { client: wallet } = useWallet();
   return useWalletMutation({
-    mutationFn: (keySourceId: KeySourceId) => wallet.keySources.confirmMnemonicBackup({ keySourceId }),
+    mutationFn: (keySourceId: KeySourceId) => wallet.keySources.confirmMnemonicBackup(keySourceId),
   });
 }

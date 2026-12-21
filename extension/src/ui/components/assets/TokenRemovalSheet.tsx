@@ -34,7 +34,7 @@ export function TokenRemovalSheet({
   const toasterId = useId();
   const removing = useWalletMutation({
     mutationFn: async () => {
-      await wallet.assets.removeToken({ assetId: token.assetId });
+      await wallet.assets.removeToken(token.assetId);
       await removeTokenCache(queryClient, token.assetId);
     },
     gcTime: 0,

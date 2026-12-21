@@ -237,7 +237,7 @@ function NotificationContent() {
   const rejectCurrentMutation = useWalletMutation({
     mutationFn: async (request: PendingRequest) => {
       if (request.type === "approval") {
-        await wallet.approvals.reject({ approvalId: request.approval.approvalId });
+        await wallet.approvals.reject(request.approval.approvalId);
       } else {
         await wallet.approvals.rejectUnlockRequest({
           origin: request.unlockRequest.origin,

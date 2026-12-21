@@ -1,6 +1,7 @@
 import type { Accounts } from "../accounts/Accounts.js";
 import type { AccountId } from "../accounts/accountId.js";
-import { type ChainRef, splitChainRef } from "../networks/chainRef.js";
+import type { Namespace } from "../namespaces/types.js";
+import { assertChainNamespace, type ChainRef, splitChainRef } from "../networks/chainRef.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
 import type { NetworksReader } from "../networks/types.js";
 import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
@@ -24,7 +25,7 @@ export type Assets = Readonly<{
 
   addToken(input: TokenInput): Promise<Token>;
 
-  removeToken(input: { assetId: AssetId }): Promise<void>;
+  removeToken(assetId: AssetId): Promise<void>;
 
   /** Used only by the complete network-removal command in the shared mutation queue. */
   prepareRemoveNetworkTokens(chainRef: ChainRef): PreparedUpdate | null;
@@ -67,7 +68,8 @@ export const createAssets = ({
     }),
   );
 
-  function getNetwork(chainRef: ChainRef) {
+  function getNetwork(chainRef: ChainRef, expectedNamespace?: Namespace) {
+    if (expectedNamespace !== undefined) assertChainNamespace(chainRef, expectedNamespace);
     const network = networks.get(chainRef);
     if (!network) throw new NetworkNotFoundError(chainRef);
 
@@ -100,12 +102,12 @@ export const createAssets = ({
     getToken: (assetId) => tokens.get(assetId) ?? null,
 
     async previewToken(input) {
-      getNetwork(input.chainRef);
+      getNetwork(input.chainRef, input.namespace);
       return adapters[input.namespace].readToken(input);
     },
 
     async addToken(input) {
-      getNetwork(input.chainRef);
+      getNetwork(input.chainRef, input.namespace);
       const adapter = adapters[input.namespace];
       const assetId = adapter.getTokenAssetId(input);
 
@@ -114,7 +116,7 @@ export const createAssets = ({
       const token = await adapter.readToken(input);
 
       return mutations.run(async (commit) => {
-        getNetwork(token.chainRef);
+        getNetwork(token.chainRef, input.namespace);
         if (tokens.has(token.assetId)) throw new TokenAlreadyAddedError(token.assetId);
 
         const next = new Map(tokens);
@@ -141,7 +143,7 @@ export const createAssets = ({
       });
     },
 
-    async removeToken({ assetId }) {
+    async removeToken(assetId) {
       await mutations.run(async (commit) => {
         const token = tokens.get(assetId);
         if (!token) return;
@@ -158,10 +160,10 @@ export const createAssets = ({
     },
 
     async getTokenBalance(input) {
-      const network = getNetwork(input.chainRef);
+      getNetwork(input.chainRef, input.namespace);
       const { canonicalAddress } = accounts.getAddress(input);
-      return adapters[network.namespace].getTokenBalance({
-        token: { namespace: network.namespace, chainRef: input.chainRef, address: input.address },
+      return adapters[input.namespace].getTokenBalance({
+        token: input,
         address: canonicalAddress,
       });
     },

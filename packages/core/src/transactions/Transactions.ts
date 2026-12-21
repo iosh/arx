@@ -1,6 +1,7 @@
 import type { Accounts } from "../accounts/Accounts.js";
 import { AccountNotFoundError } from "../accounts/errors.js";
-import type { ChainRef } from "../networks/chainRef.js";
+import type { Namespace } from "../namespaces/types.js";
+import { assertChainNamespace, type ChainRef } from "../networks/chainRef.js";
 import { NetworkNotFoundError } from "../networks/errors.js";
 import type { NetworksReader } from "../networks/types.js";
 import type { CoreMutationQueue } from "../persistence/mutationQueue.js";
@@ -63,237 +64,249 @@ type TransactionsOptions = Readonly<{
   publishChanged(change: TransactionsChanged): void;
 }>;
 
-export const createTransactions = (params: TransactionsOptions): Transactions => ({
-  async prepare(input) {
-    const adapter = params.adapters[input.namespace];
-    if (!params.accounts.getAccount(input.accountId)) throw new AccountNotFoundError(input.accountId);
-    if (!params.networks.get(input.chainRef)) throw new NetworkNotFoundError(input.chainRef);
+export const createTransactions = (params: TransactionsOptions): Transactions => {
+  function requireNetwork(chainRef: ChainRef, expectedNamespace?: Namespace) {
+    if (expectedNamespace !== undefined) assertChainNamespace(chainRef, expectedNamespace);
+    const network = params.networks.get(chainRef);
+    if (!network) throw new NetworkNotFoundError(chainRef);
+    return network;
+  }
 
-    const { canonicalAddress } = params.accounts.getAddress({
-      chainRef: input.chainRef,
-      accountId: input.accountId,
-    });
-    return adapter.prepare({ request: input, from: canonicalAddress });
-  },
+  return {
+    async prepare(input) {
+      const adapter = params.adapters[input.namespace];
+      if (!params.accounts.getAccount(input.accountId)) throw new AccountNotFoundError(input.accountId);
+      requireNetwork(input.chainRef, input.namespace);
 
-  async prepareReplacement(input) {
-    const { root, latest, pendingGroup } = await readReplaceableChain(params.readers.transactions, input.transactionId);
+      const { canonicalAddress } = params.accounts.getAddress({
+        chainRef: input.chainRef,
+        accountId: input.accountId,
+      });
+      return adapter.prepare({ request: input, from: canonicalAddress });
+    },
 
-    const adapter = params.adapters[root.namespace];
-    if (!params.accounts.getAccount(root.accountId)) throw new AccountNotFoundError(root.accountId);
-    if (!params.networks.get(root.chainRef)) throw new NetworkNotFoundError(root.chainRef);
+    async prepareReplacement(input) {
+      const { root, latest, pendingGroup } = await readReplaceableChain(
+        params.readers.transactions,
+        input.transactionId,
+      );
 
-    // Speeding up while already cancelling accelerates the cancellation itself rather than restoring the original tx.
-    const effectiveType: TransactionReplacementType =
-      input.type === "speed-up" && latest.replacementType === "cancel" ? "cancel" : input.type;
-    const baseTarget = effectiveType === "speed-up" ? root : latest;
+      const adapter = params.adapters[root.namespace];
+      if (!params.accounts.getAccount(root.accountId)) throw new AccountNotFoundError(root.accountId);
+      requireNetwork(root.chainRef, root.namespace);
 
-    const quote = await adapter.prepareReplacement({
-      target: baseTarget,
-      type: effectiveType,
-      pendingGroup,
-    });
+      // Speeding up while already cancelling accelerates the cancellation itself rather than restoring the original tx.
+      const effectiveType: TransactionReplacementType =
+        input.type === "speed-up" && latest.replacementType === "cancel" ? "cancel" : input.type;
+      const baseTarget = effectiveType === "speed-up" ? root : latest;
 
-    if (quote.status === "insufficient_balance") return quote;
+      const quote = await adapter.prepareReplacement({
+        target: baseTarget,
+        type: effectiveType,
+        pendingGroup,
+      });
 
-    return {
-      status: "ready",
-      prepared: {
-        ...quote.prepared,
-        initiator: { type: "wallet" },
-        replacesTransactionId: latest.transactionId,
-        replacementType: effectiveType,
-        ...(effectiveType === "speed-up" && root.transfer !== undefined ? { transfer: root.transfer } : {}),
-      },
-      estimatedFee: quote.estimatedFee,
-      feeReserve: quote.feeReserve,
-    };
-  },
+      if (quote.status === "insufficient_balance") return quote;
 
-  async submit(prepared) {
-    const adapter = params.adapters[prepared.namespace];
+      return {
+        status: "ready",
+        prepared: {
+          ...quote.prepared,
+          initiator: { type: "wallet" },
+          replacesTransactionId: latest.transactionId,
+          replacementType: effectiveType,
+          ...(effectiveType === "speed-up" && root.transfer !== undefined ? { transfer: root.transfer } : {}),
+        },
+        estimatedFee: quote.estimatedFee,
+        feeReserve: quote.feeReserve,
+      };
+    },
 
-    // Recheck before and after RPC-backed preparation because these prerequisites may change while it awaits.
-    if (!params.accounts.getAccount(prepared.accountId)) throw new AccountNotFoundError(prepared.accountId);
-    if (!params.networks.get(prepared.chainRef)) throw new NetworkNotFoundError(prepared.chainRef);
-    const replacementChain =
-      prepared.replacesTransactionId === undefined
-        ? undefined
-        : await readExactReplaceableTip(params.readers.transactions, prepared.replacesTransactionId);
-    const replacement =
-      prepared.replacesTransactionId === undefined || replacementChain === undefined
-        ? undefined
-        : {
-            target: replacementChain.latest,
-            type: prepared.replacementType,
-          };
+    async submit(prepared) {
+      const adapter = params.adapters[prepared.namespace];
 
-    const { record, signed } = await adapter.withSigningInput(
-      prepared,
-      (signingInput) =>
-        params.mutations.run(async (commit) => {
-          if (!params.accounts.getAccount(prepared.accountId)) throw new AccountNotFoundError(prepared.accountId);
-          if (!params.networks.get(prepared.chainRef)) throw new NetworkNotFoundError(prepared.chainRef);
-          if (replacement) {
-            await readExactReplaceableTip(params.readers.transactions, replacement.target.transactionId);
-          }
+      // Recheck before and after RPC-backed preparation because these prerequisites may change while it awaits.
+      if (!params.accounts.getAccount(prepared.accountId)) throw new AccountNotFoundError(prepared.accountId);
+      requireNetwork(prepared.chainRef, prepared.namespace);
+      const replacementChain =
+        prepared.replacesTransactionId === undefined
+          ? undefined
+          : await readExactReplaceableTip(params.readers.transactions, prepared.replacesTransactionId);
+      const replacement =
+        prepared.replacesTransactionId === undefined || replacementChain === undefined
+          ? undefined
+          : {
+              target: replacementChain.latest,
+              type: prepared.replacementType,
+            };
 
-          const signed = await adapter.sign(signingInput);
-          const now = params.time.now();
-          const record: PendingTransactionRecord = {
-            ...signed,
-            transactionId: globalThis.crypto.randomUUID(),
-            accountId: prepared.accountId,
-            initiator: prepared.initiator,
-            ...(replacement && replacementChain
-              ? {
-                  rootTransactionId: replacementChain.root.transactionId,
-                  replacesTransactionId: replacement.target.transactionId,
-                  replacementType: replacement.type,
-                }
-              : {}),
-            ...(prepared.transfer === undefined ? {} : { transfer: prepared.transfer }),
-            state: { status: "pending" },
-            createdAt: now,
-            updatedAt: now,
-          };
+      const { record, signed } = await adapter.withSigningInput(
+        prepared,
+        (signingInput) =>
+          params.mutations.run(async (commit) => {
+            if (!params.accounts.getAccount(prepared.accountId)) throw new AccountNotFoundError(prepared.accountId);
+            requireNetwork(prepared.chainRef, prepared.namespace);
+            if (replacement) {
+              await readExactReplaceableTip(params.readers.transactions, replacement.target.transactionId);
+            }
 
-          await commit([transactionWrites.put(record)]);
-
-          params.monitor.track(record);
-          const changedIds =
-            replacementChain && replacementChain.root.transactionId !== record.transactionId
-              ? [record.transactionId, replacementChain.root.transactionId]
-              : [record.transactionId];
-          params.publishChanged({
-            type: "transactionsChanged",
-            transactionIds: changedIds,
-            chainRefs: [prepared.chainRef],
-          });
-          return { record, signed };
-        }),
-      replacement,
-    );
-
-    const broadcast = await adapter.broadcast(signed);
-    let transaction: Transaction = record;
-    if (broadcast.status === "accepted") {
-      params.monitor.scheduleCheck?.();
-    } else {
-      const { transactionId } = record;
-      transaction = await params.mutations.run(async (commit) => {
-        const current = await params.readers.transactions.get(transactionId);
-        if (!current) {
-          if (replacementChain) {
-            const root = await params.readers.transactions.get(replacementChain.root.transactionId);
-            if (root && root.hash === signed.hash) return root;
-          }
-          return record;
-        }
-        if (broadcast.status !== "rejected" || current.state.status !== "pending") return current;
-
-        if (replacement) {
-          const pending = await params.readers.transactions.listPending();
-          const relinkedChildren: PendingTransactionRecord[] = [];
-
-          for (const candidate of pending) {
-            if (candidate.replacesTransactionId !== transactionId) continue;
-            const { replacesTransactionId: _removed, ...rest } = candidate;
-            relinkedChildren.push({
-              ...rest,
-              ...(current.replacesTransactionId !== undefined
-                ? { replacesTransactionId: current.replacesTransactionId }
+            const signed = await adapter.sign(signingInput);
+            const now = params.time.now();
+            const record: PendingTransactionRecord = {
+              ...signed,
+              transactionId: globalThis.crypto.randomUUID(),
+              accountId: prepared.accountId,
+              initiator: prepared.initiator,
+              ...(replacement && replacementChain
+                ? {
+                    rootTransactionId: replacementChain.root.transactionId,
+                    replacesTransactionId: replacement.target.transactionId,
+                    replacementType: replacement.type,
+                  }
                 : {}),
-            });
-          }
+              ...(prepared.transfer === undefined ? {} : { transfer: prepared.transfer }),
+              state: { status: "pending" },
+              createdAt: now,
+              updatedAt: now,
+            };
 
-          await commit([transactionWrites.remove(transactionId), ...relinkedChildren.map(transactionWrites.put)]);
+            await commit([transactionWrites.put(record)]);
 
-          for (const relinked of relinkedChildren) {
-            params.monitor.track(relinked);
-          }
-          params.monitor.untrack(transactionId);
-
-          if (replacementChain) {
+            params.monitor.track(record);
+            const changedIds =
+              replacementChain && replacementChain.root.transactionId !== record.transactionId
+                ? [record.transactionId, replacementChain.root.transactionId]
+                : [record.transactionId];
             params.publishChanged({
               type: "transactionsChanged",
-              transactionIds: [replacementChain.root.transactionId],
+              transactionIds: changedIds,
               chainRefs: [prepared.chainRef],
             });
+            return { record, signed };
+          }),
+        replacement,
+      );
+
+      const broadcast = await adapter.broadcast(signed);
+      let transaction: Transaction = record;
+      if (broadcast.status === "accepted") {
+        params.monitor.scheduleCheck?.();
+      } else {
+        const { transactionId } = record;
+        transaction = await params.mutations.run(async (commit) => {
+          const current = await params.readers.transactions.get(transactionId);
+          if (!current) {
+            if (replacementChain) {
+              const root = await params.readers.transactions.get(replacementChain.root.transactionId);
+              if (root && root.hash === signed.hash) return root;
+            }
+            return record;
+          }
+          if (broadcast.status !== "rejected" || current.state.status !== "pending") return current;
+
+          if (replacement) {
+            const pending = await params.readers.transactions.listPending();
+            const relinkedChildren: PendingTransactionRecord[] = [];
+
+            for (const candidate of pending) {
+              if (candidate.replacesTransactionId !== transactionId) continue;
+              const { replacesTransactionId: _removed, ...rest } = candidate;
+              relinkedChildren.push({
+                ...rest,
+                ...(current.replacesTransactionId !== undefined
+                  ? { replacesTransactionId: current.replacesTransactionId }
+                  : {}),
+              });
+            }
+
+            await commit([transactionWrites.remove(transactionId), ...relinkedChildren.map(transactionWrites.put)]);
+
+            for (const relinked of relinkedChildren) {
+              params.monitor.track(relinked);
+            }
+            params.monitor.untrack(transactionId);
+
+            if (replacementChain) {
+              params.publishChanged({
+                type: "transactionsChanged",
+                transactionIds: [replacementChain.root.transactionId],
+                chainRefs: [prepared.chainRef],
+              });
+            }
+
+            return {
+              ...current,
+              state: { status: "failed", failure: broadcast.failure },
+              updatedAt: params.time.now(),
+            };
           }
 
-          return {
+          const failed: TransactionRecord = {
             ...current,
             state: { status: "failed", failure: broadcast.failure },
             updatedAt: params.time.now(),
           };
-        }
 
-        const failed: TransactionRecord = {
-          ...current,
-          state: { status: "failed", failure: broadcast.failure },
-          updatedAt: params.time.now(),
-        };
+          await commit([transactionWrites.put(failed)]);
 
-        await commit([transactionWrites.put(failed)]);
-
-        params.monitor.untrack(transactionId);
-        params.publishChanged({
-          type: "transactionsChanged",
-          transactionIds: [transactionId],
-          chainRefs: [prepared.chainRef],
+          params.monitor.untrack(transactionId);
+          params.publishChanged({
+            type: "transactionsChanged",
+            transactionIds: [transactionId],
+            chainRefs: [prepared.chainRef],
+          });
+          return failed;
         });
-        return failed;
-      });
 
-      if (broadcast.status === "unknown") {
-        params.monitor.inspectChain?.(prepared.chainRef);
+        if (broadcast.status === "unknown") {
+          params.monitor.inspectChain?.(prepared.chainRef);
+        }
       }
-    }
-    return adapter.createSubmission({ transaction, broadcast, signed });
-  },
+      return adapter.createSubmission({ transaction, broadcast, signed });
+    },
 
-  async get(transactionId) {
-    const tx = await params.readers.transactions.get(transactionId);
-    if (!tx || tx.replacesTransactionId !== undefined || tx.state.status !== "pending") return tx;
+    async get(transactionId) {
+      const tx = await params.readers.transactions.get(transactionId);
+      if (!tx || tx.replacesTransactionId !== undefined || tx.state.status !== "pending") return tx;
 
-    const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
-    return withPendingReplacement(tx, groupPendingByRoot(pending));
-  },
+      const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
+      return withPendingReplacement(tx, groupPendingByRoot(pending));
+    },
 
-  async list(query) {
-    const page = await params.readers.transactions.list(query);
-    if (!query.excludeReplacements || page.transactions.length === 0) return page;
+    async list(query) {
+      const page = await params.readers.transactions.list(query);
+      if (!query.excludeReplacements || page.transactions.length === 0) return page;
 
-    const hasPending = page.transactions.some((tx) => tx.state.status === "pending");
-    if (!hasPending) return page;
+      const hasPending = page.transactions.some((tx) => tx.state.status === "pending");
+      if (!hasPending) return page;
 
-    const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
-    const pendingByRoot = groupPendingByRoot(pending);
+      const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
+      const pendingByRoot = groupPendingByRoot(pending);
 
-    return {
-      transactions: page.transactions.map((tx) => withPendingReplacement(tx, pendingByRoot)),
-      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
-    };
-  },
+      return {
+        transactions: page.transactions.map((tx) => withPendingReplacement(tx, pendingByRoot)),
+        ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+      };
+    },
 
-  async getReplacementStatus(transactionId) {
-    const target = await params.readers.transactions.get(transactionId);
-    if (target?.state.status !== "pending") return null;
+    async getReplacementStatus(transactionId) {
+      const target = await params.readers.transactions.get(transactionId);
+      if (target?.state.status !== "pending") return null;
 
-    const rootId = getRootTransactionId(target);
-    const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
-    const chain = collectChainForRoot(rootId, pending);
-    const latest = findChainTip(chain) ?? target;
-    const state = getReplacementState(rootId, latest);
+      const rootId = getRootTransactionId(target);
+      const pending = (await params.readers.transactions.listPending()).map(transactionRecordToTransaction);
+      const chain = collectChainForRoot(rootId, pending);
+      const latest = findChainTip(chain) ?? target;
+      const state = getReplacementState(rootId, latest);
 
-    return params.adapters[target.namespace].getReplacementCapabilities({
-      target: latest,
-      state,
-      pending,
-    });
-  },
-});
+      return params.adapters[target.namespace].getReplacementCapabilities({
+        target: latest,
+        state,
+        pending,
+      });
+    },
+  };
+};
 
 const readTransaction = async (
   reader: Pick<TransactionsReader, "get">,

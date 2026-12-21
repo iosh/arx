@@ -5,6 +5,6 @@ import { useWalletMutation } from "../useWalletMutation";
 export function useSelectAccount() {
   const { client: wallet } = useWallet();
   return useWalletMutation({
-    mutationFn: (accountGroupId: AccountGroupId) => wallet.accounts.select({ accountGroupId }),
+    mutationFn: (accountGroupId: AccountGroupId) => wallet.accounts.select(accountGroupId),
   });
 }

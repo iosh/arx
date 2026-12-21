@@ -28,7 +28,7 @@ export function NetworkDetailsPage({ chainRef }: { chainRef: string }) {
   const { data: rpc } = useNetworkRpcConfiguration(network?.chainRef);
   const deletion = useWalletMutation({
     mutationFn: async (chainRef: ChainRef) => {
-      await wallet.networks.removeCustom({ chainRef });
+      await wallet.networks.removeCustom(chainRef);
       await removeNetworkCache(queryClient, chainRef);
     },
     gcTime: 0,

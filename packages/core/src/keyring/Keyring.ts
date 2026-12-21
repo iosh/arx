@@ -331,7 +331,7 @@ export class Keyring {
     });
   }
 
-  confirmMnemonicBackup({ keySourceId }: { keySourceId: KeySourceId }): Promise<void> {
+  confirmMnemonicBackup(keySourceId: KeySourceId): Promise<void> {
     return this.commitKeySourceUpdate(keySourceId, (source) => {
       if (source.type !== "bip39") throw new Error("Backup confirmation requires a BIP39 source.");
       return source.backupStatus === "confirmed" ? null : { ...source, backupStatus: "confirmed" };

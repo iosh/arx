@@ -63,7 +63,7 @@ describe("CoreRuntime persistence", () => {
     expect(await reopened.runtime.wallet.assets.listTokens()).toEqual([token]);
     expect(fetch).not.toHaveBeenCalled();
 
-    await reopened.runtime.wallet.assets.removeToken({ assetId: token.assetId });
+    await reopened.runtime.wallet.assets.removeToken(token.assetId);
     expect(await reopened.persistence.readers.tokens.listAll()).toEqual([]);
   });
 
@@ -109,11 +109,11 @@ describe("CoreRuntime persistence", () => {
       accounts: [{ accountId, defaultAddress: before.accounts[0].defaultAddress }],
       selected: true,
     });
-    expect(await reopened.runtime.wallet.permissions.get(grant)).toEqual(grant);
-    await reopened.runtime.wallet.unlock({ password: "password" });
-    expect(await reopened.runtime.wallet.accounts.exportPrivateKey({ accountId, password: "password" })).toEqual({
-      privateKey: FIRST_PRIVATE_KEY,
-    });
+    expect(await reopened.runtime.wallet.permissions.list()).toEqual([grant]);
+    await reopened.runtime.wallet.unlock("password");
+    expect(await reopened.runtime.wallet.accounts.exportPrivateKey({ accountId, password: "password" })).toBe(
+      FIRST_PRIVATE_KEY,
+    );
   }, 15_000);
 
   it("restores hidden-group constraints, replacement selection and revoked grants", async () => {
@@ -124,7 +124,7 @@ describe("CoreRuntime persistence", () => {
     assert(created.status === "initialized");
     const first = (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === created.accountGroupId);
     assert(first);
-    const second = await wallet.accounts.create({ keySourceId: created.keySourceId });
+    const second = await wallet.accounts.create(created.keySourceId);
     assert(second.status === "created");
     const scope = { origin: "https://hidden-accounts.example", namespace: "eip155" } as const;
     await wallet.permissions.setAccounts({ ...scope, accountIds: [first.accounts[0].accountId] });
@@ -144,8 +144,8 @@ describe("CoreRuntime persistence", () => {
     expect((await restoredWallet.accounts.listGroups()).find((group) => group.selected)?.accountGroupId).toBe(
       second.accountGroup.accountGroupId,
     );
-    expect(await restoredWallet.permissions.get(scope)).toBeNull();
-    await expect(restoredWallet.accounts.select({ accountGroupId: first.accountGroupId })).rejects.toMatchObject({
+    expect(await restoredWallet.permissions.list()).toEqual([]);
+    await expect(restoredWallet.accounts.select(first.accountGroupId)).rejects.toMatchObject({
       code: "account.hidden_not_selectable",
     });
     await expect(
@@ -160,7 +160,7 @@ describe("CoreRuntime persistence", () => {
     expect((await restoredWallet.accounts.listGroups()).find((group) => group.selected)?.accountGroupId).toBe(
       second.accountGroup.accountGroupId,
     );
-    expect(await restoredWallet.permissions.get(scope)).toBeNull();
+    expect(await restoredWallet.permissions.list()).toEqual([]);
   }, 15_000);
 
   it("restores a site's selected chain without restoring revoked account access", async () => {
@@ -188,13 +188,13 @@ describe("CoreRuntime persistence", () => {
       method: "wallet_switchEthereumChain",
       params: [{ chainId: "0xa" }],
     });
-    await runtime.wallet.permissions.disconnectOrigin({ origin: scope.origin });
+    await runtime.wallet.permissions.disconnectOrigin(scope.origin);
     await runtime.wallet.lock();
     await persistence.close();
 
     const reopened = await openRuntime(databaseName);
     expect(reopened.runtime.dappConnections.openConnection(scope)).toEqual({ chainRef: "eip155:10", accounts: [] });
-    expect(await reopened.runtime.wallet.permissions.get(scope)).toBeNull();
+    expect(await reopened.runtime.wallet.permissions.list()).toEqual([]);
   }, 15_000);
 });
 
@@ -221,11 +221,11 @@ describe("CoreRuntime commands", () => {
     const failure = new PersistenceCommitError(new Error("IndexedDB transaction aborted"));
     commit.mockRejectedValueOnce(failure);
 
-    await expect(wallet.accounts.create({ keySourceId: created.keySourceId })).rejects.toBe(failure);
+    await expect(wallet.accounts.create(created.keySourceId)).rejects.toBe(failure);
     expect(await wallet.accounts.listGroups()).toEqual(before);
     expect(events).toEqual([]);
 
-    const added = await wallet.accounts.create({ keySourceId: created.keySourceId });
+    const added = await wallet.accounts.create(created.keySourceId);
     assert(added.status === "created");
     expect(added.accountGroup.source).toEqual({ type: "bip39", keySourceId: created.keySourceId, accountIndex: 1 });
   }, 15_000);
@@ -237,11 +237,11 @@ describe("CoreRuntime commands", () => {
     assert(created.status === "initialized");
     const imported = await wallet.keySources.importPrivateKey({ privateKey: NEXT_PRIVATE_KEY, namespace: "eip155" });
     assert(imported.status === "added");
-    const offered = await wallet.accounts.create({ keySourceId: created.keySourceId });
+    const offered = await wallet.accounts.create(created.keySourceId);
     assert(offered.status === "move-available");
     const accountId = offered.accountId;
 
-    await wallet.keySources.remove({ keySourceId: imported.keySourceId });
+    await wallet.keySources.remove(imported.keySourceId);
     const reimported = await wallet.keySources.importPrivateKey({ privateKey: NEXT_PRIVATE_KEY, namespace: "eip155" });
     assert(reimported.status === "added");
     expect(reimported.accountGroupId).not.toBe(imported.accountGroupId);
@@ -268,7 +268,7 @@ describe("CoreRuntime commands", () => {
     const group = (await wallet.accounts.listGroups())[0];
     assert(group);
 
-    await wallet.setAutoLockDuration({ durationMs: 5 * 60_000 });
+    await wallet.setAutoLockDuration(5 * 60_000);
     await wallet.permissions.setAccounts({ ...scope, accountIds: [group.accounts[0].accountId] });
     dappConnections.openConnection(scope);
     await dappConnections.request({

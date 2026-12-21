@@ -12,7 +12,7 @@ export function useCreateMnemonicWallet() {
   const { client: wallet } = useWallet();
   return useWalletMutation({
     mutationFn: async ({ password, name }: { password: string; name: string }) => {
-      const { mnemonic } = await wallet.keySources.generateMnemonic();
+      const mnemonic = await wallet.keySources.generateMnemonic();
       const result = await wallet.createFromMnemonic({ password, mnemonic, name });
       return result.status === "initialized" ? { ...result, mnemonic } : result;
     },

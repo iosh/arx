@@ -112,3 +112,14 @@ export class NetworkBlockExplorerExistsError extends ArxBaseError {
     });
   }
 }
+
+export class InvalidAddressError extends ArxBaseError {
+  static readonly code = "network.address_invalid";
+
+  constructor(input: { namespace: string; address: string }) {
+    super(`Invalid ${input.namespace} address "${input.address}".`, {
+      code: InvalidAddressError.code,
+      details: input,
+    });
+  }
+}

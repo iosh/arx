@@ -13,33 +13,30 @@ export function useKeySourceRemoval() {
   const navigate = useNavigate();
   const reportError = useWalletError();
   const removal = useWalletMutation({
-    mutationFn: (input: { keySourceId: KeySourceId }) => wallet.keySources.remove(input),
+    mutationFn: (keySourceId: KeySourceId) => wallet.keySources.remove(keySourceId),
     gcTime: 0,
   });
 
   function removeKeySource(keySourceId: KeySourceId, name: string) {
     toast.dismiss();
-    removal.mutate(
-      { keySourceId },
-      {
-        onSuccess: () => {
-          toast.success(t("keySourceRemoved", { name }));
-          void navigate({ to: "/wallet/accounts", replace: true });
-        },
-        onError: (error) => {
-          if (isWalletApiError(error, WalletLastKeySourceRemovalError)) {
-            toast.error(t("lastAccountRemoval"), {
-              toasterId: "key-source-removal",
-              duration: Infinity,
-              closeButton: true,
-            });
-            return;
-          }
-          // A removed or moved source also removes its confirmation sheet.
-          reportError(error, isWalletApiError(error, KeySourceNotFoundError) ? undefined : "key-source-removal");
-        },
+    removal.mutate(keySourceId, {
+      onSuccess: () => {
+        toast.success(t("keySourceRemoved", { name }));
+        void navigate({ to: "/wallet/accounts", replace: true });
       },
-    );
+      onError: (error) => {
+        if (isWalletApiError(error, WalletLastKeySourceRemovalError)) {
+          toast.error(t("lastAccountRemoval"), {
+            toasterId: "key-source-removal",
+            duration: Infinity,
+            closeButton: true,
+          });
+          return;
+        }
+        // A removed or moved source also removes its confirmation sheet.
+        reportError(error, isWalletApiError(error, KeySourceNotFoundError) ? undefined : "key-source-removal");
+      },
+    });
   }
 
   return { isPending: removal.isPending, removeKeySource };

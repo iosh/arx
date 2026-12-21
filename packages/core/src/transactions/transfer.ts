@@ -7,8 +7,8 @@ import type {
   Eip155TransferPreparer,
   Eip155TransferQuote,
 } from "../namespaces/eip155/transactions/prepareTransfer.js";
-import { splitChainRef } from "../networks/chainRef.js";
-import { ChainNamespaceMismatchError, NetworkNotFoundError } from "../networks/errors.js";
+import { assertChainNamespace } from "../networks/chainRef.js";
+import { NetworkNotFoundError } from "../networks/errors.js";
 import type { NetworksReader } from "../networks/types.js";
 import { TransferAssetNotFoundError } from "./errors.js";
 
@@ -47,15 +47,7 @@ export const createTransferPreparer = ({
   return async (request) => {
     const { assetId, accountId, namespace } = request;
     const { chainRef } = splitAssetId(assetId);
-    const { namespace: chainNamespace } = splitChainRef(chainRef);
-
-    if (chainNamespace !== namespace) {
-      throw new ChainNamespaceMismatchError({
-        chainRef,
-        expectedNamespace: namespace,
-        actualNamespace: chainNamespace,
-      });
-    }
+    assertChainNamespace(chainRef, namespace);
 
     if (!accounts.getAccount(accountId)) throw new AccountNotFoundError(accountId);
     const network = networks.get(chainRef);

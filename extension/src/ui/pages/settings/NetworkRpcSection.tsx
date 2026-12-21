@@ -47,7 +47,7 @@ export function NetworkRpcSection({
   });
   const restoring = useWalletMutation({
     mutationFn: async () => {
-      const result = await wallet.networks.clearRpcOverride({ chainRef: network.chainRef });
+      const result = await wallet.networks.clearRpcOverride(network.chainRef);
       await updateRpcCache(queryClient, network.chainRef, result);
     },
     gcTime: 0,

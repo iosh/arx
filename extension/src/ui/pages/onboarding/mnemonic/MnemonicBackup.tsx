@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
+import { OnboardingLayout } from "@/ui/layout/OnboardingLayout";
 import { MnemonicDisplay } from "./MnemonicDisplay";
 import { MnemonicQuiz } from "./MnemonicQuiz";
 import type { MnemonicWord } from "./mnemonic";
@@ -31,7 +31,7 @@ export function MnemonicBackup({
 
   if (step === "display" || !words) {
     return (
-      <OnboardingStepLayout progress={{ current: totalSteps - 1, total: totalSteps }}>
+      <OnboardingLayout progress={{ current: totalSteps - 1, total: totalSteps }}>
         <MnemonicDisplay
           words={words}
           walletName={walletName}
@@ -41,12 +41,12 @@ export function MnemonicBackup({
           deferDisabled={submitDisabled}
           onDefer={onDefer}
         />
-      </OnboardingStepLayout>
+      </OnboardingLayout>
     );
   }
 
   return (
-    <OnboardingStepLayout
+    <OnboardingLayout
       progress={{ current: totalSteps, total: totalSteps }}
       onBack={showMnemonic}
       backDisabled={pending}
@@ -60,6 +60,6 @@ export function MnemonicBackup({
         loading={loading}
         submitDisabled={submitDisabled}
       />
-    </OnboardingStepLayout>
+    </OnboardingLayout>
   );
 }

@@ -3,10 +3,10 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Button } from "@/ui/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/ui/components/ui/sheet";
-import { Toaster } from "@/ui/components/ui/sonner";
+import { Button } from "@/ui/primitives/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/ui/primitives/sheet";
+import { Toaster } from "@/ui/primitives/sonner";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function RenameSheet({

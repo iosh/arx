@@ -2,9 +2,9 @@ import type { AccountGroup, AccountGroupId, KeySource, Namespace } from "@arx/co
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountSelectList } from "@/ui/components/accounts/AccountSelectList";
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetContent } from "@/ui/components/ui/sheet";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 import { orderAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 
 type MnemonicSource = Extract<KeySource, { type: "bip39" }>;

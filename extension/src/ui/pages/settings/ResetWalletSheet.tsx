@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Checkbox } from "@/ui/components/ui/checkbox";
-import { Sheet, SheetContent, SheetDescription } from "@/ui/components/ui/sheet";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Checkbox } from "@/ui/primitives/checkbox";
+import { Sheet, SheetContent, SheetDescription } from "@/ui/primitives/sheet";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 

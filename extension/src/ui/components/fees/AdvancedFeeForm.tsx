@@ -4,10 +4,10 @@ import type { InputHTMLAttributes } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { formatBaseUnits, formatIntegerGrouping, isDecimalInput, parseDecimal } from "@/ui/utils/units";
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;

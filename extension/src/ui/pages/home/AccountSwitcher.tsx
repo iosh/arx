@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
+import { getNamespaceUi } from "@/ui/namespaces";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,8 +15,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
-import { getNamespaceUi } from "@/ui/namespaces";
+} from "@/ui/primitives/dropdown-menu";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useSelectAccount } from "@/ui/wallet/accounts/useSelectAccount";

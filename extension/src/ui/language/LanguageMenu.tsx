@@ -1,13 +1,13 @@
 import { ChevronDown, Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
+} from "@/ui/primitives/dropdown-menu";
 import { setUiLanguage } from "./i18n";
 import { UI_LANGUAGE_NAMES, UI_LANGUAGES, type UiLanguage } from "./languages";
 

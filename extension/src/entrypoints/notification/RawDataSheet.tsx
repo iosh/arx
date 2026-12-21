@@ -1,9 +1,9 @@
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetContent } from "@/ui/components/ui/sheet";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 
 export function RawDataSheet({
   open,

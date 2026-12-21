@@ -12,9 +12,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { StatusMessage } from "@/ui/components/StatusMessage";
 import { TransactionConfirmBody } from "@/ui/components/transactions/TransactionConfirmBody";
-import { Button } from "@/ui/components/ui/button";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { tokenBalanceQueryOptions, useResolvedToken } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -168,19 +168,19 @@ export function Eip155TransactionApproval({
           topNotice={
             <>
               {quote?.simulationError && !isQuoting && (
-                <StatusMessage tone="warning">
+                <InlineStatus tone="warning">
                   <p>{t("approvalSimulationFailedWarning")}</p>
                   {quote.simulationError.reason && (
                     <p className="mt-1 font-semibold">
                       {t("approvalSimulationReasonLine", { reason: quote.simulationError.reason })}
                     </p>
                   )}
-                </StatusMessage>
+                </InlineStatus>
               )}
 
               {quoteFailed && (
-                <StatusMessage
-                  tone="error"
+                <InlineStatus
+                  tone="destructive"
                   action={
                     <button
                       type="button"
@@ -192,20 +192,20 @@ export function Eip155TransactionApproval({
                   }
                 >
                   {t("approvalTransactionEstimateFailed")}
-                </StatusMessage>
+                </InlineStatus>
               )}
             </>
           }
           summaryCard={presentation.summaryCard}
           middleNotice={
-            presentation.spenderAlert && (
-              <StatusMessage tone="warning">{presentation.spenderAlert.warning}</StatusMessage>
-            )
+            presentation.spenderAlert && <InlineStatus tone="warning">{presentation.spenderAlert.warning}</InlineStatus>
           }
           extraDetails={presentation.extraDetails}
           bottomNotice={
             <>
-              {insufficientBalanceMessage && <StatusMessage tone="error">{insufficientBalanceMessage}</StatusMessage>}
+              {insufficientBalanceMessage && (
+                <InlineStatus tone="destructive">{insufficientBalanceMessage}</InlineStatus>
+              )}
 
               {presentation.note && (
                 <p className="px-1.5 text-xs leading-relaxed font-medium text-muted-foreground">{presentation.note}</p>
@@ -240,7 +240,7 @@ export function Eip155TransactionApproval({
               }}
               disabled={confirmBlocked}
               loading={approveMutation.isPending}
-              className="flex-1 aria-busy:opacity-70"
+              className="flex-1"
             >
               {isGrantApproval ? t("approvalApproveAction") : t("approvalSubmitTransactionAction")}
             </Button>

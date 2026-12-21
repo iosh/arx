@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
+import { OnboardingCard } from "@/ui/layout/OnboardingLayout";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,9 +11,9 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/ui/components/ui/alert-dialog";
-import { Button } from "@/ui/components/ui/button";
-import { Toaster } from "@/ui/components/ui/sonner";
+} from "@/ui/primitives/alert-dialog";
+import { Button } from "@/ui/primitives/button";
+import { Toaster } from "@/ui/primitives/sonner";
 import type { MnemonicWord } from "./mnemonic";
 
 export function MnemonicDisplay({

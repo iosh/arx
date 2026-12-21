@@ -6,11 +6,11 @@ import { useTranslation } from "react-i18next";
 
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/components/ui/sheet";
-import { Toaster } from "@/ui/components/ui/sonner";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/primitives/sheet";
+import { Toaster } from "@/ui/primitives/sonner";
 import { removeTokenCache } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";

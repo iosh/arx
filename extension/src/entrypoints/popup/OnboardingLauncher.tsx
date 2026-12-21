@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 
 async function openOnboarding() {
   await browser.tabs.create({ url: browser.runtime.getURL("onboarding.html") });

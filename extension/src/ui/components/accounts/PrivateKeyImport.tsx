@@ -4,8 +4,8 @@ import { Eye, EyeOff } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getNamespaceUi } from "@/ui/namespaces";
-import { Button } from "../ui/button";
-import { InputGroup } from "../ui/input-group";
+import { Button } from "@/ui/primitives/button";
+import { InputGroup } from "@/ui/primitives/input-group";
 
 export function PrivateKeyInput({
   disabled,

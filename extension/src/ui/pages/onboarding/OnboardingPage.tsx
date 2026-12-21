@@ -2,10 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingLayout } from "@/ui/components/OnboardingLayout";
-import { Button } from "@/ui/components/ui/button";
 import { LanguageMenu } from "@/ui/language/LanguageMenu";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
+import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
 export function OnboardingPage() {

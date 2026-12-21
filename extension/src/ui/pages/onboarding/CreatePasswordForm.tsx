@@ -3,11 +3,10 @@ import { Navigate, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
 const exitLocation = { to: "/onboarding", replace: true } as const;
@@ -50,7 +49,7 @@ export function CreatePasswordForm({
   if (status !== "uninitialized" && !pending) return <Navigate {...exitLocation} ignoreBlocker />;
 
   return (
-    <OnboardingStepLayout
+    <OnboardingLayout
       progress={{ current: 1, total: totalSteps }}
       onBack={() => void navigate(exitLocation)}
       backDisabled={pending}
@@ -113,6 +112,6 @@ export function CreatePasswordForm({
           </Button>
         </form>
       </OnboardingCard>
-    </OnboardingStepLayout>
+    </OnboardingLayout>
   );
 }

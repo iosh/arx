@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { PageHeader } from "@/ui/components/PageHeader";
+import { PageHeader } from "@/ui/layout/PageHeader";
 import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
 import { findAsset } from "@/ui/wallet/assets/findAsset";
 import { useTokens } from "@/ui/wallet/assets/useTokens";

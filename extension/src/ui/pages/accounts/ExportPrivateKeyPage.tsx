@@ -6,11 +6,11 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { PageHeader } from "@/ui/components/PageHeader";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletError } from "@/ui/wallet/useWalletError";
@@ -152,12 +152,7 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
         </div>
         <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
           {privateKey === null ? (
-            <Button
-              type="submit"
-              className="w-full aria-busy:opacity-70"
-              disabled={!isValid || pending || !target}
-              loading={pending}
-            >
+            <Button type="submit" className="w-full" disabled={!isValid || pending || !target} loading={pending}>
               {t("showPrivateKey")}
             </Button>
           ) : (

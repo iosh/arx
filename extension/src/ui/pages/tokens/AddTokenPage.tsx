@@ -13,11 +13,11 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PageHeader } from "@/ui/components/PageHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
-import { Input } from "@/ui/components/ui/input";
-import { Spinner } from "@/ui/components/ui/spinner";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
+import { Input } from "@/ui/primitives/input";
+import { Spinner } from "@/ui/primitives/spinner";
 import { refreshTokens, tokenPreviewQueryOptions, upsertTokenCache, useTokens } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
@@ -302,7 +302,7 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
         </div>
 
         <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
-          <Button type="submit" className="w-full aria-busy:opacity-70" disabled={!canAdd} loading={pending}>
+          <Button type="submit" className="w-full" disabled={!canAdd} loading={pending}>
             {t("addToken")}
           </Button>
         </footer>

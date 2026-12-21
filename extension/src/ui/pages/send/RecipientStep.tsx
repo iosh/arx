@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Checkbox } from "@/ui/components/ui/checkbox";
-import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/ui/components/ui/input-group";
+import { PageHeader } from "@/ui/layout/PageHeader";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
+import { Checkbox } from "@/ui/primitives/checkbox";
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/ui/primitives/input-group";
 import { formatShortHex } from "@/ui/utils/units";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";

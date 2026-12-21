@@ -10,8 +10,8 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/ui/components/ui/alert-dialog";
-import { Button } from "@/ui/components/ui/button";
+} from "@/ui/primitives/alert-dialog";
+import { Button } from "@/ui/primitives/button";
 
 export function NetworkDeleteDialog({
   network,

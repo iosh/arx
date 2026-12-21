@@ -14,11 +14,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { StatusMessage } from "@/ui/components/StatusMessage";
 import { TransactionConfirmBody } from "@/ui/components/transactions/TransactionConfirmBody";
 import { TotalCostRow, TransferSummaryCard } from "@/ui/components/transactions/TransferSummaryCard";
-import { Button } from "@/ui/components/ui/button";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits } from "@/ui/utils/units";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -132,16 +132,16 @@ export function ReviewStep({
           topNotice={
             <>
               {rejectionMessage !== null && (
-                <StatusMessage tone="error">
+                <InlineStatus tone="destructive">
                   {rejectionMessage.trim()
                     ? t("transactionNotSentWithReason", { reason: rejectionMessage })
                     : t("transactionNotSent")}
-                </StatusMessage>
+                </InlineStatus>
               )}
 
               {quoteFailed && (
-                <StatusMessage
-                  tone="error"
+                <InlineStatus
+                  tone="destructive"
                   action={
                     <button
                       type="button"
@@ -153,7 +153,7 @@ export function ReviewStep({
                   }
                 >
                   {t("feeEstimateFailed")}
-                </StatusMessage>
+                </InlineStatus>
               )}
             </>
           }
@@ -183,9 +183,9 @@ export function ReviewStep({
           bottomNotice={
             shortfallAlerts.length > 0 &&
             shortfallAlerts.map((alert) => (
-              <StatusMessage
+              <InlineStatus
                 key={alert.key}
-                tone="error"
+                tone="destructive"
                 action={
                   alert.showReceiveFeeLink ? (
                     <Link
@@ -200,7 +200,7 @@ export function ReviewStep({
                 }
               >
                 {alert.message}
-              </StatusMessage>
+              </InlineStatus>
             ))
           }
         />

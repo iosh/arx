@@ -1,12 +1,12 @@
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ListCard, ListRow } from "@/ui/components/ListCard";
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Checkbox } from "@/ui/components/ui/checkbox";
-import { Sheet, SheetContent, SheetDescription, SheetTrigger } from "@/ui/components/ui/sheet";
-import { Toaster } from "@/ui/components/ui/sonner";
+import { ListCard, ListRow } from "@/ui/layout/ListCard";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Checkbox } from "@/ui/primitives/checkbox";
+import { Sheet, SheetContent, SheetDescription, SheetTrigger } from "@/ui/primitives/sheet";
+import { Toaster } from "@/ui/primitives/sonner";
 
 export function RemoveKeySourceSheet({
   label,

@@ -1,7 +1,8 @@
 import { cn } from "cn";
 import { Loader2Icon } from "lucide-react";
+import type { ComponentProps } from "react";
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+export function Spinner({ className, ...props }: ComponentProps<"svg">) {
   return (
     <Loader2Icon
       role="status"
@@ -11,5 +12,3 @@ function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
     />
   );
 }
-
-export { Spinner };

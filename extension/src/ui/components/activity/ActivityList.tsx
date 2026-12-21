@@ -7,9 +7,9 @@ import { ArrowUpRight, Clock, CodeXml } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { Button } from "@/ui/components/ui/button";
-import { Spinner } from "@/ui/components/ui/spinner";
 import { useInfiniteScroll } from "@/ui/hooks/useInfiniteScroll";
+import { Button } from "@/ui/primitives/button";
+import { Spinner } from "@/ui/primitives/spinner";
 import { formatShortDate, formatTime } from "@/ui/utils/date";
 import { formatShortHex } from "@/ui/utils/units";
 import { useTokens } from "@/ui/wallet/assets/useTokens";

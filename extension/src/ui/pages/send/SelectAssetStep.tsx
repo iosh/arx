@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { AssetRowContent } from "@/ui/components/assets/AssetRowContent";
 import { NetworkFilter } from "@/ui/components/networks/NetworkFilter";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { useAccountAssets } from "@/ui/wallet/assets/useAccountAssets";
 
 export function SelectAssetStep({

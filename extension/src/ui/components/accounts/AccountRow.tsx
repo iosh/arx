@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { DetailRow } from "@/ui/components/DetailCard";
+import { DetailRow } from "@/ui/layout/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { useAccounts } from "@/ui/wallet/accounts/useAccounts";
 

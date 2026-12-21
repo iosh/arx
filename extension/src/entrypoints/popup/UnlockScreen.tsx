@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/ui/button";
 import { UnlockForm } from "@/ui/components/unlock-form/UnlockForm";
 import { ForgotPasswordScreen } from "@/ui/pages/unlock/ForgotPasswordScreen";
+import { Button } from "@/ui/primitives/button";
 
 export function UnlockScreen({ focusPassword }: { focusPassword: boolean }) {
   const { t } = useTranslation("wallet");

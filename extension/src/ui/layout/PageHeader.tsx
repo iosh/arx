@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "./ui/button";
+import { Button } from "@/ui/primitives/button";
 
 export function PageHeader({
   title,
@@ -15,6 +15,7 @@ export function PageHeader({
   subtitle,
   subtitleSpace = false,
   action,
+  className,
 }: Readonly<{
   title: string;
   showBack?: boolean;
@@ -24,13 +25,14 @@ export function PageHeader({
   subtitle?: string;
   subtitleSpace?: boolean;
   action?: ReactNode;
+  className?: string;
 }>) {
-  const router = useRouter();
+  const router = useRouter({ warn: false });
   const { t } = useTranslation("common");
-  const handleBack = onBack ?? (() => router.history.back());
+  const handleBack = onBack ?? (() => router?.history.back());
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2.5 px-1.5">
+    <header className={cn("flex h-14 shrink-0 items-center gap-2 px-4", className)}>
       {showBack && (
         <Button
           type="button"
@@ -38,9 +40,9 @@ export function PageHeader({
           aria-label={backLabel ?? t("back")}
           variant="ghost"
           size="icon-sm"
-          className="size-7.5 rounded-md text-muted-foreground"
+          className="-ml-1.5 text-muted-foreground"
         >
-          <ArrowLeft aria-hidden="true" className="size-4.5" />
+          <ArrowLeft aria-hidden="true" className="size-4" />
         </Button>
       )}
 

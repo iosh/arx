@@ -5,10 +5,10 @@ import { useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { PageHeader } from "@/ui/components/PageHeader";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
@@ -169,12 +169,7 @@ export function ChangePasswordPage() {
         </div>
 
         <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
-          <Button
-            type="submit"
-            className="w-full aria-busy:opacity-70"
-            disabled={!isValid || pending}
-            loading={pending}
-          >
+          <Button type="submit" className="w-full" disabled={!isValid || pending} loading={pending}>
             {t("changeUnlockPassword")}
           </Button>
         </footer>

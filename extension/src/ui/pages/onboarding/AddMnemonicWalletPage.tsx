@@ -8,9 +8,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmAccountMoveSheet } from "@/ui/components/accounts/ConfirmAccountMoveSheet";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
 import { UnlockForm } from "@/ui/components/unlock-form/UnlockForm";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { MnemonicBackup } from "./mnemonic/MnemonicBackup";
@@ -30,14 +29,14 @@ export function AddMnemonicWalletPage({ mode }: { mode: AdditionMode }) {
   if (status === "uninitialized") return <Navigate to="/onboarding" replace />;
   if (status === "locked") {
     return (
-      <OnboardingStepLayout>
+      <OnboardingLayout>
         <OnboardingCard
           title={t(mode === "create" ? "createWallet" : "importRecoveryPhrase")}
           description={t("unlockToAddWallet")}
         >
           <UnlockForm focusPassword />
         </OnboardingCard>
-      </OnboardingStepLayout>
+      </OnboardingLayout>
     );
   }
   return mode === "create" ? <NewMnemonicWallet onAdded={onAdded} /> : <ImportMnemonicWallet onAdded={onAdded} />;

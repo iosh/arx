@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/ui/button";
-import { SheetClose, SheetTitle } from "@/ui/components/ui/sheet";
+import { Button } from "@/ui/primitives/button";
+import { SheetClose, SheetTitle } from "@/ui/primitives/sheet";
 
 export function NetworkSheetHeader({ title, pending }: { title: string; pending: boolean }) {
   const { t } = useTranslation("common");

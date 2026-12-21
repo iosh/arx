@@ -16,13 +16,14 @@ export function useCopyToClipboard() {
 
   useEffect(() => () => clearTimeout(resetTimeout.current), []);
 
-  function copy(text: string) {
+  function copy(text: string, onError?: () => void) {
     clearTimeout(resetTimeout.current);
     mutate(text, {
       // Per-call callbacks stop with the component, so unmounting cannot start another timer.
       onSuccess: () => {
         resetTimeout.current = setTimeout(reset, 1_000);
       },
+      onError,
     });
   }
 

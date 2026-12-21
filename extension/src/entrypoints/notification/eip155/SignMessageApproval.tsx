@@ -1,9 +1,9 @@
 import type { Approval } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { DetailCard } from "@/ui/components/DetailCard";
-import { StatusMessage } from "@/ui/components/StatusMessage";
-import { Button } from "@/ui/components/ui/button";
+import { DetailCard } from "@/ui/layout/DetailCard";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
@@ -54,7 +54,7 @@ export function SignMessageApproval({
         </section>
 
         {message.type === "binaryMessage" && (
-          <StatusMessage tone="warning">{t("approvalNonReadableMessageWarning")}</StatusMessage>
+          <InlineStatus tone="warning">{t("approvalNonReadableMessageWarning")}</InlineStatus>
         )}
 
         <DetailCard>
@@ -75,7 +75,7 @@ export function SignMessageApproval({
           onClick={() => approveMutation.mutate()}
           disabled={busy}
           loading={approveMutation.isPending}
-          className="flex-1 aria-busy:opacity-70"
+          className="flex-1"
         >
           {t("approvalSignAction")}
         </Button>

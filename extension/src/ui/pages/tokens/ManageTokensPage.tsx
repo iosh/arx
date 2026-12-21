@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { TokenRemovalSheet } from "@/ui/components/assets/TokenRemovalSheet";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { Button } from "@/ui/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 

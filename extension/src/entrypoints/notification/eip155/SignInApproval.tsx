@@ -3,10 +3,10 @@ import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { parseOriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
-import { Button } from "@/ui/components/ui/button";
+import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { Button } from "@/ui/primitives/button";
 import { formatShortDateTime } from "@/ui/utils/date";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetwork } from "@/ui/wallet/networks/useNetworks";
@@ -138,7 +138,7 @@ export function SignInApproval({
           onClick={() => approveMutation.mutate()}
           disabled={busy}
           loading={approveMutation.isPending}
-          className="flex-1 aria-busy:opacity-70"
+          className="flex-1"
         >
           {t("approvalSignInAction")}
         </Button>

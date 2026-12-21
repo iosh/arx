@@ -11,10 +11,10 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { FeeSheet } from "@/ui/components/fees/FeeSheet";
 import { NetworkFeeRow } from "@/ui/components/fees/NetworkFeeRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
+import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 
 export function TransactionConfirmBody({
   namespace,

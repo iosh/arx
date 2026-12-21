@@ -2,11 +2,10 @@ import { RadioGroup } from "radix-ui";
 import { type ClipboardEvent, useId } from "react";
 import { type SubmitHandler, type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { FormErrorAlert } from "@/ui/components/FormErrorAlert";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
-import { Button } from "@/ui/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
+import { Callout } from "@/ui/layout/Callout";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
+import { Button } from "@/ui/primitives/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import type { MnemonicFields } from "./mnemonic";
 
 const wordPositions = Array.from({ length: 24 }, (_, index) => index + 1);
@@ -57,7 +56,7 @@ export function MnemonicForm({
   }
 
   return (
-    <OnboardingStepLayout progress={progress} onBack={onBack} backDisabled={pending}>
+    <OnboardingLayout progress={progress} onBack={onBack} backDisabled={pending}>
       <OnboardingCard asChild title={t("importRecoveryPhrase")} description={t("importPhraseInstructions")}>
         <form
           onSubmit={handleSubmit(onSubmit)}
@@ -120,14 +119,14 @@ export function MnemonicForm({
             </div>
           </fieldset>
           {errors.root?.mnemonic && (
-            <FormErrorAlert id={`${id}-error`}>
+            <Callout tone="destructive" id={`${id}-error`}>
               {errors.root.mnemonic.message ?? t("importPhraseIncorrect")}
-            </FormErrorAlert>
+            </Callout>
           )}
           <Button
             type="submit"
             size="lg"
-            className="w-full aria-busy:opacity-70"
+            className="w-full"
             disabled={!canSubmit || pending || submitDisabled}
             loading={pending}
           >
@@ -135,6 +134,6 @@ export function MnemonicForm({
           </Button>
         </form>
       </OnboardingCard>
-    </OnboardingStepLayout>
+    </OnboardingLayout>
   );
 }

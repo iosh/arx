@@ -2,12 +2,12 @@ import type { Approval } from "@arx/core/wallet";
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
-import { StatusMessage } from "@/ui/components/StatusMessage";
-import { Button } from "@/ui/components/ui/button";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
 import { useTokens } from "@/ui/wallet/assets/useTokens";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
@@ -100,7 +100,7 @@ export function AddTokenApproval({
         </section>
 
         {hasSymbolConflict && (
-          <StatusMessage tone="warning">{t("approvalAddTokenSymbolConflict", { symbol: token.symbol })}</StatusMessage>
+          <InlineStatus tone="warning">{t("approvalAddTokenSymbolConflict", { symbol: token.symbol })}</InlineStatus>
         )}
 
         <DetailCard>
@@ -122,7 +122,7 @@ export function AddTokenApproval({
           onClick={() => approveMutation.mutate()}
           disabled={busy}
           loading={approveMutation.isPending}
-          className="flex-1 aria-busy:opacity-70"
+          className="flex-1"
         >
           {t("addToken")}
         </Button>

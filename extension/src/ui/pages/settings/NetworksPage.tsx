@@ -2,8 +2,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { Button } from "@/ui/components/ui/button";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 
 export function NetworksPage() {

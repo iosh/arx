@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 
 type UnlockFormProps = Readonly<{
@@ -82,7 +82,7 @@ export function UnlockForm({
       {renderFooter ? (
         renderFooter({ canSubmit: isValid && !pending, pending })
       ) : (
-        <Button type="submit" disabled={!isValid || pending} loading={pending} className="w-full aria-busy:opacity-70">
+        <Button type="submit" disabled={!isValid || pending} loading={pending} className="w-full">
           {t("unlock")}
         </Button>
       )}

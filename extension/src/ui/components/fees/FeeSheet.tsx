@@ -3,8 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Sheet, SheetContent } from "@/ui/components/ui/sheet";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 import { formatBaseUnits } from "@/ui/utils/units";
 
 import { AdvancedFeeForm } from "./AdvancedFeeForm";

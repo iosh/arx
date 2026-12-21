@@ -4,11 +4,10 @@ import { Navigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useConfirmMnemonicBackup } from "@/ui/wallet/keyring/useConfirmMnemonicBackup";
 import { useMnemonicWallet } from "@/ui/wallet/keyring/useMnemonicSources";
@@ -25,11 +24,11 @@ export function BackupMnemonicPage({ keySourceId }: { keySourceId: KeySourceId }
 
   if (mnemonicWallet === null) {
     return (
-      <OnboardingStepLayout>
+      <OnboardingLayout>
         <OnboardingCard title={t("viewPhraseTitle")} description={t("viewPhraseDescription")}>
           <p className="text-sm text-muted-foreground">{t("wallet:walletUnavailable")}</p>
         </OnboardingCard>
-      </OnboardingStepLayout>
+      </OnboardingLayout>
     );
   }
 
@@ -53,20 +52,20 @@ function MnemonicWalletFlow({
 
   if (!words || !source) {
     return (
-      <OnboardingStepLayout>
+      <OnboardingLayout>
         <RevealMnemonicForm
           keySourceId={keySourceId}
           walletName={source?.name}
           disabled={!source}
           onReveal={(mnemonic) => setWords(mnemonic.split(" ").map((word, index) => ({ position: index + 1, word })))}
         />
-      </OnboardingStepLayout>
+      </OnboardingLayout>
     );
   }
 
   if (source.backupStatus === "confirmed") {
     return (
-      <OnboardingStepLayout>
+      <OnboardingLayout>
         <MnemonicDisplay
           mode="view"
           words={words}
@@ -74,7 +73,7 @@ function MnemonicWalletFlow({
           pending={confirmBackup.isPending}
           onContinue={complete}
         />
-      </OnboardingStepLayout>
+      </OnboardingLayout>
     );
   }
 
@@ -154,13 +153,7 @@ function RevealMnemonicForm({
             {incorrect && <span className="text-destructive-foreground">{walletText("incorrectPassword")}</span>}
           </FieldDescription>
         </Field>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full aria-busy:opacity-70"
-          disabled={!isValid || pending || disabled}
-          loading={pending}
-        >
+        <Button type="submit" size="lg" className="w-full" disabled={!isValid || pending || disabled} loading={pending}>
           {t("continue")}
         </Button>
       </form>

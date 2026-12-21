@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
-import { DetailRow } from "@/ui/components/DetailCard";
+import { DetailRow } from "@/ui/layout/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { formatBaseUnits } from "@/ui/utils/units";
 

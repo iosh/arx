@@ -7,7 +7,7 @@ function InputGroup({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="input-group"
       className={cn(
-        "group/input-group flex h-12 w-full min-w-0 items-center rounded-xl border border-input bg-background transition-[color,box-shadow] outline-none",
+        "group/input-group flex h-12 w-full min-w-0 items-center rounded-xl border border-input bg-card transition-[color,box-shadow] outline-none",
         "has-[>[data-align=inline-start]]:[&>input]:pl-1.5 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
         "has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50",
         "has-[[data-slot=input-group-control][aria-invalid=true]]:border-destructive has-[[data-slot=input-group-control][aria-invalid=true]]:ring-destructive/20 dark:has-[[data-slot=input-group-control][aria-invalid=true]]:ring-destructive/40",
@@ -56,7 +56,7 @@ function InputGroupTextarea({ className, ...props }: ComponentProps<"textarea">)
     <textarea
       data-slot="input-group-control"
       className={cn(
-        "min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-placeholder disabled:cursor-not-allowed",
+        "min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed",
         className,
       )}
       {...props}

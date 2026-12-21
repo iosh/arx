@@ -1,9 +1,9 @@
 import { RadioGroup } from "radix-ui";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FormErrorAlert } from "@/ui/components/FormErrorAlert";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { Button } from "@/ui/components/ui/button";
+import { Callout } from "@/ui/layout/Callout";
+import { OnboardingCard } from "@/ui/layout/OnboardingLayout";
+import { Button } from "@/ui/primitives/button";
 import { buildMnemonicQuiz, type MnemonicWord } from "./mnemonic";
 
 export function MnemonicQuiz({
@@ -90,7 +90,7 @@ export function MnemonicQuiz({
             </div>
           ))}
         </div>
-        {incorrect && <FormErrorAlert>{t("verifyPhraseIncorrect")}</FormErrorAlert>}
+        {incorrect && <Callout tone="destructive">{t("verifyPhraseIncorrect")}</Callout>}
         <div className="flex flex-col gap-2.5">
           <Button type="submit" size="lg" className="w-full" disabled={blocked} loading={loading && pending}>
             {t("completeBackup")}

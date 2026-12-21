@@ -9,7 +9,7 @@ function SheetContent({ className, ...props }: ComponentProps<typeof DialogPrimi
       <DialogPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col gap-3 overflow-y-auto rounded-t-[20px] bg-card px-3.5 pt-2 pb-4.5 text-card-foreground outline-none",
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col gap-3 overflow-y-auto rounded-t-2xl bg-card px-4 pt-4 pb-4 text-card-foreground outline-none dark:border-t dark:border-border/60",
           className,
         )}
         {...props}
@@ -25,7 +25,7 @@ function SheetTitle({ className, ...props }: ComponentProps<typeof DialogPrimiti
 function SheetDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("px-1 text-xs font-medium text-muted-foreground", className)}
+      className={cn("text-xs leading-relaxed text-muted-foreground", className)}
       {...props}
     />
   );

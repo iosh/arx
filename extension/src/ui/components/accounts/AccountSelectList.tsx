@@ -2,8 +2,8 @@ import type { AccountGroup, AccountGroupId, KeySource, Namespace } from "@arx/co
 import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { Checkbox } from "@/ui/components/ui/checkbox";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Checkbox } from "@/ui/primitives/checkbox";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 
 type MnemonicSource = Extract<KeySource, { type: "bip39" }>;

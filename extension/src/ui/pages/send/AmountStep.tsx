@@ -6,9 +6,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { StatusMessage } from "@/ui/components/StatusMessage";
-import { Button } from "@/ui/components/ui/button";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits, formatShortHex, isDecimalInput, parseDecimal } from "@/ui/utils/units";
 import { assetBalancesQueryOptions } from "@/ui/wallet/assets/assetBalanceQueries";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";
@@ -168,11 +168,11 @@ export function AmountStep({
             <p className="px-1 text-xs leading-4 text-muted-foreground">{t("maxAmountHint")}</p>
           )}
 
-          {errorMessage !== null && <StatusMessage tone="error">{errorMessage}</StatusMessage>}
+          {errorMessage !== null && <InlineStatus tone="destructive">{errorMessage}</InlineStatus>}
 
           {insufficientNativeFee && (
-            <StatusMessage
-              tone="error"
+            <InlineStatus
+              tone="destructive"
               action={
                 <Link
                   to="/wallet/receive/$accountGroupId/$accountId"
@@ -188,7 +188,7 @@ export function AmountStep({
                 network: getNetworkLabel(network),
                 symbol: nativeSymbol,
               })}
-            </StatusMessage>
+            </InlineStatus>
           )}
         </div>
 

@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 import { formatDateTime } from "@/ui/utils/date";
 
 import type { HomeBalanceStatus } from "./useHomeAssets";

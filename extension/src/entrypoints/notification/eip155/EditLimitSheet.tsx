@@ -1,10 +1,10 @@
 import { UINT256_MAX } from "@arx/core/wallet";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Button } from "@/ui/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/components/ui/input-group";
-import { Sheet, SheetContent } from "@/ui/components/ui/sheet";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
+import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 import { formatBaseUnits, isDecimalInput, parseDecimal } from "@/ui/utils/units";
 
 export function EditLimitSheet({

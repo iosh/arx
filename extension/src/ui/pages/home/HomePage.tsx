@@ -8,15 +8,15 @@ import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { ActivityList } from "@/ui/components/activity/ActivityList";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { NetworkFilter } from "@/ui/components/networks/NetworkFilter";
-import { Button } from "@/ui/components/ui/button";
+import { useHomeView } from "@/ui/hooks/useHomeView";
+import { Button } from "@/ui/primitives/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
-import { Spinner } from "@/ui/components/ui/spinner";
-import { useHomeView } from "@/ui/hooks/useHomeView";
+} from "@/ui/primitives/dropdown-menu";
+import { Spinner } from "@/ui/primitives/spinner";
 import { useSelectedAccount } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { usePendingMnemonicSource } from "@/ui/wallet/keyring/useMnemonicSources";

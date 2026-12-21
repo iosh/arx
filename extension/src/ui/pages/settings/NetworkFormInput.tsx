@@ -1,6 +1,6 @@
 import { type ComponentProps, useId } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
-import { InputGroup, InputGroupInput } from "@/ui/components/ui/input-group";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
+import { InputGroup, InputGroupInput } from "@/ui/primitives/input-group";
 
 export function NetworkFormInput({
   label,

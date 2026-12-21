@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PopupErrorScreen } from "@/ui/components/PopupErrorScreen";
-import { PopupLoadingScreen } from "@/ui/components/PopupLoadingScreen";
-import { Button } from "@/ui/components/ui/button";
-import { Toaster } from "@/ui/components/ui/sonner";
 import { UnlockForm } from "@/ui/components/unlock-form/UnlockForm";
+import { AppErrorScreen } from "@/ui/layout/AppErrorScreen";
+import { AppLoadingScreen } from "@/ui/layout/AppLoadingScreen";
+import { Button } from "@/ui/primitives/button";
+import { Toaster } from "@/ui/primitives/sonner";
 import { approvalsQueryOptions, unlockRequestsQueryOptions } from "@/ui/wallet/approvals/approvalQueries";
 import type { WalletConnectionResult } from "@/ui/wallet/connection/connectWallet";
 import { WalletConnection, WalletLockBoundary } from "@/ui/wallet/connection/WalletConnection";
@@ -131,12 +131,7 @@ function LockedApprovalBody({ onReject, rejecting }: { onReject: () => void; rej
           <Button type="button" variant="outline" onClick={onReject} disabled={pending || rejecting} className="flex-1">
             {t("reject")}
           </Button>
-          <Button
-            type="submit"
-            disabled={!canSubmit || rejecting}
-            loading={pending}
-            className="flex-1 aria-busy:opacity-70"
-          >
+          <Button type="submit" disabled={!canSubmit || rejecting} loading={pending} className="flex-1">
             {t("unlock")}
           </Button>
         </footer>
@@ -255,11 +250,11 @@ function NotificationContent() {
   const queue = ready ? buildQueue(approvalsQuery.data, unlockRequestsQuery.data) : [];
 
   if (approvalsQuery.isError || unlockRequestsQuery.isError) {
-    return <PopupErrorScreen />;
+    return <AppErrorScreen surface="popup" />;
   }
 
   if (!ready) {
-    return <PopupLoadingScreen />;
+    return <AppLoadingScreen surface="popup" />;
   }
 
   if (queue.length === 0) {
@@ -308,8 +303,12 @@ function NotificationContent() {
 
 export function App({ connection }: { connection: Promise<WalletConnectionResult> }) {
   return (
-    <Suspense fallback={<PopupLoadingScreen />}>
-      <WalletConnection connection={connection} loading={<PopupLoadingScreen />} failure={<PopupErrorScreen />}>
+    <Suspense fallback={<AppLoadingScreen surface="popup" />}>
+      <WalletConnection
+        connection={connection}
+        loading={<AppLoadingScreen surface="popup" />}
+        failure={<AppErrorScreen surface="popup" />}
+      >
         <WalletLockBoundary>
           <NotificationContent />
           <Toaster />

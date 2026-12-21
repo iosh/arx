@@ -9,15 +9,13 @@ import {
 } from "@arx/core/wallet";
 import { isWalletApiError, WalletChannelDisconnectedError } from "@arx/wallet-api/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { XCircle } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-
-import { SheetHeader } from "@/ui/components/SheetHeader";
-import { Alert, AlertDescription } from "@/ui/components/ui/alert";
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetContent, SheetDescription } from "@/ui/components/ui/sheet";
-import { Spinner } from "@/ui/components/ui/spinner";
+import { Callout } from "@/ui/layout/Callout";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
+import { Button } from "@/ui/primitives/button";
+import { Sheet, SheetContent, SheetDescription } from "@/ui/primitives/sheet";
+import { Spinner } from "@/ui/primitives/spinner";
 import { formatBaseUnits } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { replacementQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
@@ -162,11 +160,10 @@ export function ReplacementSheet({
         </div>
 
         {errorMessage && (
-          <Alert variant="destructive" className="rounded-xl border-0 bg-destructive-subtle px-3 py-2.5">
-            <XCircle aria-hidden="true" />
-            <AlertDescription className="flex w-full items-center justify-between gap-2 text-xs text-destructive-foreground">
-              <span className="min-w-0 flex-1 wrap-anywhere">{errorMessage}</span>
-              {canRetryQuote && (
+          <Callout
+            tone="destructive"
+            action={
+              canRetryQuote ? (
                 <button
                   type="button"
                   onClick={() => void quoteQuery.refetch()}
@@ -174,9 +171,11 @@ export function ReplacementSheet({
                 >
                   {t("retry", { ns: "common" })}
                 </button>
-              )}
-            </AlertDescription>
-          </Alert>
+              ) : undefined
+            }
+          >
+            {errorMessage}
+          </Callout>
         )}
 
         <Button

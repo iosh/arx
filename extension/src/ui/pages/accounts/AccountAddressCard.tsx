@@ -2,9 +2,9 @@ import type { Account, AccountGroup, AccountGroupId, AccountId } from "@arx/core
 import { Link } from "@tanstack/react-router";
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/ui/button";
 import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
 
 export function AccountAddressCard({
   accountGroup,

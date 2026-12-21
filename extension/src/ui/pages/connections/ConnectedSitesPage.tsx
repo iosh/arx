@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Link2, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { OriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
-import { PageHeader } from "@/ui/components/PageHeader";
+import { PageHeader } from "@/ui/layout/PageHeader";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useActiveTabOrigin, usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";

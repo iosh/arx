@@ -5,11 +5,10 @@ import { useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { PrivateKeyAddressPreview, PrivateKeyInput } from "@/ui/components/accounts/PrivateKeyImport";
-import { OnboardingCard } from "@/ui/components/OnboardingCard";
-import { OnboardingStepLayout } from "@/ui/components/OnboardingStepLayout";
-import { Button } from "@/ui/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/components/ui/field";
+import { OnboardingCard, OnboardingLayout } from "@/ui/layout/OnboardingLayout";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
+import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { usePrivateKeyAccountPreview } from "@/ui/wallet/accounts/usePrivateKeyAccountPreview";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useCreatePrivateKeyWallet } from "@/ui/wallet/useWalletMutations";
@@ -54,7 +53,7 @@ function PrivateKeyForm({ password, onBack }: { password: string; onBack: () => 
   if (status !== "uninitialized" && !pending) return <Navigate to="/onboarding" replace ignoreBlocker />;
 
   return (
-    <OnboardingStepLayout progress={{ current: 2, total: 2 }} onBack={onBack} backDisabled={pending}>
+    <OnboardingLayout progress={{ current: 2, total: 2 }} onBack={onBack} backDisabled={pending}>
       <OnboardingCard
         asChild
         title={t("importPrivateKey")}
@@ -83,17 +82,11 @@ function PrivateKeyForm({ password, onBack }: { password: string; onBack: () => 
             </FieldDescription>
           </Field>
           {account && <PrivateKeyAddressPreview account={account} />}
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full aria-busy:opacity-70"
-            disabled={!account || pending}
-            loading={pending}
-          >
+          <Button type="submit" size="lg" className="w-full" disabled={!account || pending} loading={pending}>
             {t("importPrivateKeyAction")}
           </Button>
         </form>
       </OnboardingCard>
-    </OnboardingStepLayout>
+    </OnboardingLayout>
   );
 }

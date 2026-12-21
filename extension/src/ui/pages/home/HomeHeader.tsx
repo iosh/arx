@@ -4,14 +4,14 @@ import { Ellipsis, Link2, Lock, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SiteIcon } from "@/ui/components/OriginDisplay";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
+} from "@/ui/primitives/dropdown-menu";
 import { useActiveTabOrigin, usePermissions } from "@/ui/wallet/dappConnections/dappConnectionQueries";
 import { useLockWallet } from "@/ui/wallet/useWalletMutations";
 import { AccountSwitcher } from "./AccountSwitcher";

@@ -4,10 +4,10 @@ import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
-import { Button } from "@/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/components/ui/sheet";
-import { Toaster } from "@/ui/components/ui/sonner";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Button } from "@/ui/primitives/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/primitives/sheet";
+import { Toaster } from "@/ui/primitives/sonner";
 
 export function ConfirmAccountMoveSheet({
   accountGroup,

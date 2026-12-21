@@ -1,10 +1,10 @@
 import { type Approval, chainIdFromChainRef } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
-import { StatusMessage } from "@/ui/components/StatusMessage";
-import { Button } from "@/ui/components/ui/button";
+import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/useNetworks";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -73,9 +73,9 @@ export function AddNetworkApproval({
         </section>
 
         {conflictingNetwork && (
-          <StatusMessage tone="warning">
+          <InlineStatus tone="warning">
             {t("approvalAddNetworkNameConflict", { networkName: conflictingNetwork.name })}
-          </StatusMessage>
+          </InlineStatus>
         )}
 
         <DetailCard>
@@ -96,11 +96,11 @@ export function AddNetworkApproval({
           )}
         </DetailCard>
 
-        {rpcCheck.status === "checking" && <StatusMessage tone="loading">{t("approvalCheckingRpc")}</StatusMessage>}
+        {rpcCheck.status === "checking" && <InlineStatus tone="loading">{t("approvalCheckingRpc")}</InlineStatus>}
 
         {rpcCheck.status === "unreachable" && (
-          <StatusMessage
-            tone="error"
+          <InlineStatus
+            tone="destructive"
             action={
               <button
                 type="button"
@@ -113,16 +113,16 @@ export function AddNetworkApproval({
             }
           >
             {t("approvalAddNetworkRpcUnreachable")}
-          </StatusMessage>
+          </InlineStatus>
         )}
 
         {rpcCheck.status === "mismatch" && (
-          <StatusMessage tone="error">
+          <InlineStatus tone="destructive">
             {t("approvalAddNetworkChainIdMismatch", {
               actualChainId: chainIdFromChainRef(rpcCheck.actualChainRef).toString(),
               expectedChainId: requestedChainId,
             })}
-          </StatusMessage>
+          </InlineStatus>
         )}
 
         {(rpcCheck.status === "checking" || rpcCheck.status === "verified") && (
@@ -141,7 +141,7 @@ export function AddNetworkApproval({
           onClick={() => approveMutation.mutate()}
           disabled={busy || rpcCheck.status !== "verified"}
           loading={approveMutation.isPending}
-          className="flex-1 aria-busy:opacity-70"
+          className="flex-1"
         >
           {t("addNetwork")}
         </Button>

@@ -2,7 +2,7 @@ import type { AccountGroup, AccountGroupId, AccountId, Approval, Namespace } fro
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountSelectList } from "@/ui/components/accounts/AccountSelectList";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 import { orderAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/useAccounts";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -134,7 +134,7 @@ export function ConnectApproval({
           onClick={handleApprove}
           disabled={busy || selectedGroupIds.size === 0}
           loading={approveMutation.isPending}
-          className="flex-1 aria-busy:opacity-70"
+          className="flex-1"
         >
           {t("connectAccountsCount", { count: selectedGroupIds.size })}
         </Button>

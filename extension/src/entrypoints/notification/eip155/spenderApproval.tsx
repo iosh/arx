@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Checkbox } from "@/ui/components/ui/checkbox";
+import { Checkbox } from "@/ui/primitives/checkbox";
 import type { useAddressType } from "@/ui/wallet/networks/useAddressType";
 
 export type SpenderStatus = "checking" | "personalWallet" | "contract" | "unavailable";

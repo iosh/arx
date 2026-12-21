@@ -1,9 +1,9 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { Suspense, useEffect, useState } from "react";
 import { createUiRouter } from "@/router";
-import { PopupErrorScreen } from "@/ui/components/PopupErrorScreen";
-import { PopupLoadingScreen } from "@/ui/components/PopupLoadingScreen";
-import { Toaster } from "@/ui/components/ui/sonner";
+import { AppErrorScreen } from "@/ui/layout/AppErrorScreen";
+import { AppLoadingScreen } from "@/ui/layout/AppLoadingScreen";
+import { Toaster } from "@/ui/primitives/sonner";
 import type { WalletConnectionResult } from "@/ui/wallet/connection/connectWallet";
 import { WalletConnection, WalletLockBoundary } from "@/ui/wallet/connection/WalletConnection";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
@@ -32,8 +32,12 @@ function Popup() {
 
 export function App({ connection }: { connection: Promise<WalletConnectionResult> }) {
   return (
-    <Suspense fallback={<PopupLoadingScreen />}>
-      <WalletConnection connection={connection} loading={<PopupLoadingScreen />} failure={<PopupErrorScreen />}>
+    <Suspense fallback={<AppLoadingScreen surface="popup" />}>
+      <WalletConnection
+        connection={connection}
+        loading={<AppLoadingScreen surface="popup" />}
+        failure={<AppErrorScreen surface="popup" />}
+      >
         <Popup />
       </WalletConnection>
     </Suspense>

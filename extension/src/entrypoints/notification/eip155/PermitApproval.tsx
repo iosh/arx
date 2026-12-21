@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { DetailCard, DetailRow } from "@/ui/components/DetailCard";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
-import { StatusMessage } from "@/ui/components/StatusMessage";
 import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/components/transactions/TokenApprovalCard";
-import { Button } from "@/ui/components/ui/button";
+import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { Button } from "@/ui/primitives/button";
 import { formatShortDate, formatShortDateTime, getRemainingDays } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/useTokens";
@@ -148,7 +148,7 @@ export function PermitApproval({
           </div>
         </TokenApprovalCard>
 
-        {spenderAlert && <StatusMessage tone="warning">{spenderAlert.warning}</StatusMessage>}
+        {spenderAlert && <InlineStatus tone="warning">{spenderAlert.warning}</InlineStatus>}
 
         <DetailCard>
           <DetailRow label={t("approvalExpiration")}>{expirationLabel}</DetailRow>
@@ -199,7 +199,7 @@ export function PermitApproval({
             onClick={() => approveMutation.mutate()}
             disabled={approveDisabled}
             loading={approveMutation.isPending}
-            className="flex-1 aria-busy:opacity-70"
+            className="flex-1"
           >
             {t("approvalApproveAction")}
           </Button>

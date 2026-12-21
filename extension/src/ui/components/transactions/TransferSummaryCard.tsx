@@ -1,7 +1,7 @@
 import type { Namespace } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
 
-import { DetailRow } from "@/ui/components/DetailCard";
+import { DetailRow } from "@/ui/layout/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { formatBaseUnits } from "@/ui/utils/units";
 

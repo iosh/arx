@@ -11,7 +11,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Button } from "@/ui/components/ui/button";
+import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { updateRpcCache } from "@/ui/wallet/networks/useNetworkRpcConfiguration";
 import { useWalletError } from "@/ui/wallet/useWalletError";

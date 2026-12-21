@@ -6,9 +6,9 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
-} from "@/ui/components/ui/alert-dialog";
-import { Button } from "@/ui/components/ui/button";
-import { Toaster } from "@/ui/components/ui/sonner";
+} from "@/ui/primitives/alert-dialog";
+import { Button } from "@/ui/primitives/button";
+import { Toaster } from "@/ui/primitives/sonner";
 
 export function NetworkUrlDeleteDialog({
   title,

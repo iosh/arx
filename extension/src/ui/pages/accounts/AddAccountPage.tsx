@@ -3,9 +3,9 @@ import { ChevronRight, Download, ExternalLink, Key, Plus, Wallet } from "lucide-
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
 import { ConfirmAccountMoveSheet } from "@/ui/components/accounts/ConfirmAccountMoveSheet";
-import { PageHeader } from "@/ui/components/PageHeader";
-import { Button } from "@/ui/components/ui/button";
-import { Spinner } from "@/ui/components/ui/spinner";
+import { PageHeader } from "@/ui/layout/PageHeader";
+import { Button } from "@/ui/primitives/button";
+import { Spinner } from "@/ui/primitives/spinner";
 import { useMnemonicSources } from "@/ui/wallet/keyring/useMnemonicSources";
 import { useAccountCreation } from "./useAccountCreation";
 

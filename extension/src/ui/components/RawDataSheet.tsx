@@ -1,8 +1,7 @@
-import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+
+import { CopyButton } from "@/ui/layout/CopyButton";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
-import { Button } from "@/ui/primitives/button";
 import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 
 export function RawDataSheet({
@@ -17,7 +16,6 @@ export function RawDataSheet({
   content: string;
 }>) {
   const { t } = useTranslation("approvals");
-  const clipboard = useCopyToClipboard();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -29,20 +27,15 @@ export function RawDataSheet({
         >
           {content}
         </pre>
-        <Button
-          type="button"
+        <CopyButton
+          value={content}
           variant="secondary"
-          className="h-10 w-full"
-          disabled={clipboard.isCopying}
-          onClick={() => void clipboard.copy(content)}
+          className="w-full"
+          label={t("approvalCopyRawData")}
+          copiedLabel={t("approvalRawDataCopied")}
         >
-          {clipboard.copied ? (
-            <Check aria-hidden="true" className="size-4 text-success" />
-          ) : (
-            <Copy aria-hidden="true" className="size-4" />
-          )}
-          {clipboard.copied ? t("approvalRawDataCopied") : t("approvalCopyRawData")}
-        </Button>
+          {t("approvalCopyRawData")}
+        </CopyButton>
       </SheetContent>
     </Sheet>
   );

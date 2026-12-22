@@ -67,7 +67,7 @@ export function TrustSpenderCheckbox({
   return (
     <label
       htmlFor={checkboxId}
-      className="flex cursor-pointer items-center gap-2 px-1 text-[13px] font-medium text-foreground select-none"
+      className="flex cursor-pointer items-center gap-2 px-1 text-sm font-medium text-foreground select-none"
     >
       <Checkbox
         id={checkboxId}

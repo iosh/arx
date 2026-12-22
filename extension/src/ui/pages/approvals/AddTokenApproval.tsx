@@ -1,13 +1,14 @@
 import type { Approval } from "@arx/core/wallet";
-import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
-import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+import { CopyButton } from "@/ui/layout/CopyButton";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
@@ -28,7 +29,6 @@ export function AddTokenApproval({
   const { t } = useTranslation(["assets", "approvals", "networks", "common"]);
   const { data: networks } = useNetworks();
   const { data: tokens } = useTokens();
-  const clipboard = useCopyToClipboard();
 
   const token = approval.request;
   const { GroupedAddress } = getNamespaceUi(token.namespace);
@@ -56,12 +56,12 @@ export function AddTokenApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <section className="flex shrink-0 flex-col gap-3.5 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+        <Card className="gap-3.5 p-4">
           <div className="flex items-center gap-3">
-            <AssetAvatar name={token.symbol} className="size-10 text-[15px] font-bold" />
+            <AssetAvatar name={token.symbol} className="size-10 text-base font-bold" />
             <div className="min-w-0 flex-1">
-              <p dir="ltr" className="text-[17px] leading-snug font-semibold text-foreground wrap-anywhere">
+              <p dir="ltr" className="text-lg leading-snug font-semibold text-foreground wrap-anywhere">
                 {token.symbol}
               </p>
               {showTokenName && (
@@ -73,31 +73,20 @@ export function AddTokenApproval({
           <div className="flex flex-col gap-1.5 border-t border-border pt-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">{t("contractAddress")}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-6 shrink-0 rounded-md text-foreground"
-                aria-label={t("copyTokenContract")}
-                title={t(clipboard.copied ? "tokenContractCopied" : "copyTokenContract")}
-                disabled={clipboard.isCopying}
-                onClick={() => clipboard.copy(token.displayAddress)}
-              >
-                {clipboard.copied ? (
-                  <Check aria-hidden="true" className="size-3.5" />
-                ) : (
-                  <Copy aria-hidden="true" className="size-3.5" />
-                )}
-              </Button>
+              <CopyButton
+                value={token.displayAddress}
+                size="icon-xs"
+                className="text-muted-foreground"
+                label={t("copyTokenContract")}
+                copiedLabel={t("tokenContractCopied")}
+                failedLabel={t("common:copyAddressFailed")}
+              />
             </div>
             <div dir="ltr">
               <GroupedAddress address={token.displayAddress} />
             </div>
-            <p role="status" className={clipboard.copyFailed ? "text-xs text-destructive-foreground" : "sr-only"}>
-              {clipboard.copied ? t("tokenContractCopied") : clipboard.copyFailed ? t("common:copyAddressFailed") : ""}
-            </p>
           </div>
-        </section>
+        </Card>
 
         {hasSymbolConflict && (
           <InlineStatus tone="warning">
@@ -107,15 +96,17 @@ export function AddTokenApproval({
 
         <DetailCard>
           <DetailRow label={t("common:network")}>{network && <NetworkLabel network={network} />}</DetailRow>
-          <DetailRow label={t("networks:currencyDecimals")}>{token.decimals}</DetailRow>
+          <DetailRow label={t("networks:currencyDecimals")}>
+            <span className="tabular-nums">{token.decimals}</span>
+          </DetailRow>
         </DetailCard>
 
-        <p className="px-1.5 text-xs leading-relaxed font-medium text-muted-foreground">
+        <p className="px-1 text-xs leading-relaxed font-medium text-muted-foreground">
           {t("approvals:approvalAddTokenSharedNotice")}
         </p>
       </div>
 
-      <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
           {t("approvals:reject")}
         </Button>

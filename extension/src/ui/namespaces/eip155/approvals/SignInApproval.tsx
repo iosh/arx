@@ -2,16 +2,18 @@ import type { Approval, Eip155SiweMessage } from "@arx/core/wallet";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { parseOriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
+import { RawDataSheet } from "@/ui/components/RawDataSheet";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { formatShortDateTime } from "@/ui/utils/date";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { RawDataSheet } from "../RawDataSheet";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
 
@@ -48,27 +50,22 @@ export function SignInApproval({
 
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 pt-1 pb-3.5">
-          <section
-            role="alert"
-            className="flex shrink-0 flex-col gap-3 rounded-2xl bg-card p-5 shadow-[0_1px_3px_var(--shadow)]"
-          >
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-4">
+          <Card role="alert" className="gap-3 p-5">
             <div className="flex size-11 items-center justify-center rounded-full bg-destructive-subtle">
-              <ShieldAlert aria-hidden="true" className="size-5.5 text-destructive" />
+              <ShieldAlert aria-hidden="true" className="size-5 text-destructive" />
             </div>
-            <h2 className="text-[17px] leading-snug font-semibold text-foreground">
-              {t("approvalSignInBlockedTitle")}
-            </h2>
-            <p className="text-[13px] leading-relaxed font-medium text-muted-foreground wrap-anywhere">
+            <h2 className="text-lg leading-snug font-semibold text-foreground">{t("approvalSignInBlockedTitle")}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">
               {t("approvalSignInBlockedDescription", {
                 originHost: `${mutedPrefix}${primary}`,
                 targetDomain: siwe.domain,
               })}
             </p>
-          </section>
+          </Card>
         </div>
 
-        <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+        <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
           <Button type="button" onClick={onReject} disabled={rejecting} className="flex-1">
             {t("common:close")}
           </Button>
@@ -81,14 +78,14 @@ export function SignInApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <section className="flex shrink-0 items-center gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+        <Card className="flex-row items-center gap-3 p-4">
           <SiteIcon
             origin={approval.origin}
-            className="size-10 rounded-full border-0 bg-secondary text-[15px] font-bold"
+            className="size-10 rounded-full border-0 bg-secondary text-base font-bold"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[17px] leading-snug font-semibold text-foreground wrap-anywhere">
+            <p className="text-lg leading-snug font-semibold text-foreground wrap-anywhere">
               {t("approvalSignInTitle", { domain: siwe.domain })}
             </p>
             {siwe.statement && (
@@ -97,19 +94,21 @@ export function SignInApproval({
               </p>
             )}
           </div>
-        </section>
+        </Card>
 
         <DetailCard>
           {siwe.expirationTime && (
             <DetailRow label={t("approvalExpiration")}>
-              {t("approvalExpiresAt", {
-                date: formatShortDateTime(Date.parse(siwe.expirationTime), i18n.language),
-              })}
+              <span className="tabular-nums">
+                {t("approvalExpiresAt", {
+                  date: formatShortDateTime(Date.parse(siwe.expirationTime), i18n.language),
+                })}
+              </span>
             </DetailRow>
           )}
           <DetailRow label={t("common:network")}>
             {network && <NetworkLabel network={network} />}
-            {network === null && <span>{`Chain ID ${siwe.chainId}`}</span>}
+            {network === null && <span className="tabular-nums">{`Chain ID ${siwe.chainId}`}</span>}
           </DetailRow>
           <AccountRow
             accountId={approval.accountId}
@@ -118,7 +117,7 @@ export function SignInApproval({
           />
         </DetailCard>
 
-        <div className="px-1.5">
+        <div className="px-1">
           <button
             type="button"
             onClick={() => setRawOpen(true)}
@@ -129,7 +128,7 @@ export function SignInApproval({
         </div>
       </div>
 
-      <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
           {t("reject")}
         </Button>

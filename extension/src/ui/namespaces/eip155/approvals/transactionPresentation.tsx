@@ -91,7 +91,7 @@ export function buildTransactionPresentation({
             spenderLabel={spenderAlert?.label}
           >
             <div>
-              <p className="text-[17px] leading-snug font-semibold text-foreground">
+              <p className="text-lg leading-snug font-semibold text-foreground">
                 {intent.approved ? t("approvalNftGrantAllTitle") : t("approvalNftRevokeAllTitle")}
               </p>
               <p className="mt-0.5 text-xs font-medium text-muted-foreground">

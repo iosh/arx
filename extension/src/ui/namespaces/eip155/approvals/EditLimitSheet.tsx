@@ -1,6 +1,7 @@
 import { UINT256_MAX } from "@arx/core/wallet";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
@@ -108,7 +109,7 @@ function EditLimitForm({
       <SheetHeader title={t("approvalEditLimitTitle")} />
 
       <div className="flex flex-col gap-2">
-        <InputGroup className="h-12 rounded-xl bg-background">
+        <InputGroup>
           <InputGroupInput
             type="text"
             dir="ltr"
@@ -117,7 +118,7 @@ function EditLimitForm({
             aria-label={t("approvalEditLimitTitle")}
             aria-invalid={errorMessage !== null || undefined}
             aria-describedby={errorMessage ? errorId : undefined}
-            className="text-sm font-semibold"
+            className="text-sm font-semibold tabular-nums"
             value={amountInput}
             onChange={(event) => {
               const next = event.target.value;
@@ -126,7 +127,7 @@ function EditLimitForm({
               setAmountInput(next);
             }}
           />
-          <InputGroupAddon align="inline-end" className="text-xs font-medium text-muted-foreground">
+          <InputGroupAddon align="inline-end" className="pr-3 text-xs font-medium text-muted-foreground">
             {symbol}
           </InputGroupAddon>
         </InputGroup>
@@ -142,7 +143,7 @@ function EditLimitForm({
             <button
               type="button"
               onClick={handleSelectBalance}
-              className="h-7 cursor-pointer rounded-full bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+              className="h-7 cursor-pointer rounded-full bg-secondary px-3 text-xs font-medium tabular-nums text-foreground transition-colors hover:bg-accent"
             >
               {t("approvalEditLimitBalancePreset", { amount: formattedBalance })}
             </button>
@@ -161,7 +162,7 @@ function EditLimitForm({
 
       <p className="px-1 text-xs leading-relaxed font-medium text-muted-foreground">{t("approvalEditLimitHint")}</p>
 
-      <Button type="submit" className="h-11 w-full" disabled={!canApply}>
+      <Button type="submit" className="w-full" disabled={!canApply}>
         {t("apply", { ns: "common" })}
       </Button>
     </form>

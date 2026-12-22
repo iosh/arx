@@ -1,10 +1,12 @@
 import { type Approval, chainIdFromChainRef } from "@arx/core/wallet";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -63,14 +65,16 @@ export function AddNetworkApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <section className="flex shrink-0 items-center gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]">
-          <NetworkAvatar name={definition.name} className="size-10 text-[15px] font-bold" />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+        <Card className="flex-row items-center gap-3 p-4">
+          <NetworkAvatar name={definition.name} className="size-10 text-base font-bold" />
           <div className="min-w-0 flex-1">
-            <p className="text-[17px] leading-snug font-semibold text-foreground wrap-anywhere">{definition.name}</p>
-            <p className="mt-0.5 text-xs font-medium text-muted-foreground">{`Chain ID ${requestedChainId}`}</p>
+            <p className="text-lg leading-snug font-semibold text-foreground wrap-anywhere">{definition.name}</p>
+            <p className="mt-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              {`Chain ID ${requestedChainId}`}
+            </p>
           </div>
-        </section>
+        </Card>
 
         {conflictingNetwork && (
           <InlineStatus tone="warning">
@@ -126,13 +130,13 @@ export function AddNetworkApproval({
         )}
 
         {(rpcCheck.status === "checking" || rpcCheck.status === "verified") && (
-          <p className="px-1.5 text-xs leading-relaxed font-medium text-muted-foreground">
+          <p className="px-1 text-xs leading-relaxed font-medium text-muted-foreground">
             {t("approvalAddNetworkPrivacyNotice")}
           </p>
         )}
       </div>
 
-      <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
           {t("reject")}
         </Button>

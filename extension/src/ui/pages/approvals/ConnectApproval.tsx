@@ -1,6 +1,7 @@
 import type { AccountGroup, AccountGroupId, AccountId, Approval, Namespace } from "@arx/core/wallet";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { AccountSelectList } from "@/ui/components/accounts/AccountSelectList";
 import { Button } from "@/ui/primitives/button";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
@@ -109,7 +110,7 @@ export function ConnectApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
         <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("selectAccounts")}</h2>
 
         <AccountSelectList
@@ -125,7 +126,7 @@ export function ConnectApproval({
         <p className="px-1 text-xs leading-relaxed text-muted-foreground">{t("connectionPermissionNotice")}</p>
       </div>
 
-      <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
           {t("approvals:reject")}
         </Button>

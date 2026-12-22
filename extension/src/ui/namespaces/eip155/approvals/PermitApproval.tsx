@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
+import { RawDataSheet } from "@/ui/components/RawDataSheet";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/namespaces/eip155/transactions/TokenApprovalCard";
@@ -16,7 +17,6 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useAddressType, useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
-import { RawDataSheet } from "../RawDataSheet";
 import { getSpenderAlert, getSpenderStatus, TrustSpenderCheckbox } from "./spenderApproval";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
@@ -125,7 +125,7 @@ export function PermitApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
         <TokenApprovalCard spenderAddress={permit.displaySpender} spenderLabel={spenderAlert?.label}>
           <div className="flex flex-col gap-3">
             {permit.allowances.map((allowance) => {
@@ -150,7 +150,9 @@ export function PermitApproval({
         {spenderAlert && <InlineStatus tone="warning">{spenderAlert.warning}</InlineStatus>}
 
         <DetailCard>
-          <DetailRow label={t("approvalExpiration")}>{expirationLabel}</DetailRow>
+          <DetailRow label={t("approvalExpiration")}>
+            <span className="tabular-nums">{expirationLabel}</span>
+          </DetailRow>
           <DetailRow label={t("common:network")}>
             {permit.chainRef === undefined ? (
               <span>{t("approvalAnyNetwork")}</span>
@@ -166,14 +168,14 @@ export function PermitApproval({
         </DetailCard>
 
         {spenderStatus !== "personalWallet" && (
-          <p className="px-1.5 text-xs leading-relaxed font-medium text-muted-foreground">
+          <p className="px-1 text-xs leading-relaxed font-medium text-muted-foreground">
             {permit.expiresAtSeconds !== null
               ? t("approvalPermitNote", { scope: transferScope })
               : t("approvalPermitNoteNoExpiration", { scope: transferScope })}
           </p>
         )}
 
-        <div className="px-1.5">
+        <div className="px-1">
           <button
             type="button"
             onClick={() => setRawOpen(true)}
@@ -184,7 +186,7 @@ export function PermitApproval({
         </div>
       </div>
 
-      <footer className="flex shrink-0 flex-col gap-3 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 flex-col gap-3 border-t border-border/60 px-4 py-3.5">
         {spenderStatus === "personalWallet" && (
           <TrustSpenderCheckbox checked={spenderTrusted} disabled={busy} onCheckedChange={setSpenderTrusted} />
         )}

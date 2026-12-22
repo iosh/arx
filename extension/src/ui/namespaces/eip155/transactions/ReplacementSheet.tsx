@@ -5,12 +5,14 @@ import {
   type TransactionId,
   type TransactionReplacementType,
   TransactionReplacementUnavailableError,
+  type TransactionSubmission,
   WalletLockedError,
 } from "@arx/core/wallet";
 import { isWalletApiError, WalletChannelDisconnectedError } from "@arx/wallet-api/client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { type UseMutateFunction, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { Callout } from "@/ui/layout/Callout";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
@@ -20,11 +22,67 @@ import { formatBaseUnits } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { replacementQuoteQueryOptions } from "@/ui/wallet/transactions/transactionQueries";
 
+export type ReplacementDraft = Readonly<{
+  type: TransactionReplacementType;
+  isAcceleratingCancel: boolean;
+}>;
+
 export function ReplacementSheet({
+  open,
+  onOpenChange,
+  transactionId,
+  network,
+  draft,
+  onSubmittedUnknown,
+}: Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  transactionId: TransactionId;
+  network: Network | undefined;
+  draft: ReplacementDraft | null;
+  onSubmittedUnknown(): void;
+}>) {
+  const { client: wallet } = useWallet();
+  const submitMutation = useMutation({
+    mutationFn: (prepared: PreparedTransaction) => wallet.transactions.submit(prepared),
+    gcTime: 0,
+  });
+  const isSubmitting = submitMutation.isPending;
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isSubmitting) return;
+        onOpenChange(nextOpen);
+      }}
+    >
+      <SheetContent>
+        {open && draft && (
+          <ReplacementSheetBody
+            key={`${transactionId}:${draft.type}:${draft.isAcceleratingCancel}`}
+            transactionId={transactionId}
+            network={network}
+            type={draft.type}
+            isAcceleratingCancel={draft.isAcceleratingCancel}
+            isSubmitting={isSubmitting}
+            onSubmit={submitMutation.mutate}
+            onSubmittedUnknown={onSubmittedUnknown}
+            onClose={() => onOpenChange(false)}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function ReplacementSheetBody({
   transactionId,
   network,
   type,
   isAcceleratingCancel,
+  isSubmitting,
+  onSubmit,
   onSubmittedUnknown,
   onClose,
 }: Readonly<{
@@ -32,6 +90,8 @@ export function ReplacementSheet({
   network: Network | undefined;
   type: TransactionReplacementType;
   isAcceleratingCancel: boolean;
+  isSubmitting: boolean;
+  onSubmit: UseMutateFunction<TransactionSubmission, Error, PreparedTransaction>;
   onSubmittedUnknown(): void;
   onClose(): void;
 }>) {
@@ -44,12 +104,6 @@ export function ReplacementSheet({
 
   const quoteQuery = useQuery(replacementQuoteQueryOptions(wallet, { transactionId, type }));
 
-  const submitMutation = useMutation({
-    mutationFn: (prepared: PreparedTransaction) => wallet.transactions.submit(prepared),
-    gcTime: 0,
-  });
-
-  const isSubmitting = submitMutation.isPending;
   const isRefreshingQuote = quoteQuery.isFetching;
   const quote = quoteQuery.data;
 
@@ -99,7 +153,7 @@ export function ReplacementSheet({
     if (quote?.status !== "ready" || isSubmitting || isRefreshingQuote) return;
     setSubmitError(null);
 
-    submitMutation.mutate(quote.prepared, {
+    onSubmit(quote.prepared, {
       onSuccess: (submission) => {
         if (submission.status === "rejected") {
           setSubmitError(submission.failure.message.trim() || t("replacementFailed"));
@@ -133,64 +187,54 @@ export function ReplacementSheet({
   const errorMessage = quoteError ?? shortfallMessage ?? submitError;
 
   return (
-    <Sheet
-      open
-      onOpenChange={(open) => {
-        if (!open && !isSubmitting) onClose();
-      }}
-    >
-      <SheetContent className="gap-4 bg-background">
-        <SheetHeader title={title} closeDisabled={isSubmitting} />
+    <>
+      <SheetHeader title={title} closeDisabled={isSubmitting} />
 
-        <SheetDescription className="text-sm leading-relaxed text-muted-foreground">{description}</SheetDescription>
+      <SheetDescription className="text-sm leading-relaxed text-muted-foreground">{description}</SheetDescription>
 
-        <div className="flex items-center justify-between gap-4 py-1 text-sm">
-          <span className="shrink-0 text-muted-foreground">{feeLabel}</span>
-          <div className="min-w-0 text-right">
-            {isRefreshingQuote && !quote ? (
-              <Spinner aria-hidden="true" className="size-4 text-muted-foreground" />
-            ) : quote ? (
-              <span dir="ltr" className="font-semibold text-foreground wrap-anywhere">
-                {`${formatBaseUnits(quote.estimatedFee, feeDecimals)} ${feeSymbol}`}
-              </span>
-            ) : (
-              <span className="text-muted-foreground">—</span>
-            )}
-          </div>
-        </div>
-
-        {errorMessage && (
-          <Callout
-            tone="destructive"
-            action={
-              canRetryQuote ? (
-                <button
-                  type="button"
-                  onClick={() => void quoteQuery.refetch()}
-                  className="shrink-0 font-medium underline"
-                >
-                  {t("retry", { ns: "common" })}
-                </button>
-              ) : undefined
-            }
-          >
-            {errorMessage}
-          </Callout>
-        )}
-
-        <Button
-          type="button"
-          size="lg"
-          className="w-full"
-          disabled={quote?.status !== "ready" || isSubmitting || isRefreshingQuote}
-          onClick={handleConfirm}
-        >
-          {(isSubmitting || (isRefreshingQuote && submitError !== null)) && (
-            <Spinner aria-hidden="true" className="size-4" />
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-secondary px-3.5 py-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{feeLabel}</span>
+        <div className="min-w-0 text-right">
+          {isRefreshingQuote && !quote ? (
+            <Spinner aria-hidden="true" className="size-4 text-muted-foreground" />
+          ) : quote ? (
+            <span dir="ltr" className="font-semibold tabular-nums text-foreground wrap-anywhere">
+              {`${formatBaseUnits(quote.estimatedFee, feeDecimals)} ${feeSymbol}`}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
           )}
-          {confirmLabel}
-        </Button>
-      </SheetContent>
-    </Sheet>
+        </div>
+      </div>
+
+      {errorMessage && (
+        <Callout
+          tone="destructive"
+          action={
+            canRetryQuote ? (
+              <button
+                type="button"
+                onClick={() => void quoteQuery.refetch()}
+                className="shrink-0 cursor-pointer font-medium underline"
+              >
+                {t("retry", { ns: "common" })}
+              </button>
+            ) : undefined
+          }
+        >
+          {errorMessage}
+        </Callout>
+      )}
+
+      <Button
+        type="button"
+        className="w-full"
+        loading={isSubmitting || (isRefreshingQuote && submitError !== null)}
+        disabled={quote?.status !== "ready" || isSubmitting || isRefreshingQuote}
+        onClick={handleConfirm}
+      >
+        {confirmLabel}
+      </Button>
+    </>
   );
 }

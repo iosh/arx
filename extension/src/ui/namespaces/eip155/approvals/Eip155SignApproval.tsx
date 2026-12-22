@@ -1,6 +1,7 @@
 import { type Approval, parseEip155SignIntent } from "@arx/core/wallet";
 import { useTranslation } from "react-i18next";
-import { ApprovalHeader } from "../ApprovalHeader";
+
+import { ApprovalHeader } from "@/ui/components/ApprovalHeader";
 import { PermitApproval } from "./PermitApproval";
 import { SignInApproval } from "./SignInApproval";
 import { SignMessageApproval } from "./SignMessageApproval";

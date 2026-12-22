@@ -7,33 +7,39 @@ import {
 } from "@arx/core/wallet";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
+import { RawDataSheet } from "@/ui/components/RawDataSheet";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { formatShortHex } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { RawDataSheet } from "../RawDataSheet";
 
 type Eip155SignApprovalRecord = Extract<Approval, { type: "sign"; namespace: "eip155" }>;
 
 const formatTypedScalar = (
   value: string | number | boolean | null,
   solidityType: string,
-): { text: string; ltr: boolean } => {
-  if (typeof value !== "string") return { text: String(value), ltr: true };
+): { text: string; ltr: boolean; mono: boolean } => {
+  if (typeof value !== "string") return { text: String(value), ltr: true, mono: false };
 
   if (solidityType === "address") {
-    return { text: formatShortHex(formatDisplayAddress({ namespace: "eip155", address: value })), ltr: true };
+    return {
+      text: formatShortHex(formatDisplayAddress({ namespace: "eip155", address: value })),
+      ltr: true,
+      mono: true,
+    };
   }
 
   if (solidityType.startsWith("bytes") && value.length > 18) {
-    return { text: formatShortHex(value), ltr: true };
+    return { text: formatShortHex(value), ltr: true, mono: true };
   }
 
-  return { text: value, ltr: solidityType.startsWith("uint") || solidityType.startsWith("int") };
+  return { text: value, ltr: solidityType.startsWith("uint") || solidityType.startsWith("int"), mono: false };
 };
 
 const formatDomainMeta = (domain: Eip155TypedData["domain"]): string | null => {
@@ -108,7 +114,7 @@ function TypedDataField({
             ))}
           </div>
         ) : (
-          <p dir="ltr" className="mt-0.5 text-[13px] font-medium text-muted-foreground">
+          <p dir="ltr" className="mt-0.5 text-sm font-medium text-muted-foreground">
             []
           </p>
         )}
@@ -140,7 +146,9 @@ function TypedDataField({
       </span>
       <span
         dir={formatted.ltr ? "ltr" : undefined}
-        className="min-w-0 text-right text-[13px] font-medium text-foreground wrap-anywhere"
+        className={`min-w-0 text-right text-sm font-medium tabular-nums text-foreground wrap-anywhere ${
+          formatted.mono ? "font-mono text-xs" : ""
+        }`}
       >
         {formatted.text}
       </span>
@@ -180,10 +188,10 @@ export function TypedDataApproval({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <section className="flex shrink-0 flex-col rounded-2xl bg-card py-1 shadow-[0_1px_3px_var(--shadow)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+        <Card className="py-1">
           <div className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
-            <span dir="ltr" className="truncate text-[15px] font-semibold text-foreground">
+            <span dir="ltr" className="truncate text-base font-semibold text-foreground">
               {typedData.primaryType}
             </span>
             {domainMeta && (
@@ -198,7 +206,7 @@ export function TypedDataApproval({
               <TypedDataStruct types={typedData.types} typeName={typedData.primaryType} record={typedData.message} />
             </div>
           )}
-        </section>
+        </Card>
 
         <DetailCard>
           <DetailRow label={t("common:network")}>
@@ -215,7 +223,7 @@ export function TypedDataApproval({
           />
         </DetailCard>
 
-        <div className="px-1.5">
+        <div className="px-1">
           <button
             type="button"
             onClick={() => setRawOpen(true)}
@@ -226,7 +234,7 @@ export function TypedDataApproval({
         </div>
       </div>
 
-      <footer className="flex shrink-0 gap-2.5 px-3.5 pt-2 pb-3.5">
+      <footer className="flex shrink-0 gap-2.5 border-t border-border/60 px-4 py-3.5">
         <Button type="button" variant="secondary" onClick={onReject} disabled={busy} className="flex-1">
           {t("reject")}
         </Button>

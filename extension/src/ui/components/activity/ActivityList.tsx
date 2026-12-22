@@ -8,7 +8,9 @@ import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
 import { useInfiniteScroll } from "@/ui/hooks/useInfiniteScroll";
+import { EmptyState } from "@/ui/layout/EmptyState";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { Spinner } from "@/ui/primitives/spinner";
 import { formatShortDate, formatTime } from "@/ui/utils/date";
 import { formatShortHex } from "@/ui/utils/units";
@@ -64,26 +66,34 @@ export function ActivityList({
 
   if (query.isError && transactions.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-2xl bg-card px-4 py-8 text-center shadow-[0_1px_3px_var(--shadow)]">
-        <p className="text-sm text-muted-foreground">{t("loadActivityFailed")}</p>
-        <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
-          {t("retry", { ns: "common" })}
-        </Button>
-      </div>
+      <Card>
+        <EmptyState
+          title={t("loadActivityFailed")}
+          action={
+            <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
+              {t("retry", { ns: "common" })}
+            </Button>
+          }
+        />
+      </Card>
     );
   }
 
   if (transactions.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-4 py-8 text-center shadow-[0_1px_3px_var(--shadow)]">
-        <Clock aria-hidden="true" className="size-6 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{emptyMessage}</p>
-        {emptyAction && (
-          <Button type="button" variant="secondary" size="sm" onClick={emptyAction.onClick}>
-            {emptyAction.label}
-          </Button>
-        )}
-      </div>
+      <Card>
+        <EmptyState
+          icon={<Clock aria-hidden="true" className="size-5" />}
+          title={emptyMessage}
+          action={
+            emptyAction ? (
+              <Button type="button" variant="secondary" size="sm" onClick={emptyAction.onClick}>
+                {emptyAction.label}
+              </Button>
+            ) : undefined
+          }
+        />
+      </Card>
     );
   }
 
@@ -91,13 +101,11 @@ export function ActivityList({
   const groups = groupTransactions(transactions, t);
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
+    <Card className="overflow-hidden">
       {groups.map((group) => (
-        <div key={group.key} className="border-b border-border last:border-b-0">
-          <h3 className="border-b border-border px-3.5 py-2 text-xs font-medium text-muted-foreground">
-            {group.label}
-          </h3>
-          <ul className="divide-y divide-border">
+        <div key={group.key} className="border-t border-border/60 first:border-t-0">
+          <h3 className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h3>
+          <ul className="pb-1">
             {group.items.map((tx) => (
               <ActivityRow
                 key={tx.transactionId}
@@ -114,18 +122,18 @@ export function ActivityList({
       ))}
 
       {query.isFetchingNextPage && (
-        <div className="flex items-center justify-center border-t border-border py-3">
+        <div className="flex items-center justify-center border-t border-border/60 py-3">
           <Spinner aria-hidden="true" className="size-4 text-muted-foreground" />
         </div>
       )}
 
       {query.isFetchNextPageError && (
-        <div className="flex items-center justify-between gap-2 border-t border-border px-3.5 py-2.5 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground">
           <span>{t("loadMoreActivityFailed")}</span>
           <button
             type="button"
             onClick={() => void query.fetchNextPage()}
-            className="shrink-0 font-medium text-brand hover:underline"
+            className="shrink-0 cursor-pointer font-medium text-brand hover:underline"
           >
             {t("retry", { ns: "common" })}
           </button>
@@ -133,7 +141,7 @@ export function ActivityList({
       )}
 
       <div ref={loadMoreRef} aria-hidden="true" className="h-px" />
-    </div>
+    </Card>
   );
 }
 
@@ -167,7 +175,7 @@ function ActivityRow({
       <Link
         to="/wallet/activity/$transactionId"
         params={{ transactionId: tx.transactionId }}
-        className="flex min-h-14 items-center gap-3 px-3.5 py-2.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex min-h-14 items-center gap-3 px-4 py-2 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span
           aria-hidden="true"
@@ -185,12 +193,12 @@ function ActivityRow({
 
         <span className="flex shrink-0 flex-col items-end text-right">
           {amountText && (
-            <span dir="ltr" className="text-sm font-medium text-foreground">
+            <span dir="ltr" className="text-sm font-semibold tabular-nums text-foreground">
               {amountText}
             </span>
           )}
           <span
-            className={`text-xs ${
+            className={`text-xs tabular-nums ${
               isFailed
                 ? "font-medium text-destructive"
                 : tx.state.status === "pending"

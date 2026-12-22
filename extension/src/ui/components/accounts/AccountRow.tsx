@@ -28,10 +28,8 @@ export function AccountRow({
       <div className="inline-flex items-center gap-2 text-left">
         <AccountIdenticon seed={group?.accountGroupId ?? account.canonicalAddress} size={24} />
         <div className="min-w-0">
-          {accountName && (
-            <p className="truncate text-[13px] leading-tight font-semibold text-foreground">{accountName}</p>
-          )}
-          <p dir="ltr" className="text-xs leading-tight font-medium text-muted-foreground">
+          {accountName && <p className="truncate text-sm leading-tight font-semibold text-foreground">{accountName}</p>}
+          <p dir="ltr" className="font-mono text-xs leading-tight font-medium text-muted-foreground">
             {shortAddress(account.displayAddress)}
           </p>
         </div>

@@ -7,7 +7,6 @@ export const networks = {
   filterNetworks: "Filter networks",
   filteredNetwork: "{{network}} only",
   searchNetworks: "Search networks",
-  clearNetworkSearch: "Clear network search",
   noMatchingNetworks: "No matching networks",
   networkListUnavailable: "Could not read the latest network list.",
   rpcNodes: "RPC nodes",

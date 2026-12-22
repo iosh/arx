@@ -9,7 +9,6 @@ export const networks = {
   filterNetworks: "筛选网络",
   filteredNetwork: "仅{{network}}",
   searchNetworks: "搜索网络",
-  clearNetworkSearch: "清空网络搜索",
   noMatchingNetworks: "没有匹配的网络",
   networkListUnavailable: "无法读取最新网络列表。",
   rpcNodes: "RPC 节点",

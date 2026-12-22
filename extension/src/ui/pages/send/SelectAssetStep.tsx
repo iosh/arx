@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import { AssetRowContent } from "@/ui/components/assets/AssetRowContent";
 import { NetworkFilter } from "@/ui/components/networks/NetworkFilter";
+import { EmptyState } from "@/ui/layout/EmptyState";
+import { ListCard } from "@/ui/layout/ListCard";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { PageLayout } from "@/ui/layout/PageLayout";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { useAccountAssets } from "@/ui/wallet/assets/useAccountAssets";
 
@@ -41,47 +44,48 @@ export function SelectAssetStep({
     : allRows;
 
   return (
-    <>
-      <title>{`${t("selectAsset")} · ARX`}</title>
-      <PageHeader title={t("selectAsset")} subtitle={subtitle} />
+    <PageLayout
+      title={t("selectAsset")}
+      header={<PageHeader title={t("selectAsset")} subtitle={subtitle} />}
+      contentClassName="overflow-hidden"
+    >
+      <InputGroup className="h-11 shrink-0">
+        <InputGroupAddon align="inline-start" className="pl-3">
+          <Search aria-hidden="true" className="size-4" />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("searchAssets")}
+          aria-label={t("searchAssets")}
+        />
+        <InputGroupAddon align="inline-end" className="pr-1.5 [&_button]:bg-secondary">
+          <NetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
+        </InputGroupAddon>
+      </InputGroup>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pb-3.5">
-        <InputGroup className="h-auto shrink-0 rounded-2xl border-border bg-card py-1 shadow-[0_1px_2px_var(--shadow)]">
-          <InputGroupAddon align="inline-start">
-            <Search aria-hidden="true" className="size-4" />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t("searchAssets")}
-            aria-label={t("searchAssets")}
-          />
-          <InputGroupAddon align="inline-end" className="pr-1.5 [&_button]:bg-secondary">
-            <NetworkFilter networks={networks} selectedNetwork={selectedNetwork} onSelect={setChainRef} />
-          </InputGroupAddon>
-        </InputGroup>
-
-        <section aria-label={t("selectAsset")} className="flex min-h-0 flex-1 flex-col">
-          {rows.length > 0 ? (
-            <ul className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_3px_var(--shadow)]">
+      <section aria-label={t("selectAsset")} className="flex min-h-0 flex-1 flex-col">
+        {rows.length > 0 ? (
+          <ListCard className="flex min-h-0 flex-col">
+            <ul className="min-h-0 overflow-y-auto">
               {rows.map((row) => (
-                <li key={row.assetId} className="border-b border-border last:border-b-0">
+                <li key={row.assetId}>
                   <button
                     type="button"
                     onClick={() => onSelectAsset(row.assetId)}
-                    className="grid min-h-14 w-full grid-cols-[2rem_minmax(5rem,1fr)_minmax(0,max-content)] items-center gap-3 px-3.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="grid min-h-14 w-full cursor-pointer grid-cols-[2rem_minmax(5rem,1fr)_minmax(0,max-content)] items-center gap-3 px-4 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <AssetRowContent row={row} />
                   </button>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t("noMatchingAssets")}</p>
-          )}
-        </section>
-      </div>
-    </>
+          </ListCard>
+        ) : (
+          <EmptyState title={t("noMatchingAssets")} />
+        )}
+      </section>
+    </PageLayout>
   );
 }

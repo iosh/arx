@@ -17,7 +17,7 @@ export function EvmNamespaceIcon({ compact = false }: { compact?: boolean }) {
 
 const addressGroupOffsets = Array.from({ length: 10 }, (_, index) => 2 + index * 4);
 
-function EvmGroupedAddress({ address }: { address: string }) {
+export function EvmGroupedAddress({ address }: { address: string }) {
   return (
     <p>
       <span className="sr-only">{address}</span>

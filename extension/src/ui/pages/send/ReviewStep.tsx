@@ -14,10 +14,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { TransactionConfirmBody } from "@/ui/components/transactions/TransactionConfirmBody";
-import { TotalCostRow, TransferSummaryCard } from "@/ui/components/transactions/TransferSummaryCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { TransactionConfirmBody } from "@/ui/namespaces/eip155/transactions/TransactionConfirmBody";
+import { TotalCostRow, TransferSummaryCard } from "@/ui/namespaces/eip155/transactions/TransferSummaryCard";
 import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits } from "@/ui/utils/units";
 import type { ResolvedAsset } from "@/ui/wallet/assets/findAsset";

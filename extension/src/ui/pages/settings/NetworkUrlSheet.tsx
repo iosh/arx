@@ -7,6 +7,8 @@ import { isWalletApiError } from "@arx/wallet-api/client";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { NetworkFormInput } from "@/ui/components/networks/NetworkFormInput";
+import { getNetworkRpcError } from "@/ui/components/networks/networkRpcError";
 import { Callout } from "@/ui/layout/Callout";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
@@ -14,8 +16,6 @@ import { Sheet, SheetContent } from "@/ui/primitives/sheet";
 import { isHttpUrl } from "@/ui/utils/url";
 import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { NetworkFormInput } from "./NetworkFormInput";
-import { getNetworkRpcError } from "./networkRpcError";
 
 export type NetworkUrlTarget = Readonly<{ index: number; url: string }>;
 

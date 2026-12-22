@@ -2,8 +2,8 @@ import type { Eip155FeeQuote } from "@arx/core/wallet";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { formatFeeLevelLabel } from "@/ui/components/fees/formatFeeLevelLabel";
 import { formatBaseUnits } from "@/ui/utils/units";
+import { formatFeeLevelLabel } from "./formatFeeLevelLabel";
 
 export function NetworkFeeRow({
   feeQuote,
@@ -43,7 +43,7 @@ export function NetworkFeeRow({
           <span className="min-w-0 text-right">
             {selected ? (
               <>
-                <span dir="ltr" className="block font-semibold wrap-anywhere">
+                <span dir="ltr" className="block font-semibold tabular-nums wrap-anywhere">
                   {formatBaseUnits(selected.estimatedFee, feeDecimals)} {feeSymbol}
                 </span>
                 {levelLabel && <span className="block text-xs text-muted-foreground">{levelLabel}</span>}

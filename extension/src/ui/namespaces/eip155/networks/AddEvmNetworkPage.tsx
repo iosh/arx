@@ -3,6 +3,7 @@ import { Plus, RefreshCw, X } from "lucide-react";
 import { useId } from "react";
 import { Controller, useFieldArray } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { NetworkFormInput } from "@/ui/components/networks/NetworkFormInput";
 import { PageHeader } from "@/ui/layout/PageHeader";
 import { PageLayout } from "@/ui/layout/PageLayout";
 import { Button } from "@/ui/primitives/button";
@@ -11,7 +12,6 @@ import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { Spinner } from "@/ui/primitives/spinner";
 import { isHttpUrl } from "@/ui/utils/url";
-import { NetworkFormInput } from "./NetworkFormInput";
 import { useAddEvmNetworkForm } from "./useAddEvmNetworkForm";
 
 export function AddEvmNetworkPage() {

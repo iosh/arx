@@ -2,9 +2,12 @@ import type { Eip155TransactionIntent, Eip155TransactionQuote, Network, Token } 
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 
-import { ContractInteractionCard, InteractingContractRow } from "@/ui/components/transactions/ContractInteractionCard";
-import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/components/transactions/TokenApprovalCard";
-import { TotalCostRow, TransferSummaryCard } from "@/ui/components/transactions/TransferSummaryCard";
+import {
+  ContractInteractionCard,
+  InteractingContractRow,
+} from "@/ui/namespaces/eip155/transactions/ContractInteractionCard";
+import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/namespaces/eip155/transactions/TokenApprovalCard";
+import { TotalCostRow, TransferSummaryCard } from "@/ui/namespaces/eip155/transactions/TransferSummaryCard";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 
 import { getSpenderAlert, type SpenderAlert, type SpenderStatus } from "./spenderApproval";

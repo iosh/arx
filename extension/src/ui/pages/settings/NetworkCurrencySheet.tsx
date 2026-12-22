@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { NetworkFormInput } from "@/ui/components/networks/NetworkFormInput";
 import { Callout } from "@/ui/layout/Callout";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
@@ -11,7 +12,6 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { refreshNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { NetworkFormInput } from "./NetworkFormInput";
 
 export function NetworkCurrencySheet({
   open,

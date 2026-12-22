@@ -12,13 +12,13 @@ import { type FormEvent, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { type Eip155NetworkMetadata, getEip155NetworkMetadata } from "@/ui/namespaces/eip155/networkMetadata";
+import { getNetworkRpcError } from "@/ui/components/networks/networkRpcError";
 import { isHttpUrl } from "@/ui/utils/url";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { getNetworkRpcError } from "./networkRpcError";
+import { type Eip155NetworkMetadata, getEip155NetworkMetadata } from "../networkMetadata";
 
 type EvmNetworkFormFields = {
   nodes: [{ url: string }, ...{ url: string }[]];

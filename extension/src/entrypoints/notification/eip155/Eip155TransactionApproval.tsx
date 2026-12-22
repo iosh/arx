@@ -12,8 +12,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
-import { TransactionConfirmBody } from "@/ui/components/transactions/TransactionConfirmBody";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { TransactionConfirmBody } from "@/ui/namespaces/eip155/transactions/TransactionConfirmBody";
 import { Button } from "@/ui/primitives/button";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";
 import { tokenBalanceQueryOptions, useResolvedToken } from "@/ui/wallet/assets/tokenQueries";

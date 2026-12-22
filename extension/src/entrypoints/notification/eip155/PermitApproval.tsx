@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
-import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/components/transactions/TokenApprovalCard";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
 import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { AllowanceSummaryRow, TokenApprovalCard } from "@/ui/namespaces/eip155/transactions/TokenApprovalCard";
 import { Button } from "@/ui/primitives/button";
 import { formatShortDate, formatShortDateTime, getRemainingDays } from "@/ui/utils/date";
 import { formatBaseUnits, formatShortHex } from "@/ui/utils/units";

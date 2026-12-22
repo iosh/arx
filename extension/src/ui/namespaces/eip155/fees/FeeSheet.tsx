@@ -96,12 +96,12 @@ function FeeOptionsView({
             key={option.level}
             type="button"
             onClick={() => onSelectLevel(option.level)}
-            className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
               selectedLevel === option.level ? "border-brand bg-brand-subtle" : "border-border bg-card hover:bg-accent"
             }`}
           >
             <span className="text-sm font-semibold">{formatFeeLevelLabel(option.level, t)}</span>
-            <span dir="ltr" className="text-sm font-semibold">
+            <span dir="ltr" className="text-sm font-semibold tabular-nums">
               {formatBaseUnits(option.estimatedFee, decimals)} {symbol}
             </span>
           </button>
@@ -111,7 +111,7 @@ function FeeOptionsView({
       <button
         type="button"
         onClick={onOpenAdvanced}
-        className="flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span>{t("advancedFeeSettings")}</span>
         <ChevronRight aria-hidden="true" className="size-4" />

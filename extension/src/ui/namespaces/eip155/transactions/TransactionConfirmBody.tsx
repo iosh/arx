@@ -11,10 +11,10 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountRow } from "@/ui/components/accounts/AccountRow";
-import { FeeSheet } from "@/ui/components/fees/FeeSheet";
-import { NetworkFeeRow } from "@/ui/components/fees/NetworkFeeRow";
 import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { FeeSheet } from "../fees/FeeSheet";
+import { NetworkFeeRow } from "../fees/NetworkFeeRow";
 
 export function TransactionConfirmBody({
   namespace,
@@ -58,7 +58,7 @@ export function TransactionConfirmBody({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
         {topNotice}
 
         {summaryCard}

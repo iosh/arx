@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { DetailRow } from "@/ui/layout/DetailCard";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Card } from "@/ui/primitives/card";
 import { formatBaseUnits } from "@/ui/utils/units";
 
 export function TransferSummaryCard({
@@ -20,14 +21,11 @@ export function TransferSummaryCard({
   const { GroupedAddress } = getNamespaceUi(namespace);
 
   return (
-    <section
-      aria-label={t("send")}
-      className="flex shrink-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_1px_3px_var(--shadow)]"
-    >
+    <Card aria-label={t("send")} className="gap-3 p-4">
       <div className="flex flex-col gap-1">
         <p className="text-xs font-medium text-muted-foreground">{t("send")}</p>
         {amountText !== null ? (
-          <p dir="ltr" className="text-3xl leading-10 font-semibold text-foreground wrap-anywhere">
+          <p dir="ltr" className="text-3xl leading-10 font-semibold tabular-nums text-foreground wrap-anywhere">
             {amountText}
           </p>
         ) : loading ? (
@@ -43,7 +41,7 @@ export function TransferSummaryCard({
           <GroupedAddress address={displayRecipient} />
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -67,11 +65,11 @@ export function TotalCostRow({
   return (
     <DetailRow label={t("totalCost")} align="start">
       {nativeTotalAmount !== undefined ? (
-        <span dir="ltr" className="font-semibold wrap-anywhere">
+        <span dir="ltr" className="font-semibold tabular-nums wrap-anywhere">
           {formatBaseUnits(nativeTotalAmount, feeDecimals)} {feeSymbol}
         </span>
       ) : (
-        <span dir="ltr" className="block wrap-anywhere">
+        <span dir="ltr" className="block tabular-nums wrap-anywhere">
           <span className="block font-semibold">{assetAmountText}</span>
           <span className="block text-xs font-normal text-muted-foreground">
             + {formatBaseUnits(feeEstimated, feeDecimals)} {feeSymbol}

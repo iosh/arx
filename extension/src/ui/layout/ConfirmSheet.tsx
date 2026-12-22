@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { Callout } from "@/ui/layout/Callout";
 import { Button } from "@/ui/primitives/button";
@@ -18,6 +19,7 @@ export type ConfirmSheetProps = Readonly<{
   confirmVariant?: "default" | "destructive";
   confirmDisabled?: boolean;
   pending?: boolean;
+  contentClassName?: string;
   onConfirm: () => void;
   onCloseAutoFocus?: ComponentProps<typeof SheetContent>["onCloseAutoFocus"];
 }>;
@@ -27,6 +29,7 @@ export function ConfirmSheet({
   onOpenChange,
   description,
   pending = false,
+  contentClassName,
   onCloseAutoFocus,
   ...bodyProps
 }: ConfirmSheetProps) {
@@ -38,7 +41,7 @@ export function ConfirmSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
-        className="gap-4"
+        className={cn("gap-4", contentClassName)}
         aria-busy={pending || undefined}
         {...(description ? {} : { "aria-describedby": undefined })}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -67,7 +70,7 @@ function ConfirmSheetBody({
   pending,
   onCancel,
   onConfirm,
-}: Omit<ConfirmSheetProps, "open" | "onOpenChange" | "onCloseAutoFocus"> &
+}: Omit<ConfirmSheetProps, "open" | "onOpenChange" | "contentClassName" | "onCloseAutoFocus"> &
   Readonly<{ pending: boolean; onCancel: () => void }>) {
   const checkboxId = useId();
   const [checked, setChecked] = useState(false);

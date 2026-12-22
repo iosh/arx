@@ -168,6 +168,7 @@ function MnemonicAccountMoveSheet({
       })}
       className="inset-x-auto top-1/2 bottom-auto left-1/2 w-[calc(100%-3rem)] max-w-onboarding -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 sm:p-8"
       isPending={move.isPending}
+      error={move.error}
       onCancel={move.cancel}
       onConfirm={move.confirm}
       returnFocusRef={returnFocusRef}

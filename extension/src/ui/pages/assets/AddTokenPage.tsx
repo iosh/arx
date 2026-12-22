@@ -1,21 +1,30 @@
 import {
-  ChainJsonRpcResponseError,
-  ChainJsonRpcUnavailableError,
+  type ChainRef,
+  chainIdFromChainRef,
   Eip155TokenMetadataUnavailableError,
   NetworkNotFoundError,
   parseAddress,
+  type Token,
   TokenAlreadyAddedError,
   type TokenInput,
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
+import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { PageLayout } from "@/ui/layout/PageLayout";
+import { SelectSheet, type SelectSheetOption } from "@/ui/layout/SelectSheet";
+import { Badge } from "@/ui/primitives/badge";
 import { Button } from "@/ui/primitives/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
+import { Card } from "@/ui/primitives/card";
+import { Field, FieldLabel } from "@/ui/primitives/field";
 import { Input } from "@/ui/primitives/input";
 import { Spinner } from "@/ui/primitives/spinner";
 import { refreshTokens, tokenPreviewQueryOptions, useTokens } from "@/ui/wallet/assets/tokenQueries";
@@ -23,15 +32,10 @@ import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 import { useWalletError } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
+import { getAddTokenAddressFeedback, getAddTokenNetworkError } from "./addTokenState";
 
-import { NetworkSelector } from "./NetworkSelector";
-
-type AddressFeedback =
-  | { kind: "error"; message: string; canRetry: false }
-  | { kind: "info"; message: string; canRetry: boolean };
-
-export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) {
-  const { t } = useTranslation(["assets", "networks"]);
+export function AddTokenPage({ initialChainRef }: Readonly<{ initialChainRef?: string }>) {
+  const { t } = useTranslation(["assets", "networks", "common"]);
   const { client: wallet } = useWallet();
   const networkQuery = useNetworks();
   const networks = networkQuery.data ?? [];
@@ -42,8 +46,10 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
   const navigate = useNavigate();
   const router = useRouter();
   const id = useId();
+  const formId = `${id}-form`;
 
   const [chainRef, setChainRef] = useState(initialChainRef ?? "");
+  const [networkSheetOpen, setNetworkSheetOpen] = useState(false);
   const [addressInput, setAddressInput] = useState("");
   const [addressTouched, setAddressTouched] = useState(false);
   const [networkRemoved, setNetworkRemoved] = useState(false);
@@ -81,39 +87,23 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
     }
   }, [chainRef, networkQuery.isSuccess, network, pending]);
 
-  const networkUnavailable = networkRemoved || isWalletApiError(preview.error, NetworkNotFoundError);
-  const networkError = networkUnavailable
-    ? t("tokenNetworkRemoved")
-    : networkRequired && !network
-      ? t("tokenNetworkRequired")
-      : undefined;
+  const { unavailable: networkUnavailable, message: networkError } = getAddTokenNetworkError(
+    { network, networkRemoved, networkRequired, previewError: preview.error },
+    t,
+  );
+  const addressFeedback = getAddTokenAddressFeedback(
+    {
+      validAddress,
+      addressTouched,
+      existing,
+      networkUnavailable,
+      previewIsError: preview.isError,
+      previewError: preview.error,
+      savingError: saving.error,
+    },
+    t,
+  );
 
-  function getAddressFeedback(): AddressFeedback | null {
-    if (!validAddress) {
-      return addressTouched ? { kind: "error", message: t("tokenAddressInvalid"), canRetry: false } : null;
-    }
-
-    if (existing !== undefined || isWalletApiError(saving.error, TokenAlreadyAddedError)) {
-      return { kind: "error", message: t("tokenAlreadyAdded"), canRetry: false };
-    }
-
-    if (
-      isWalletApiError(preview.error, Eip155TokenMetadataUnavailableError) ||
-      isWalletApiError(saving.error, Eip155TokenMetadataUnavailableError)
-    ) {
-      return { kind: "error", message: t("tokenMetadataUnavailable"), canRetry: false };
-    }
-
-    if (networkUnavailable || !preview.isError) return null;
-
-    const canRetry =
-      isWalletApiError(preview.error, ChainJsonRpcUnavailableError) ||
-      isWalletApiError(preview.error, ChainJsonRpcResponseError);
-
-    return { kind: "info", message: t("tokenReadUnavailable"), canRetry };
-  }
-
-  const addressFeedback = getAddressFeedback();
   const token = existing ?? preview.data;
   const canAdd =
     !pending &&
@@ -124,6 +114,25 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
     existing === undefined &&
     addressFeedback?.kind !== "error" &&
     !networkUnavailable;
+
+  const networkOptions: SelectSheetOption<ChainRef>[] = networks.map((item) => ({
+    value: item.chainRef,
+    label: item.name,
+    leading: <NetworkAvatar name={item.name} />,
+    badge: item.isTestnet ? <Badge>{t("common:testnet")}</Badge> : undefined,
+    trailing: (
+      <span className="text-xs text-muted-foreground tabular-nums">{String(chainIdFromChainRef(item.chainRef))}</span>
+    ),
+    keywords: `${getNetworkLabel(item)} ${chainIdFromChainRef(item.chainRef)}`,
+  }));
+
+  function handleSelectNetwork(nextChainRef: ChainRef) {
+    setChainRef(nextChainRef);
+    setNetworkRemoved(false);
+    setNetworkRequired(false);
+    saving.reset();
+    setNetworkSheetOpen(false);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -148,118 +157,119 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
             void refreshTokens(queryClient);
             return;
           }
-
           if (isWalletApiError(error, Eip155TokenMetadataUnavailableError)) return;
-
           if (isWalletApiError(error, NetworkNotFoundError)) {
             setChainRef("");
             setNetworkRemoved(true);
             return;
           }
-
           reportError(error);
         },
       },
     );
   }
 
-  return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("addToken")} · ARX`}</title>
-      <PageHeader
-        title={t("addToken")}
-        onBack={() => {
-          if (router.history.canGoBack()) router.history.back();
-          else void navigate({ to: "/wallet", replace: true });
-        }}
-      />
+  const triggerLabel = network ? getNetworkLabel(network) : t("selectTokenNetwork");
 
+  return (
+    <PageLayout
+      title={t("addToken")}
+      header={
+        <PageHeader
+          title={t("addToken")}
+          onBack={() => {
+            if (router.history.canGoBack()) router.history.back();
+            else void navigate({ to: "/wallet", replace: true });
+          }}
+        />
+      }
+      footer={
+        <Button type="submit" form={formId} className="w-full" disabled={!canAdd} loading={pending}>
+          {t("addToken")}
+        </Button>
+      }
+    >
       <form
+        id={formId}
         noValidate
         autoComplete="off"
         aria-busy={pending}
-        className="flex min-h-0 flex-1 flex-col"
+        className="flex flex-col gap-4"
         onSubmit={handleSubmit}
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor={`${id}-network`} className="px-1 text-xs font-normal text-muted-foreground">
-              {t("networks:networks")}
-            </FieldLabel>
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor={`${id}-network`} className="px-1 text-xs font-normal text-muted-foreground">
+            {t("networks:networks")}
+          </FieldLabel>
 
-            <NetworkSelector
-              id={`${id}-network`}
-              networks={networks}
-              selected={network}
-              disabled={pending}
-              invalid={Boolean(networkError)}
-              describedBy={networkError ? `${id}-network-error` : undefined}
-              onSelect={(value) => {
-                setChainRef(value);
-                setNetworkRemoved(false);
-                setNetworkRequired(false);
+          <button
+            id={`${id}-network`}
+            type="button"
+            disabled={pending}
+            aria-invalid={Boolean(networkError)}
+            aria-describedby={networkError ? `${id}-network-error` : undefined}
+            title={network ? triggerLabel : undefined}
+            onClick={() => setNetworkSheetOpen(true)}
+            className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-left text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40"
+          >
+            {network && <NetworkAvatar name={network.name} />}
+            <span className={`min-w-0 flex-1 truncate ${network ? "text-foreground" : "text-muted-foreground"}`}>
+              {triggerLabel}
+            </span>
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+
+          {networkError && (
+            <InlineStatus id={`${id}-network-error`} tone="destructive" className="px-1">
+              {networkError}
+            </InlineStatus>
+          )}
+        </Field>
+
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor={`${id}-address`} className="px-1 text-xs font-normal text-muted-foreground">
+            {t("tokenContractAddress")}
+          </FieldLabel>
+
+          <div className="relative">
+            <Input
+              id={`${id}-address`}
+              value={addressInput}
+              onChange={(event) => {
+                setAddressInput(event.currentTarget.value);
                 saving.reset();
               }}
+              onBlur={() => setAddressTouched(true)}
+              dir="ltr"
+              className={`font-mono text-sm ${preview.isFetching ? "pr-10" : ""}`}
+              readOnly={pending}
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-invalid={addressFeedback?.kind === "error"}
+              aria-describedby={addressFeedback ? `${id}-address-help` : undefined}
             />
 
-            {networkError && (
-              <FieldDescription
-                id={`${id}-network-error`}
-                aria-live="polite"
-                className="px-1 text-destructive-foreground"
-              >
-                {networkError}
-              </FieldDescription>
-            )}
-          </Field>
-
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor={`${id}-address`} className="px-1 text-xs font-normal text-muted-foreground">
-              {t("tokenContractAddress")}
-            </FieldLabel>
-
-            <div className="relative">
-              <Input
-                id={`${id}-address`}
-                value={addressInput}
-                onChange={(event) => {
-                  setAddressInput(event.currentTarget.value);
-                  saving.reset();
-                }}
-                onBlur={() => setAddressTouched(true)}
-                dir="ltr"
-                className={`bg-card font-mono text-sm ${preview.isFetching ? "pr-10" : ""}`}
-                readOnly={pending}
-                spellCheck={false}
-                autoCapitalize="none"
-                autoCorrect="off"
-                aria-invalid={addressFeedback?.kind === "error"}
-                aria-describedby={addressFeedback ? `${id}-address-help` : undefined}
+            {preview.isFetching && (
+              <Spinner
+                aria-label={t("readingTokenMetadata")}
+                className="absolute top-4 right-3 size-4 text-muted-foreground"
               />
+            )}
+          </div>
 
-              {preview.isFetching && (
-                <Spinner
-                  aria-label={t("readingTokenMetadata")}
-                  className="absolute top-4 right-3 size-4 text-muted-foreground"
-                />
-              )}
-            </div>
-
-            {addressFeedback && (
-              <div className="flex items-center gap-2 px-1">
-                <FieldDescription
-                  id={`${id}-address-help`}
-                  aria-live="polite"
-                  className={`min-w-0 flex-1 ${addressFeedback.kind === "error" ? "text-destructive-foreground" : ""}`}
-                >
-                  {addressFeedback.message}
-                </FieldDescription>
-
-                {addressFeedback.canRetry && (
+          {addressFeedback && (
+            <InlineStatus
+              id={`${id}-address-help`}
+              tone={addressFeedback.kind === "error" ? "destructive" : "warning"}
+              className="px-1"
+              action={
+                addressFeedback.canRetry && (
                   <Button
                     type="button"
-                    variant="ghost"
-                    className="h-8 px-2 text-foreground"
+                    variant="link"
+                    size="xs"
+                    className="h-auto px-0 text-xs text-foreground"
                     disabled={pending || preview.isFetching}
                     onClick={() => {
                       saving.reset();
@@ -268,51 +278,63 @@ export function AddTokenPage({ initialChainRef }: { initialChainRef?: string }) 
                   >
                     {t("retryTokenRead")}
                   </Button>
-                )}
-              </div>
-            )}
-          </Field>
-
-          {token && network && validAddress && (
-            <section
-              aria-label={t("tokenMetadata")}
-              className="shrink-0 rounded-2xl bg-card px-4 py-4 text-card-foreground"
+                )
+              }
             >
-              <h2 className="text-base font-semibold wrap-anywhere">{token.name.trim() || token.symbol}</h2>
-              <dl className="mt-3.5 grid grid-cols-2 gap-4">
-                <div>
-                  <dt className="text-xs text-muted-foreground">{t("tokenSymbol")}</dt>
-                  <dd dir="ltr" className="mt-1 text-sm font-semibold wrap-anywhere">
-                    {token.symbol}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">{t("networks:currencyDecimals")}</dt>
-                  <dd className="mt-1 text-sm font-semibold">{token.decimals}</dd>
-                </div>
-              </dl>
-            </section>
+              {addressFeedback.message}
+            </InlineStatus>
           )}
+        </Field>
 
-          {catalog.isError && (
-            <p role="status" className="px-1 text-xs text-muted-foreground">
-              {t("tokenCatalogUnavailable")}
-            </p>
-          )}
+        {token && network && validAddress && <TokenPreviewCard token={token} />}
 
-          {networkQuery.isError && (
-            <p role="status" className="px-1 text-xs text-muted-foreground">
-              {t("networks:networkListUnavailable")}
-            </p>
-          )}
-        </div>
+        {catalog.isError && (
+          <InlineStatus tone="warning" className="px-1">
+            {t("tokenCatalogUnavailable")}
+          </InlineStatus>
+        )}
 
-        <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
-          <Button type="submit" className="w-full" disabled={!canAdd} loading={pending}>
-            {t("addToken")}
-          </Button>
-        </footer>
+        {networkQuery.isError && (
+          <InlineStatus tone="warning" className="px-1">
+            {t("networks:networkListUnavailable")}
+          </InlineStatus>
+        )}
       </form>
-    </main>
+
+      <SelectSheet
+        open={networkSheetOpen}
+        onOpenChange={setNetworkSheetOpen}
+        title={t("selectTokenNetwork")}
+        options={networkOptions}
+        value={network?.chainRef}
+        onSelect={handleSelectNetwork}
+        searchable={networks.length > 5}
+        searchPlaceholder={t("networks:searchNetworks")}
+        emptyMessage={t("networks:noMatchingNetworks")}
+        disabled={pending}
+      />
+    </PageLayout>
+  );
+}
+
+function TokenPreviewCard({ token }: Readonly<{ token: Pick<Token, "name" | "symbol" | "decimals"> }>) {
+  const { t } = useTranslation(["assets", "networks"]);
+
+  return (
+    <Card aria-label={t("tokenMetadata")} className="gap-3.5 p-4">
+      <h2 className="text-base font-semibold wrap-anywhere">{token.name.trim() || token.symbol}</h2>
+      <dl className="grid grid-cols-2 gap-4">
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("tokenSymbol")}</dt>
+          <dd dir="ltr" className="mt-1 text-sm font-semibold wrap-anywhere">
+            {token.symbol}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("networks:currencyDecimals")}</dt>
+          <dd className="mt-1 text-sm font-semibold tabular-nums">{token.decimals}</dd>
+        </div>
+      </dl>
+    </Card>
   );
 }

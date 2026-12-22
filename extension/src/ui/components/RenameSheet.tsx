@@ -1,57 +1,63 @@
-import { ChevronRight, CircleX, X } from "lucide-react";
+import { CircleX } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { Callout } from "@/ui/layout/Callout";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/ui/primitives/sheet";
-import { Toaster } from "@/ui/primitives/sonner";
+import { Sheet, SheetContent, SheetDescription } from "@/ui/primitives/sheet";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export function RenameSheet({
+  open,
+  onOpenChange,
   label,
   name,
-  disabled = false,
   onRename,
-}: {
+}: Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   label: string;
-  name?: string;
-  disabled?: boolean;
+  name: string | undefined;
   onRename: (name: string) => Promise<void>;
-}) {
-  const [open, setOpen] = useState(false);
-  const toasterId = useId();
-  const saving = useWalletMutation({ mutationFn: onRename, toasterId, gcTime: 0 });
+}>) {
+  const formatError = useWalletErrorMessage();
+  const [error, setError] = useState<string | null>(null);
+  const saving = useWalletMutation({ mutationFn: onRename, gcTime: 0 });
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (saving.isPending) return;
+    setError(null);
+    onOpenChange(nextOpen);
+  }
+
+  function handleSave(nextName: string) {
+    setError(null);
+    saving.mutate(nextName, {
+      onSuccess: () => {
+        setError(null);
+        onOpenChange(false);
+      },
+      onError: (cause) => {
+        const message = formatError(cause);
+        if (message) setError(message);
+      },
+    });
+  }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (saving.isPending) return;
-        if (nextOpen) toast.dismiss();
-        setOpen(nextOpen);
-      }}
-    >
-      <SheetTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled || saving.isPending}
-          className="flex h-12 w-full items-center gap-2 px-4 text-sm outline-none enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <span className="shrink-0 font-medium">{label}</span>
-          <span className="ml-auto truncate text-muted-foreground">{name}</span>
-          <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-placeholder" />
-        </button>
-      </SheetTrigger>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       {open && name !== undefined && (
         <RenameForm
           label={label}
           name={name}
           pending={saving.isPending}
-          toasterId={toasterId}
-          onClose={() => setOpen(false)}
-          onSave={(nextName) => saving.mutate(nextName, { onSuccess: () => setOpen(false) })}
+          error={error}
+          onClearError={() => setError(null)}
+          onClose={() => handleOpenChange(false)}
+          onSave={handleSave}
         />
       )}
     </Sheet>
@@ -62,17 +68,19 @@ function RenameForm({
   label,
   name,
   pending,
-  toasterId,
+  error,
+  onClearError,
   onSave,
   onClose,
-}: {
+}: Readonly<{
   label: string;
   name: string;
   pending: boolean;
-  toasterId: string;
-  onSave(name: string): void;
-  onClose(): void;
-}) {
+  error: string | null;
+  onClearError: () => void;
+  onSave: (name: string) => void;
+  onClose: () => void;
+}>) {
   const { t } = useTranslation("common");
   const errorId = useId();
   const {
@@ -94,30 +102,22 @@ function RenameForm({
 
   return (
     <SheetContent
+      className="gap-4"
+      aria-busy={pending || undefined}
       onOpenAutoFocus={(event) => {
         event.preventDefault();
         setFocus("name", { shouldSelect: true });
       }}
     >
-      <div className="flex h-11 shrink-0 items-center justify-between pr-0.5 pl-1">
-        <SheetTitle>{label}</SheetTitle>
-        <SheetClose asChild>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            className="size-7.5 rounded-full text-muted-foreground"
-            aria-label={t("closeRename")}
-            disabled={pending}
-          >
-            <X aria-hidden="true" className="size-4" />
-          </Button>
-        </SheetClose>
-      </div>
-      <form onSubmit={handleSubmit(submit)} aria-busy={pending} className="flex flex-col gap-3">
-        <InputGroup className="h-11 bg-card">
+      <SheetHeader title={label} closeDisabled={pending} />
+
+      <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-3">
+        <InputGroup className="h-11">
           <InputGroupInput
-            {...register("name", { validate: (value) => value.trim().length > 0 })}
+            {...register("name", {
+              validate: (value) => value.trim().length > 0,
+              onChange: onClearError,
+            })}
             aria-label={label}
             aria-invalid={Boolean(errors.name)}
             aria-describedby={errors.name ? errorId : undefined}
@@ -137,6 +137,7 @@ function RenameForm({
               aria-label={t("clearName")}
               disabled={pending}
               onClick={() => {
+                onClearError();
                 setValue("name", "", { shouldDirty: true, shouldValidate: true });
                 setFocus("name");
               }}
@@ -145,19 +146,21 @@ function RenameForm({
             </Button>
           </InputGroupAddon>
         </InputGroup>
+
         {errors.name && (
           <p id={errorId} className="px-1 text-xs text-destructive-foreground" aria-live="polite">
             {t("nameRequired")}
           </p>
         )}
+
         <SheetDescription>{t("namePrivacy")}</SheetDescription>
-        <Button type="submit" className="w-full" disabled={!isValid || pending} aria-busy={pending}>
+
+        {error && <Callout tone="destructive">{error}</Callout>}
+
+        <Button type="submit" className="w-full" disabled={!isValid || pending} loading={pending}>
           {t("saveName")}
         </Button>
       </form>
-      <div className="absolute">
-        <Toaster id={toasterId} position="top-center" />
-      </div>
     </SheetContent>
   );
 }

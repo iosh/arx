@@ -17,7 +17,7 @@ export function PageHeader({
   action,
   className,
 }: Readonly<{
-  title: string;
+  title: ReactNode;
   showBack?: boolean;
   onBack?: () => void;
   backLabel?: string;

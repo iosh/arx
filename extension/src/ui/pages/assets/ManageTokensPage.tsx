@@ -1,6 +1,6 @@
 import type { AssetId } from "@arx/core/wallet";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Plus, Search, X } from "lucide-react";
+import { ChevronRight, Coins, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -8,13 +8,18 @@ import { toast } from "sonner";
 import { AssetAvatar } from "@/ui/components/assets/AssetAvatar";
 import { TokenRemovalSheet } from "@/ui/components/assets/TokenRemovalSheet";
 import { getNetworkLabel } from "@/ui/components/networks/getNetworkLabel";
+import { EmptyState } from "@/ui/layout/EmptyState";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
+import { ListCard } from "@/ui/layout/ListCard";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { PageLayout } from "@/ui/layout/PageLayout";
+import { getNamespaceUi } from "@/ui/namespaces";
 import { Button } from "@/ui/primitives/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/primitives/input-group";
 import { useTokens } from "@/ui/wallet/assets/tokenQueries";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
-export function ManageTokensPage({ query, added }: { query: string; added?: string }) {
+export function ManageTokensPage({ query, added }: Readonly<{ query: string; added?: string }>) {
   const { t } = useTranslation(["assets", "networks", "common"]);
   const catalog = useTokens();
   const networks = useNetworks();
@@ -89,35 +94,41 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
   }
 
   return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("manageTokens")} · ARX`}</title>
-      <PageHeader
-        title={t("manageTokens")}
-        onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("common:backToHome")}
-        action={
-          !empty && (
-            <Button asChild variant="ghost" size="icon-sm" className="size-7.5 rounded-md text-muted-foreground">
-              <Link ref={addTokenLink} to="/wallet/assets/add" aria-label={t("addToken")}>
-                <Plus aria-hidden="true" className="size-4.5" />
+    <PageLayout
+      title={t("manageTokens")}
+      header={
+        <PageHeader
+          title={t("manageTokens")}
+          onBack={() => void navigate({ to: "/wallet", replace: true })}
+          backLabel={t("common:backToHome")}
+          action={
+            !empty && (
+              <Button asChild variant="ghost" size="icon-sm" className="-mr-1.5 text-muted-foreground">
+                <Link ref={addTokenLink} to="/wallet/assets/add" aria-label={t("addToken")}>
+                  <Plus aria-hidden="true" className="size-4" />
+                </Link>
+              </Button>
+            )
+          }
+        />
+      }
+    >
+      {empty ? (
+        <EmptyState
+          className="my-auto"
+          icon={<Coins aria-hidden="true" className="size-5" />}
+          title={t("noAddedTokens")}
+          action={
+            <Button asChild>
+              <Link ref={addTokenLink} to="/wallet/assets/add">
+                {t("addToken")}
               </Link>
             </Button>
-          )
-        }
-      />
-
-      {empty ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-3.5 pb-14">
-          <p className="text-sm text-muted-foreground">{t("noAddedTokens")}</p>
-          <Button asChild className="w-40">
-            <Link ref={addTokenLink} to="/wallet/assets/add">
-              {t("addToken")}
-            </Link>
-          </Button>
-        </div>
+          }
+        />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-          <InputGroup className="h-10 shrink-0 rounded-2xl bg-card">
+        <>
+          <InputGroup className="h-10 shrink-0">
             <InputGroupAddon>
               <Search aria-hidden="true" className="size-4" />
             </InputGroupAddon>
@@ -132,8 +143,7 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
-                  className="size-7 rounded-md"
+                  size="icon-xs"
                   aria-label={t("clearTokenSearch")}
                   onClick={() => setQuery("")}
                 >
@@ -143,67 +153,67 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
             )}
           </InputGroup>
 
-          {catalog.data && <p className="text-xs text-muted-foreground">{t("sharedTokenList")}</p>}
+          {catalog.data && <p className="px-1 text-xs text-muted-foreground">{t("sharedTokenList")}</p>}
 
           {matching.length > 0 && (
-            <ul ref={tokenList} className="shrink-0 overflow-hidden rounded-2xl bg-card text-card-foreground">
-              {matching.map(({ token, network }, index) => {
-                const name = token.name.trim() || token.symbol;
-                const networkLabel = getNetworkLabel(network);
+            <ListCard>
+              <ul ref={tokenList}>
+                {matching.map(({ token, network }, index) => {
+                  const name = token.name.trim() || token.symbol;
+                  const networkLabel = getNetworkLabel(network);
+                  const shortAddress = getNamespaceUi(token.namespace).shortAddress(token.displayAddress);
 
-                return (
-                  <li key={token.assetId} className="border-b border-border last:border-b-0">
-                    <button
-                      ref={token.assetId === added ? addedRow : undefined}
-                      type="button"
-                      onClick={(event) => {
-                        toast.dismiss();
-                        focusOrigin.current = { element: event.currentTarget, index };
-                        setSelectedId(token.assetId);
-                      }}
-                      className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    >
-                      <AssetAvatar name={name} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm leading-5 font-semibold" title={name}>
-                          {name}
+                  return (
+                    <li key={token.assetId}>
+                      <button
+                        ref={token.assetId === added ? addedRow : undefined}
+                        type="button"
+                        onClick={(event) => {
+                          toast.dismiss();
+                          focusOrigin.current = { element: event.currentTarget, index };
+                          setSelectedId(token.assetId);
+                        }}
+                        className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        <AssetAvatar name={name} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm leading-5 font-semibold" title={name}>
+                            {name}
+                          </span>
+                          <span
+                            className="block truncate text-xs leading-4 text-muted-foreground"
+                            title={`${token.symbol} · ${networkLabel} · ${token.displayAddress}`}
+                          >
+                            {token.symbol} · {networkLabel} · <span className="font-mono">{shortAddress}</span>
+                          </span>
                         </span>
-                        <span
-                          className="block truncate text-xs leading-4 text-muted-foreground"
-                          title={`${token.symbol} · ${networkLabel} · ${token.displayAddress}`}
-                        >
-                          {token.symbol} · {networkLabel} · {token.displayAddress.slice(0, 6)}…
-                          {token.displayAddress.slice(-4)}
-                        </span>
-                      </span>
-                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </ListCard>
           )}
 
           {search && catalog.data && networks.data && matching.length === 0 && (
-            <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-              {t("noMatchingTokens")}
-            </p>
+            <EmptyState title={t("noMatchingTokens")} />
           )}
 
-          {catalog.data && <p className="text-xs text-muted-foreground">{t("zeroBalanceTokensKept")}</p>}
-        </div>
+          {catalog.data && <p className="px-1 text-xs text-muted-foreground">{t("zeroBalanceTokensKept")}</p>}
+        </>
       )}
 
       {catalog.isError && (
-        <p role="status" className="shrink-0 px-3.5 pb-3.5 text-xs text-muted-foreground">
+        <InlineStatus tone="warning" className="px-1">
           {t("tokenCatalogUnavailable")}
-        </p>
+        </InlineStatus>
       )}
 
       {networks.isError && (
-        <p role="status" className="shrink-0 px-3.5 pb-3.5 text-xs text-muted-foreground">
+        <InlineStatus tone="warning" className="px-1">
           {t("networks:networkListUnavailable")}
-        </p>
+        </InlineStatus>
       )}
 
       {selected && (
@@ -215,6 +225,6 @@ export function ManageTokensPage({ query, added }: { query: string; added?: stri
           onClose={() => setSelectedId(undefined)}
         />
       )}
-    </main>
+    </PageLayout>
   );
 }

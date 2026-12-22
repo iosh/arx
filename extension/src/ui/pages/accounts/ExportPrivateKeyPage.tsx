@@ -1,16 +1,21 @@
 import { type AccountGroup, type AccountGroupId, type AccountId, AccountNotFoundError } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Check, Copy, TriangleAlert } from "lucide-react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { CircleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { PasswordInput } from "@/ui/components/PasswordInput";
-import { useCopyToClipboard } from "@/ui/hooks/useCopyToClipboard";
+import { Callout } from "@/ui/layout/Callout";
+import { CopyButton } from "@/ui/layout/CopyButton";
+import { EmptyState } from "@/ui/layout/EmptyState";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { PageLayout } from "@/ui/layout/PageLayout";
 import { Button } from "@/ui/primitives/button";
-import { Field, FieldDescription, FieldLabel } from "@/ui/primitives/field";
+import { Card } from "@/ui/primitives/card";
+import { Field, FieldLabel } from "@/ui/primitives/field";
 import { useVisibleAccounts } from "@/ui/wallet/accounts/accountQueries";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useWalletError } from "@/ui/wallet/useWalletError";
@@ -25,10 +30,10 @@ type ExportTarget = Readonly<{
 export function ExportPrivateKeyPage({
   accountGroupId,
   accountId,
-}: {
+}: Readonly<{
   accountGroupId: AccountGroupId;
   accountId: string;
-}) {
+}>) {
   const { t } = useTranslation("accounts");
   const navigate = useNavigate();
   const { data: accountGroups } = useVisibleAccounts();
@@ -41,25 +46,38 @@ export function ExportPrivateKeyPage({
   if (!accountGroups || target) return <ExportPrivateKeyFlow target={target} />;
 
   return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("exportPrivateKey")} · ARX`}</title>
-      <PageHeader
-        title={t("exportPrivateKey")}
-        onBack={() => void navigate({ to: "/wallet/accounts", replace: true })}
-        backLabel={t("backToAccounts")}
-        subtitleSpace
+    <PageLayout
+      title={t("exportPrivateKey")}
+      header={
+        <PageHeader
+          title={t("exportPrivateKey")}
+          onBack={() => void navigate({ to: "/wallet/accounts", replace: true })}
+          backLabel={t("backToAccounts")}
+          subtitleSpace
+        />
+      }
+    >
+      <EmptyState
+        className="my-auto"
+        icon={<CircleAlert aria-hidden="true" className="size-5" />}
+        title={t("accountUnavailable")}
+        action={
+          <Button asChild variant="secondary">
+            <Link to="/wallet/accounts">{t("backToAccounts")}</Link>
+          </Button>
+        }
       />
-      <div className="flex min-h-14 items-center px-4 text-sm text-muted-foreground">{t("accountUnavailable")}</div>
-    </main>
+    </PageLayout>
   );
 }
 
-function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) {
+function ExportPrivateKeyFlow({ target }: Readonly<{ target: ExportTarget | undefined }>) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation(["accounts", "onboarding", "common"]);
   const router = useRouter();
   const reportError = useWalletError();
   const id = useId();
+  const formId = `${id}-form`;
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const {
     register,
@@ -103,92 +121,94 @@ function ExportPrivateKeyFlow({ target }: { target: ExportTarget | undefined }) 
   }
 
   return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("exportPrivateKey")} · ARX`}</title>
-      <PageHeader
-        title={t("exportPrivateKey")}
-        subtitle={target ? getAccountName(target.accountGroup, t) : undefined}
-        subtitleSpace
-      />
+    <PageLayout
+      title={t("exportPrivateKey")}
+      header={
+        <PageHeader
+          title={t("exportPrivateKey")}
+          subtitle={target ? getAccountName(target.accountGroup, t) : undefined}
+          subtitleSpace
+        />
+      }
+      footer={
+        privateKey === null ? (
+          <Button
+            type="submit"
+            form={formId}
+            className="w-full"
+            disabled={!isValid || pending || !target}
+            loading={pending}
+          >
+            {t("showPrivateKey")}
+          </Button>
+        ) : (
+          <Button type="button" className="w-full" onClick={complete}>
+            {t("onboarding:complete")}
+          </Button>
+        )
+      }
+    >
       <form
+        id={formId}
         onSubmit={
           target && privateKey === null ? handleSubmit((values) => submit(values, target.accountId)) : undefined
         }
         aria-busy={pending}
-        className="flex min-h-0 flex-1 flex-col"
+        className="flex flex-col gap-3"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-          <div className="flex items-start gap-2 px-1.5 text-xs leading-normal font-medium text-warning-foreground">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
-            <p>{t("privateKeyWarning")}</p>
-          </div>
-          <AccountAddressCard accountGroup={target?.accountGroup} accountId={target?.accountId} copyable={false} />
-          {privateKey === null ? (
-            <Field className="gap-2">
-              <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
-                {t("common:unlockPassword")}
-              </FieldLabel>
-              <PasswordInput
-                {...register("password", { required: true })}
-                id={id}
-                fieldLabel={t("common:unlockPassword")}
-                placeholder={t("onboarding:unlockPasswordPlaceholder")}
-                autoComplete="current-password"
-                className="pl-3.5 font-semibold"
-                groupClassName="bg-card [&_[data-slot=input-group-addon]]:pr-2 [&_button]:size-7 [&_button]:rounded-md"
-                disabled={pending || !target}
-                aria-invalid={incorrect}
-                aria-describedby={incorrect ? `${id}-description` : undefined}
-              />
-              {incorrect && (
-                <FieldDescription id={`${id}-description`} aria-live="polite" className="px-1">
-                  <span className="text-destructive-foreground">{t("common:incorrectPassword")}</span>
-                </FieldDescription>
-              )}
-            </Field>
-          ) : (
-            <PrivateKeyCard privateKey={privateKey} />
-          )}
-        </div>
-        <footer className="shrink-0 px-3.5 pt-2 pb-3.5">
-          {privateKey === null ? (
-            <Button type="submit" className="w-full" disabled={!isValid || pending || !target} loading={pending}>
-              {t("showPrivateKey")}
-            </Button>
-          ) : (
-            <Button type="button" className="w-full" onClick={complete}>
-              {t("onboarding:complete")}
-            </Button>
-          )}
-        </footer>
+        <Callout tone="warning">{t("privateKeyWarning")}</Callout>
+
+        <AccountAddressCard accountGroup={target?.accountGroup} accountId={target?.accountId} copyable={false} />
+
+        {privateKey === null ? (
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
+              {t("common:unlockPassword")}
+            </FieldLabel>
+            <PasswordInput
+              {...register("password", { required: true })}
+              id={id}
+              fieldLabel={t("common:unlockPassword")}
+              placeholder={t("onboarding:unlockPasswordPlaceholder")}
+              autoComplete="current-password"
+              className="pl-3.5 font-semibold"
+              disabled={pending || !target}
+              aria-invalid={incorrect}
+              aria-describedby={incorrect ? `${id}-description` : undefined}
+            />
+            {incorrect && (
+              <InlineStatus id={`${id}-description`} tone="destructive" className="px-1">
+                {t("common:incorrectPassword")}
+              </InlineStatus>
+            )}
+          </Field>
+        ) : (
+          <PrivateKeyCard privateKey={privateKey} />
+        )}
       </form>
-    </main>
+    </PageLayout>
   );
 }
 
-function PrivateKeyCard({ privateKey }: { privateKey: string }) {
+function PrivateKeyCard({ privateKey }: Readonly<{ privateKey: string }>) {
   const { t } = useTranslation("accounts");
-  const { copy, isCopying, copied, copyFailed } = useCopyToClipboard();
+
   return (
-    <section aria-label={t("privateKey")} className="shrink-0 rounded-2xl bg-card p-4 text-card-foreground">
+    <Card aria-label={t("privateKey")} className="gap-3 p-4">
       <p dir="ltr" className="font-mono text-sm leading-relaxed font-medium break-all">
         {privateKey}
       </p>
-      <Button
-        type="button"
+      <CopyButton
         variant="secondary"
         size="sm"
-        className="mt-3 rounded-[10px] text-xs has-[>svg]:px-3"
-        disabled={isCopying}
-        aria-busy={isCopying}
-        onClick={() => copy(privateKey)}
+        className="w-fit"
+        value={privateKey}
+        label={t("copyPrivateKey")}
+        copiedLabel={t("privateKeyCopied")}
+        failedLabel={t("copyPrivateKeyFailed")}
       >
-        {copied ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}
-        {t(copied ? "privateKeyCopied" : "copyPrivateKey")}
-      </Button>
-      <p role="status" className={copyFailed ? "mt-2 text-xs text-destructive-foreground" : "sr-only"}>
-        {copied ? t("privateKeyCopied") : copyFailed ? t("copyPrivateKeyFailed") : ""}
-      </p>
-    </section>
+        {t("copyPrivateKey")}
+      </CopyButton>
+    </Card>
   );
 }

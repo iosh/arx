@@ -2,28 +2,30 @@ import { type Network, NetworkConfigurationChangedError, type NetworkUrlUpdate }
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { ConfirmSheet } from "@/ui/layout/ConfirmSheet";
 import { Button } from "@/ui/primitives/button";
+import { Card } from "@/ui/primitives/card";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { refreshNetworks } from "@/ui/wallet/networks/networkQueries";
-import { useWalletError } from "@/ui/wallet/useWalletError";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { NetworkUrlDeleteDialog } from "./NetworkUrlDeleteDialog";
 import { NetworkUrlList, NetworkUrlRow } from "./NetworkUrlList";
 import { NetworkUrlSheet, type NetworkUrlTarget } from "./NetworkUrlSheet";
 
-export function NetworkExplorersSection({ network }: { network: Network }) {
-  const { t } = useTranslation("networks");
+export function NetworkExplorersSection({ network }: Readonly<{ network: Network }>) {
+  const { t } = useTranslation(["networks", "common"]);
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
-  const reportError = useWalletError();
+  const formatError = useWalletErrorMessage();
   const trigger = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<{ target: NetworkUrlTarget | null } | null>(null);
   const [deleting, setDeleting] = useState<NetworkUrlTarget | null>(null);
-  const toasterId = useId();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const saveUrl = async (update: NetworkUrlUpdate) => {
     await wallet.networks.updateBlockExplorers({ chainRef: network.chainRef, update });
     await refreshNetworks(queryClient);
@@ -33,6 +35,7 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
     mutationFn: (target: NetworkUrlTarget) => saveUrl({ type: "remove", index: target.index, expectedUrl: target.url }),
     gcTime: 0,
   });
+
   const editable = network.source === "custom";
   const items = network.blockExplorers ?? [];
 
@@ -44,6 +47,7 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
   return (
     <section className="flex shrink-0 flex-col gap-2">
       <h2 className="flex min-h-8 items-center px-1 text-sm font-medium">{t("blockExplorer")}</h2>
+
       {items.length ? (
         <NetworkUrlList>
           {items.map((item, index) => (
@@ -52,9 +56,9 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
                 <>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="icon-sm"
-                    className="size-8 rounded-xl bg-secondary text-muted-foreground"
+                    className="text-muted-foreground"
                     aria-label={t("editBlockExplorer", { number: index + 1 })}
                     onClick={(event) => {
                       trigger.current = event.currentTarget;
@@ -64,19 +68,18 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
                   >
                     <Pencil aria-hidden="true" className="size-4" />
                   </Button>
-                  <span aria-hidden="true" className="h-4 w-px bg-border" />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="icon-sm"
-                    className="size-8 rounded-xl bg-secondary text-destructive-foreground"
+                    className="text-destructive-foreground"
                     disabled={removal.isPending}
                     aria-label={t("removeBlockExplorer", { number: index + 1 })}
                     onClick={(event) => {
                       trigger.current = event.currentTarget;
                       toast.dismiss();
-                      const target = { index, url: item.url };
-                      setDeleting(target);
+                      setDeleteError(null);
+                      setDeleting({ index, url: item.url });
                     }}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
@@ -87,13 +90,14 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
           ))}
         </NetworkUrlList>
       ) : (
-        <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground">{t("noBlockExplorer")}</p>
+        <Card className="px-4 py-3 text-sm text-muted-foreground">{t("noBlockExplorer")}</Card>
       )}
+
       {editable && (
         <Button
           ref={addButton}
           type="button"
-          variant="outline"
+          variant="secondary"
           className="h-10 w-full"
           onClick={(event) => {
             trigger.current = event.currentTarget;
@@ -105,6 +109,7 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
           {t("addBlockExplorer")}
         </Button>
       )}
+
       {editing && (
         <NetworkUrlSheet
           title={t("blockExplorer")}
@@ -117,27 +122,45 @@ export function NetworkExplorersSection({ network }: { network: Network }) {
           onClose={() => setEditing(null)}
         />
       )}
+
       {deleting && (
-        <NetworkUrlDeleteDialog
+        <ConfirmSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeleteError(null);
+              setDeleting(null);
+            }
+          }}
           title={t("deleteBlockExplorer")}
-          url={deleting.url}
+          cancelLabel={t("common:cancel")}
+          confirmLabel={t("common:delete")}
+          confirmVariant="destructive"
           pending={removal.isPending}
-          toasterId={toasterId}
-          onClose={() => setDeleting(null)}
+          error={deleteError}
           onCloseAutoFocus={restoreFocus}
-          onConfirm={() =>
+          onConfirm={() => {
+            setDeleteError(null);
             removal.mutate(deleting, {
-              onSuccess: () => {
-                setDeleting(null);
-              },
+              onSuccess: () => setDeleting(null),
               onError: (error) => {
-                if (isWalletApiError(error, NetworkConfigurationChangedError))
-                  toast.error(t("networkConfigurationChanged"), { toasterId, duration: Infinity, closeButton: true });
-                else reportError(error, toasterId);
+                if (isWalletApiError(error, NetworkConfigurationChangedError)) {
+                  setDeleteError(t("networkConfigurationChanged"));
+                  return;
+                }
+                const message = formatError(error);
+                if (message) setDeleteError(message);
               },
-            })
-          }
-        />
+            });
+          }}
+        >
+          <p
+            dir="ltr"
+            className="rounded-xl bg-secondary px-3 py-2.5 font-mono text-xs break-all text-muted-foreground"
+          >
+            {deleting.url}
+          </p>
+        </ConfirmSheet>
       )}
     </section>
   );

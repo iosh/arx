@@ -1,6 +1,7 @@
 export const assets = {
   assets: "Assets",
   assetDetails: "Asset details",
+  assetUnavailable: "Asset not found",
   assetBalance: "Asset balance",
   tokenName: "Name",
   viewInBlockExplorer: "View in block explorer",

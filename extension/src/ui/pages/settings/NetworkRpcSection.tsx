@@ -8,34 +8,35 @@ import {
 import { isWalletApiError } from "@arx/wallet-api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { ConfirmSheet } from "@/ui/layout/ConfirmSheet";
 import { Button } from "@/ui/primitives/button";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { refreshNetworkRpcConfigurations } from "@/ui/wallet/networks/networkQueries";
-import { useWalletError } from "@/ui/wallet/useWalletError";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
-import { NetworkUrlDeleteDialog } from "./NetworkUrlDeleteDialog";
 import { NetworkUrlList, NetworkUrlRow } from "./NetworkUrlList";
 import { NetworkUrlSheet, type NetworkUrlTarget } from "./NetworkUrlSheet";
 
 export function NetworkRpcSection({
   network,
   configuration,
-}: {
+}: Readonly<{
   network: Network;
   configuration: NetworkRpcConfiguration | undefined;
-}) {
-  const { t } = useTranslation("networks");
+}>) {
+  const { t } = useTranslation(["networks", "common"]);
   const { client: wallet } = useWallet();
   const queryClient = useQueryClient();
-  const reportError = useWalletError();
+  const formatError = useWalletErrorMessage();
   const trigger = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<{ target: NetworkUrlTarget | null } | null>(null);
   const [deleting, setDeleting] = useState<NetworkUrlTarget | null>(null);
-  const toasterId = useId();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const saveUrl = async (update: NetworkUrlUpdate) => {
     await wallet.networks.updateRpcEndpoints({ chainRef: network.chainRef, update });
     await refreshNetworkRpcConfigurations(queryClient, [network.chainRef]);
@@ -52,6 +53,7 @@ export function NetworkRpcSection({
     },
     gcTime: 0,
   });
+
   const occurrences = new Map<string, number>();
 
   function restoreFocus(event: Event) {
@@ -72,7 +74,7 @@ export function NetworkRpcSection({
               size="sm"
               className="h-8 px-0 text-xs"
               disabled={restoring.isPending}
-              aria-busy={restoring.isPending}
+              loading={restoring.isPending}
               onClick={() => restoring.mutate(undefined, { onSuccess: () => addButton.current?.focus() })}
             >
               {t("restoreDefaultRpc")}
@@ -80,6 +82,7 @@ export function NetworkRpcSection({
           )}
         </div>
       </div>
+
       <NetworkUrlList className="min-h-14">
         {configuration?.endpoints.map((url, index) => {
           const occurrence = occurrences.get(url) ?? 0;
@@ -89,9 +92,9 @@ export function NetworkRpcSection({
             <NetworkUrlRow key={JSON.stringify([url, occurrence])} url={url}>
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="icon-sm"
-                className="size-8 rounded-xl bg-secondary text-muted-foreground"
+                className="text-muted-foreground"
                 aria-label={t("editRpcNode", { number: index + 1 })}
                 onClick={(event) => {
                   trigger.current = event.currentTarget;
@@ -102,34 +105,32 @@ export function NetworkRpcSection({
                 <Pencil aria-hidden="true" className="size-4" />
               </Button>
               {configuration.endpoints.length > 1 && (
-                <>
-                  <span aria-hidden="true" className="h-4 w-px bg-border" />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-8 rounded-xl bg-secondary text-destructive-foreground"
-                    disabled={removal.isPending}
-                    aria-label={t("removeRpcNode", { number: index + 1 })}
-                    onClick={(event) => {
-                      trigger.current = event.currentTarget;
-                      toast.dismiss();
-                      const target = { index, url };
-                      setDeleting(target);
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </Button>
-                </>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon-sm"
+                  className="text-destructive-foreground"
+                  disabled={removal.isPending}
+                  aria-label={t("removeRpcNode", { number: index + 1 })}
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    toast.dismiss();
+                    setDeleteError(null);
+                    setDeleting({ index, url });
+                  }}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </Button>
               )}
             </NetworkUrlRow>
           );
         })}
       </NetworkUrlList>
+
       <Button
         ref={addButton}
         type="button"
-        variant="outline"
+        variant="secondary"
         className="h-10 w-full"
         disabled={!configuration}
         onClick={(event) => {
@@ -141,6 +142,7 @@ export function NetworkRpcSection({
         <Plus aria-hidden="true" className="size-4" />
         {t("addRpcNode")}
       </Button>
+
       {editing && (
         <NetworkUrlSheet
           title={t("rpcNodes")}
@@ -154,31 +156,50 @@ export function NetworkRpcSection({
           onClose={() => setEditing(null)}
         />
       )}
+
       {deleting && (
-        <NetworkUrlDeleteDialog
+        <ConfirmSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeleteError(null);
+              setDeleting(null);
+            }
+          }}
           title={t("deleteRpcNode")}
-          url={deleting.url}
+          cancelLabel={t("common:cancel")}
+          confirmLabel={t("common:delete")}
+          confirmVariant="destructive"
           pending={removal.isPending}
-          toasterId={toasterId}
-          onClose={() => setDeleting(null)}
+          error={deleteError}
           onCloseAutoFocus={restoreFocus}
-          onConfirm={() =>
+          onConfirm={() => {
+            setDeleteError(null);
             removal.mutate(deleting, {
-              onSuccess: () => {
-                setDeleting(null);
-              },
+              onSuccess: () => setDeleting(null),
               onError: (error) => {
-                const message = isWalletApiError(error, NetworkConfigurationChangedError)
+                const domainMessage = isWalletApiError(error, NetworkConfigurationChangedError)
                   ? t("networkConfigurationChanged")
                   : isWalletApiError(error, NetworkRpcEndpointRequiredError)
                     ? t("rpcNodeRequired")
                     : undefined;
-                if (message) toast.error(message, { toasterId, duration: Infinity, closeButton: true });
-                else reportError(error, toasterId);
+                if (domainMessage) {
+                  setDeleteError(domainMessage);
+                  return;
+                }
+                const message = formatError(error);
+                if (message) setDeleteError(message);
               },
-            })
-          }
-        />
+            });
+          }}
+        >
+          <p
+            dir="ltr"
+            className="rounded-xl bg-secondary px-3 py-2.5 font-mono text-xs break-all text-muted-foreground"
+          >
+            {deleting.url}
+          </p>
+        </ConfirmSheet>
       )}
     </section>
   );

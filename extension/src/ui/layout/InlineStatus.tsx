@@ -29,11 +29,13 @@ function InlineStatusIcon({ tone }: { tone: InlineStatusTone }) {
 }
 
 export function InlineStatus({
+  id,
   tone,
   children,
   action,
   className,
 }: Readonly<{
+  id?: string;
   tone: InlineStatusTone;
   children: ReactNode;
   action?: ReactNode;
@@ -43,6 +45,7 @@ export function InlineStatus({
 
   return (
     <div
+      id={id}
       data-slot="inline-status"
       role={role}
       className={cn("flex items-start gap-2 text-xs leading-relaxed font-medium", TONE_TEXT_CLASS[tone], className)}

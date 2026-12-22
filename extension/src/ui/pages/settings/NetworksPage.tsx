@@ -2,7 +2,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NetworkAvatar } from "@/ui/components/networks/NetworkAvatar";
+import { ListCard } from "@/ui/layout/ListCard";
 import { PageHeader } from "@/ui/layout/PageHeader";
+import { PageLayout } from "@/ui/layout/PageLayout";
+import { Badge } from "@/ui/primitives/badge";
 import { Button } from "@/ui/primitives/button";
 import { useNetworks } from "@/ui/wallet/networks/networkQueries";
 
@@ -12,49 +15,44 @@ export function NetworksPage() {
   const { data: networks } = useNetworks();
 
   return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("networks")} · ARX`}</title>
-      <PageHeader
-        title={t("networks")}
-        onBack={() => void navigate({ to: "/wallet/settings", replace: true })}
-        backLabel={t("settings:backToSettings")}
-        action={
-          <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-            <Link to="/wallet/settings/networks/add" aria-label={t("addNetwork")}>
-              <Plus aria-hidden="true" className="size-4.5" />
-            </Link>
-          </Button>
-        }
-      />
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <ul className="min-h-13 shrink-0 overflow-hidden rounded-2xl bg-card py-1 text-card-foreground">
+    <PageLayout
+      title={t("networks")}
+      header={
+        <PageHeader
+          title={t("networks")}
+          onBack={() => void navigate({ to: "/wallet/settings", replace: true })}
+          backLabel={t("settings:backToSettings")}
+          action={
+            <Button asChild variant="ghost" size="icon-sm" className="-mr-1.5 text-muted-foreground">
+              <Link to="/wallet/settings/networks/add" aria-label={t("addNetwork")}>
+                <Plus aria-hidden="true" className="size-4" />
+              </Link>
+            </Button>
+          }
+        />
+      }
+    >
+      <ListCard className="min-h-14">
+        <ul>
           {networks?.map((network) => (
             <li key={network.chainRef}>
               <Link
                 to="/wallet/settings/networks/$chainRef"
                 params={{ chainRef: network.chainRef }}
-                className="flex min-h-11 items-center gap-3 px-4 py-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <NetworkAvatar name={network.name} />
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="min-w-0 wrap-anywhere">{network.name}</span>
-                  {network.source === "custom" && (
-                    <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
-                      {t("customNetwork")}
-                    </span>
-                  )}
-                  {network.isTestnet && (
-                    <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
-                      {t("common:testnet")}
-                    </span>
-                  )}
+                  {network.source === "custom" && <Badge>{t("customNetwork")}</Badge>}
+                  {network.isTestnet && <Badge>{t("common:testnet")}</Badge>}
                 </span>
-                <ChevronRight aria-hidden="true" className="size-3.75 shrink-0 text-placeholder" />
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
               </Link>
             </li>
           ))}
         </ul>
-      </div>
-    </main>
+      </ListCard>
+    </PageLayout>
   );
 }

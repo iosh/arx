@@ -22,7 +22,7 @@ export function showAllSitesDisconnectedToast(snapshot: readonly Permission[], t
   const toastId = "connections:disconnect-all";
   toast.success(message, {
     id: toastId,
-    icon: <Unlink aria-hidden="true" className="size-3.75" />,
+    icon: <Unlink aria-hidden="true" className="size-4" />,
     action: <UndoPermissionsButton snapshot={snapshot} toastId={toastId} message={message} />,
   });
 }
@@ -32,7 +32,7 @@ export function showSiteDisconnectedToast(origin: string, snapshot: readonly Per
   const toastId = `connections:disconnect:${origin}`;
   toast.success(message, {
     id: toastId,
-    icon: <Unlink aria-hidden="true" className="size-3.75" />,
+    icon: <Unlink aria-hidden="true" className="size-4" />,
     action: <UndoPermissionsButton snapshot={snapshot} toastId={toastId} message={message} />,
   });
 }
@@ -47,7 +47,7 @@ export function showAccountRemovedFromSiteToast(
   const toastId = `connections:remove-account:${origin}`;
   toast.success(message, {
     id: toastId,
-    icon: <Unlink aria-hidden="true" className="size-3.75" />,
+    icon: <Unlink aria-hidden="true" className="size-4" />,
     action: <UndoPermissionsButton snapshot={snapshot} toastId={toastId} message={message} />,
   });
 }

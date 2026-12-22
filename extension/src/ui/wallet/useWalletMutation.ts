@@ -3,12 +3,10 @@ import { useWalletError } from "./useWalletError";
 
 type WalletMutationOptions<TData, TVariables> = Pick<UseMutationOptions<TData, Error, TVariables>, "gcTime"> & {
   mutationFn(variables: TVariables): Promise<TData>;
-  toasterId?: string | ((variables: TVariables) => string | undefined);
 };
 
 /** Passes only command variables and supplies a failure notice unless per-call onError replaces it. */
 export function useWalletMutation<TData, TVariables = void>({
-  toasterId,
   mutationFn,
   ...options
 }: WalletMutationOptions<TData, TVariables>) {
@@ -20,11 +18,7 @@ export function useWalletMutation<TData, TVariables = void>({
   ): MutateOptions<TData, Error, TVariables> {
     return {
       ...callbacks,
-      onError:
-        callbacks?.onError ??
-        ((error, variables) => {
-          reportError(error, typeof toasterId === "function" ? toasterId(variables) : toasterId);
-        }),
+      onError: callbacks?.onError ?? ((error) => reportError(error)),
     };
   }
 

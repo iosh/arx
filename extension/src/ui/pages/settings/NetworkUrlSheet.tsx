@@ -4,17 +4,17 @@ import {
   type NetworkUrlUpdate,
 } from "@arx/core/wallet";
 import { isWalletApiError } from "@arx/wallet-api/client";
-import { useId } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { Callout } from "@/ui/layout/Callout";
+import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
 import { Sheet, SheetContent } from "@/ui/primitives/sheet";
-import { Toaster } from "@/ui/primitives/sonner";
 import { isHttpUrl } from "@/ui/utils/url";
-import { useWalletError } from "@/ui/wallet/useWalletError";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { NetworkFormInput } from "./NetworkFormInput";
-import { NetworkSheetHeader } from "./NetworkSheetHeader";
 import { getNetworkRpcError } from "./networkRpcError";
 
 export type NetworkUrlTarget = Readonly<{ index: number; url: string }>;
@@ -29,20 +29,20 @@ export function NetworkUrlSheet({
   loading = false,
   onCloseAutoFocus,
   onClose,
-}: {
+}: Readonly<{
   title: string;
   label: string;
   networkName: string;
   requiredMessage: string;
   target: NetworkUrlTarget | null;
-  onSave(update: NetworkUrlUpdate): Promise<void>;
+  onSave: (update: NetworkUrlUpdate) => Promise<void>;
   loading?: boolean;
-  onCloseAutoFocus(event: Event): void;
-  onClose(): void;
-}) {
+  onCloseAutoFocus: (event: Event) => void;
+  onClose: () => void;
+}>) {
   const { t } = useTranslation(["networks", "common"]);
-  const reportError = useWalletError();
-  const toasterId = useId();
+  const formatError = useWalletErrorMessage();
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const saving = useWalletMutation({
     mutationFn: onSave,
     gcTime: 0,
@@ -64,18 +64,20 @@ export function NetworkUrlSheet({
       }}
     >
       <SheetContent
+        className="gap-4"
         aria-describedby={undefined}
+        aria-busy={saving.isPending || undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           setFocus("url", { shouldSelect: true });
         }}
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <NetworkSheetHeader title={title} pending={saving.isPending} />
+        <SheetHeader title={title} closeDisabled={saving.isPending} />
+
         <form
           noValidate
-          aria-busy={saving.isPending}
-          className="flex flex-col gap-3 [&_label]:text-xs **:data-[slot=field]:gap-1.5"
+          className="flex flex-col gap-3"
           onKeyDown={(event) => {
             if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
           }}
@@ -85,12 +87,11 @@ export function NetworkUrlSheet({
               onClose();
               return;
             }
+            setSubmitError(null);
             saving.mutate(
               target ? { type: "replace", index: target.index, expectedUrl: target.url, url } : { type: "add", url },
               {
-                onSuccess: () => {
-                  onClose();
-                },
+                onSuccess: () => onClose(),
                 onError: (error) => {
                   const rpcError = getNetworkRpcError(error, networkName, t);
                   const message =
@@ -100,8 +101,12 @@ export function NetworkUrlSheet({
                       : isWalletApiError(error, NetworkBlockExplorerExistsError)
                         ? t("blockExplorerAlreadyExists")
                         : undefined);
-                  if (message) setError("url", { type: "network", message }, { shouldFocus: true });
-                  else reportError(error, toasterId);
+                  if (message) {
+                    setError("url", { type: "network", message }, { shouldFocus: true });
+                    return;
+                  }
+                  const fallback = formatError(error);
+                  if (fallback) setSubmitError(fallback);
                 },
               },
             );
@@ -114,7 +119,10 @@ export function NetworkUrlSheet({
                 if (!text) return requiredMessage;
                 return isHttpUrl(text) || t("rpcUrlInvalid");
               },
-              onChange: () => clearErrors("url"),
+              onChange: () => {
+                clearErrors("url");
+                setSubmitError(null);
+              },
             })}
             label={label}
             error={errors.url?.message}
@@ -127,6 +135,9 @@ export function NetworkUrlSheet({
             readOnly={saving.isPending}
             className="text-sm"
           />
+
+          {submitError && <Callout tone="destructive">{submitError}</Callout>}
+
           <Button
             type="submit"
             className="w-full"
@@ -136,9 +147,6 @@ export function NetworkUrlSheet({
             {t("common:saveName")}
           </Button>
         </form>
-        <div className="absolute">
-          <Toaster id={toasterId} position="top-center" />
-        </div>
       </SheetContent>
     </Sheet>
   );

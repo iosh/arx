@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NetworkDetailsPage } from "@/ui/pages/settings/NetworkDetailsPage";
+import { NetworkDetailPage } from "@/ui/pages/settings/NetworkDetailPage";
 
 export const Route = createFileRoute("/wallet/settings/networks/$chainRef")({
-  component: NetworkDetailsRoute,
+  component: NetworkDetailRoute,
   remountDeps: ({ params }) => params.chainRef,
 });
 
-function NetworkDetailsRoute() {
+function NetworkDetailRoute() {
   const { chainRef } = Route.useParams();
-  return <NetworkDetailsPage chainRef={chainRef} />;
+  return <NetworkDetailPage chainRef={chainRef} />;
 }

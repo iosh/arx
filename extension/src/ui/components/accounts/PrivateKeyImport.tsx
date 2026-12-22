@@ -18,7 +18,7 @@ export function PrivateKeyInput({
   const popup = surface === "popup";
 
   return (
-    <InputGroup className={cn("h-24 items-start gap-2 py-2.5", popup ? "bg-card pr-2 pl-3.5" : "pr-2.5 pl-3")}>
+    <InputGroup className={cn("h-24 items-start gap-2 py-2.5", popup ? "pr-2 pl-3.5" : "pr-2.5 pl-3")}>
       <textarea
         {...props}
         data-slot="input-group-control"
@@ -38,8 +38,8 @@ export function PrivateKeyInput({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        className={cn("shrink-0 text-muted-foreground disabled:opacity-100", popup ? "size-7 rounded-md" : "size-6")}
+        size="icon-sm"
+        className="shrink-0 text-muted-foreground disabled:opacity-100"
         aria-label={t(visible ? "common:hidePassword" : "common:showPassword", { field: t("privateKey") })}
         onClick={() => setVisible(!visible)}
         disabled={disabled}
@@ -56,7 +56,7 @@ export function PrivateKeyAddressPreview({ account, className }: { account: Acco
   return (
     <section
       aria-label={t("privateKeyAddress")}
-      className={cn("flex flex-col gap-3 rounded-lg bg-background p-4", className)}
+      className={cn("flex flex-col gap-3 rounded-xl bg-background p-4", className)}
     >
       <h2 className="text-xs font-medium text-muted-foreground">{t("privateKeyAddress")}</h2>
       <div className="flex flex-col gap-3">

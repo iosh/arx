@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WalletDetailsPage } from "@/ui/pages/accounts/WalletDetailsPage";
+import { WalletDetailPage } from "@/ui/pages/accounts/WalletDetailPage";
 
 export const Route = createFileRoute("/wallet/wallets/$keySourceId")({
-  component: WalletDetailsRoute,
+  component: WalletDetailRoute,
   remountDeps: ({ params }) => params.keySourceId,
 });
 
-function WalletDetailsRoute() {
+function WalletDetailRoute() {
   const { keySourceId } = Route.useParams();
-  return <WalletDetailsPage keySourceId={keySourceId} />;
+  return <WalletDetailPage keySourceId={keySourceId} />;
 }

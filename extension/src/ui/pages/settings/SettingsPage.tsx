@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import browser from "webextension-polyfill";
@@ -7,11 +6,12 @@ import { setUiLanguage } from "@/ui/i18n/i18n";
 import { UI_LANGUAGE_NAMES, UI_LANGUAGES, type UiLanguage } from "@/ui/i18n/languages";
 import { ListCard, ListRow, ListRowValue } from "@/ui/layout/ListCard";
 import { PageHeader } from "@/ui/layout/PageHeader";
-import { SheetHeader } from "@/ui/layout/SheetHeader";
-import { Sheet, SheetContent } from "@/ui/primitives/sheet";
+import { PageLayout } from "@/ui/layout/PageLayout";
+import { SelectSheet } from "@/ui/layout/SelectSheet";
 import { readTheme, setTheme, UI_THEMES, type UiTheme } from "@/ui/theme/theme";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useAutoLockDuration } from "@/ui/wallet/settings/settingsQueries";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 import { ResetWalletSheet } from "./ResetWalletSheet";
 
@@ -58,180 +58,153 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="flex h-full flex-col font-sans">
-      <title>{`${t("settings")} · ARX`}</title>
-      <PageHeader
-        title={t("settings")}
-        onBack={() => void navigate({ to: "/wallet", replace: true })}
-        backLabel={t("common:backToWallet")}
-      />
+    <PageLayout
+      title={t("settings")}
+      header={
+        <PageHeader
+          title={t("settings")}
+          onBack={() => void navigate({ to: "/wallet", replace: true })}
+          backLabel={t("common:backToWallet")}
+        />
+      }
+    >
+      <ListCard>
+        <ListRow onClick={() => setActiveSheet("autoLock")}>
+          <span>{t("autoLock")}</span>
+          <ListRowValue chevron>
+            {autoLockDuration !== undefined && <span className="tabular-nums">{formatAutoLock(autoLockDuration)}</span>}
+          </ListRowValue>
+        </ListRow>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-1 pb-3.5">
-        <ListCard>
-          <ListRow onClick={() => setActiveSheet("autoLock")}>
-            <span>{t("autoLock")}</span>
-            <ListRowValue chevron>
-              {autoLockDuration !== undefined && <span>{formatAutoLock(autoLockDuration)}</span>}
-            </ListRowValue>
-          </ListRow>
+        <ListRow asChild>
+          <Link to="/wallet/settings/change-password">
+            <span>{t("changeUnlockPassword")}</span>
+            <ListRowValue chevron />
+          </Link>
+        </ListRow>
+      </ListCard>
 
-          <ListRow asChild>
-            <Link to="/wallet/settings/change-password">
-              <span>{t("changeUnlockPassword")}</span>
-              <ListRowValue chevron />
-            </Link>
-          </ListRow>
-        </ListCard>
+      <ListCard>
+        <ListRow asChild>
+          <Link to="/wallet/settings/networks">
+            <span>{t("networks:networks")}</span>
+            <ListRowValue chevron />
+          </Link>
+        </ListRow>
 
-        <ListCard>
-          <ListRow asChild>
-            <Link to="/wallet/settings/networks">
-              <span>{t("networks:networks")}</span>
-              <ListRowValue chevron />
-            </Link>
-          </ListRow>
+        <ListRow onClick={() => setActiveSheet("language")}>
+          <span>{t("common:language")}</span>
+          <ListRowValue chevron>
+            <span lang={currentLanguage}>{UI_LANGUAGE_NAMES[currentLanguage]}</span>
+          </ListRowValue>
+        </ListRow>
 
-          <ListRow onClick={() => setActiveSheet("language")}>
-            <span>{t("common:language")}</span>
-            <ListRowValue chevron>
-              <span lang={currentLanguage}>{UI_LANGUAGE_NAMES[currentLanguage]}</span>
-            </ListRowValue>
-          </ListRow>
+        <ListRow onClick={() => setActiveSheet("appearance")}>
+          <span>{t("appearance")}</span>
+          <ListRowValue chevron>
+            <span>{t(THEME_LABEL_KEYS[theme])}</span>
+          </ListRowValue>
+        </ListRow>
+      </ListCard>
 
-          <ListRow onClick={() => setActiveSheet("appearance")}>
-            <span>{t("appearance")}</span>
-            <ListRowValue chevron>
-              <span>{t(THEME_LABEL_KEYS[theme])}</span>
-            </ListRowValue>
-          </ListRow>
-        </ListCard>
+      <ListCard>
+        <ListRow>
+          <span>{t("version")}</span>
+          <ListRowValue className="tabular-nums">{version}</ListRowValue>
+        </ListRow>
+      </ListCard>
 
-        <ListCard>
-          <ListRow>
-            <span>{t("version")}</span>
-            <ListRowValue className="tabular-nums">{version}</ListRowValue>
-          </ListRow>
-        </ListCard>
-
-        <ListCard>
-          <ListRow destructive onClick={() => setActiveSheet("reset")}>
-            {t("resetWallet")}
-          </ListRow>
-        </ListCard>
-      </div>
+      <ListCard>
+        <ListRow destructive onClick={() => setActiveSheet("reset")}>
+          {t("resetWallet")}
+        </ListRow>
+      </ListCard>
 
       <AutoLockSheet
         open={activeSheet === "autoLock"}
         selected={autoLockDuration}
-        onClose={() => setActiveSheet(null)}
+        onOpenChange={(open) => setActiveSheet(open ? "autoLock" : null)}
       />
-      <OptionSheet
+
+      <SelectSheet
         open={activeSheet === "language"}
+        onOpenChange={(open) => setActiveSheet(open ? "language" : null)}
         title={t("common:language")}
-        onClose={() => setActiveSheet(null)}
+        value={currentLanguage}
         options={UI_LANGUAGES.map((value) => ({
           value,
           label: UI_LANGUAGE_NAMES[value],
           lang: value,
-          selected: value === currentLanguage,
         }))}
         onSelect={handleSelectLanguage}
       />
-      <OptionSheet
+
+      <SelectSheet
         open={activeSheet === "appearance"}
+        onOpenChange={(open) => setActiveSheet(open ? "appearance" : null)}
         title={t("appearance")}
-        onClose={() => setActiveSheet(null)}
+        value={theme}
         options={UI_THEMES.map((value) => ({
           value,
           label: t(THEME_LABEL_KEYS[value]),
-          selected: value === theme,
         }))}
         onSelect={handleSelectTheme}
       />
-      <ResetWalletSheet open={activeSheet === "reset"} onClose={() => setActiveSheet(null)} />
-    </main>
+
+      <ResetWalletSheet open={activeSheet === "reset"} onOpenChange={(open) => setActiveSheet(open ? "reset" : null)} />
+    </PageLayout>
   );
 }
 
 function AutoLockSheet({
   open,
   selected,
-  onClose,
-}: Readonly<{ open: boolean; selected: number | undefined; onClose: () => void }>) {
+  onOpenChange,
+}: Readonly<{ open: boolean; selected: number | undefined; onOpenChange: (open: boolean) => void }>) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("settings");
   const formatAutoLock = useFormatAutoLock();
+  const formatError = useWalletErrorMessage();
+  const [error, setError] = useState<string | null>(null);
 
   const updateDuration = useWalletMutation({
     mutationFn: (durationMs: number) => wallet.setAutoLockDuration(durationMs),
   });
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) setError(null);
+    onOpenChange(nextOpen);
+  }
+
   function handleSelect(durationMs: number) {
     if (durationMs === selected) {
-      onClose();
+      handleOpenChange(false);
       return;
     }
-    updateDuration.mutate(durationMs, { onSuccess: onClose });
+    setError(null);
+    updateDuration.mutate(durationMs, {
+      onSuccess: () => handleOpenChange(false),
+      onError: (cause) => {
+        const message = formatError(cause);
+        if (message) setError(message);
+      },
+    });
   }
 
   return (
-    <OptionSheet
+    <SelectSheet
       open={open}
+      onOpenChange={handleOpenChange}
       title={t("autoLock")}
-      footer={t("autoLockNotice")}
+      value={selected}
       disabled={updateDuration.isPending}
-      onClose={onClose}
+      error={error}
       options={AUTO_LOCK_DURATIONS.map((durationMs) => ({
         value: durationMs,
         label: formatAutoLock(durationMs),
-        selected: durationMs === selected,
       }))}
       onSelect={handleSelect}
+      footer={<p className="px-1 text-xs leading-relaxed text-muted-foreground">{t("autoLockNotice")}</p>}
     />
-  );
-}
-
-function OptionSheet<T extends string | number>({
-  open,
-  title,
-  options,
-  footer,
-  disabled = false,
-  onSelect,
-  onClose,
-}: Readonly<{
-  open: boolean;
-  title: string;
-  options: readonly Readonly<{ value: T; label: string; lang?: string; selected: boolean }>[];
-  footer?: string;
-  disabled?: boolean;
-  onSelect: (value: T) => void;
-  onClose: () => void;
-}>) {
-  return (
-    <Sheet open={open} onOpenChange={(nextOpen) => (!nextOpen && !disabled ? onClose() : undefined)}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader title={title} closeDisabled={disabled} />
-
-        <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {options.map((option) => (
-            <li key={String(option.value)}>
-              <button
-                type="button"
-                disabled={disabled}
-                lang={option.lang}
-                onClick={() => onSelect(option.value)}
-                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2 text-left text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
-              >
-                <span>{option.label}</span>
-                {option.selected && <Check aria-hidden="true" className="size-4 shrink-0 text-brand" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        {footer && <p className="px-1 text-xs leading-relaxed text-muted-foreground">{footer}</p>}
-      </SheetContent>
-    </Sheet>
   );
 }

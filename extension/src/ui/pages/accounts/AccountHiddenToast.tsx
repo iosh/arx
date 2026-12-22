@@ -19,7 +19,7 @@ export function showAccountHiddenToast(
   const toastId = `hidden-account:${accountGroup.accountGroupId}`;
   toast.success(message, {
     id: toastId,
-    icon: <EyeOff aria-hidden="true" className="size-3.75" />,
+    icon: <EyeOff aria-hidden="true" className="size-4" />,
     action: <UndoAccountHideButton accountGroupId={accountGroup.accountGroupId} toastId={toastId} message={message} />,
   });
 }

@@ -17,8 +17,8 @@ export function useWalletErrorMessage() {
 /** Report unexpected failures from a flow that is still active. */
 export function useWalletError() {
   const formatError = useWalletErrorMessage();
-  return (error: unknown, toasterId?: string) => {
+  return (error: unknown) => {
     const message = formatError(error);
-    if (message) toast.error(message, { duration: Infinity, closeButton: true, toasterId });
+    if (message) toast.error(message, { duration: Infinity, closeButton: true });
   };
 }

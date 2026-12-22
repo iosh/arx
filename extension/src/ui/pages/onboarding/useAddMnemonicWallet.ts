@@ -1,9 +1,10 @@
 import type { AccountGroup, AccountId, AddMnemonicSourceInput } from "@arx/core/wallet";
 import { useBlocker } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useMnemonicSources } from "@/ui/wallet/keyring/keySourceQueries";
+import { useWalletErrorMessage } from "@/ui/wallet/useWalletError";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
 
 export type AddMnemonicWalletInput = Pick<AddMnemonicSourceInput, "mnemonic" | "backupStatus">;
@@ -23,6 +24,8 @@ export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
   const { client: wallet } = useWallet();
   const { t } = useTranslation("accounts");
   const { data: sources } = useMnemonicSources();
+  const formatError = useWalletErrorMessage();
+  const [moveError, setMoveError] = useState<string | null>(null);
   const addition = useWalletMutation({
     mutationFn: wallet.keySources.addMnemonic,
     gcTime: 0,
@@ -30,7 +33,6 @@ export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
   const confirmation = useWalletMutation({
     mutationFn: wallet.keySources.addMnemonicAndMoveAccount,
     gcTime: 0,
-    toasterId: "account-move",
   });
   const returnFocusRef = useRef<HTMLElement | null>(null);
   useBlocker({ shouldBlockFn: () => confirmation.isPending, enableBeforeUnload: false });
@@ -66,16 +68,22 @@ export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
       : null;
 
   function confirmMove({ accountId, input }: MoveCandidate) {
+    setMoveError(null);
     confirmation.mutate(
       { ...input, accountId },
       {
         onSuccess: onAdded,
+        onError: (cause) => {
+          const message = formatError(cause);
+          if (message) setMoveError(message);
+        },
         onSettled: confirmation.reset,
       },
     );
   }
 
   function cancelMove() {
+    setMoveError(null);
     addition.reset();
     confirmation.reset();
   }
@@ -86,6 +94,7 @@ export function useAddMnemonicWallet({ onAdded }: AddMnemonicWalletContext) {
         accountId: candidate.accountId,
         walletName: candidate.input.name,
         isPending: confirmation.isPending,
+        error: moveError,
         confirm: () => confirmMove(candidate),
         cancel: cancelMove,
       }

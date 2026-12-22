@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AccountDetailsPage } from "@/ui/pages/accounts/AccountDetailsPage";
+import { AccountDetailPage } from "@/ui/pages/accounts/AccountDetailPage";
 
 export const Route = createFileRoute("/wallet/accounts/$accountGroupId")({
-  component: AccountDetailsRoute,
+  component: AccountDetailRoute,
   remountDeps: ({ params }) => params.accountGroupId,
 });
 
-function AccountDetailsRoute() {
+function AccountDetailRoute() {
   const { accountGroupId } = Route.useParams();
-  return <AccountDetailsPage accountGroupId={accountGroupId} />;
+  return <AccountDetailPage accountGroupId={accountGroupId} />;
 }

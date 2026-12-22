@@ -2,6 +2,7 @@ import type { AccountGroup, AccountGroupId, KeySource, Namespace } from "@arx/co
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountSelectList } from "@/ui/components/accounts/AccountSelectList";
+import { Callout } from "@/ui/layout/Callout";
 import { SheetHeader } from "@/ui/layout/SheetHeader";
 import { Button } from "@/ui/primitives/button";
 import { Sheet, SheetContent } from "@/ui/primitives/sheet";
@@ -14,6 +15,7 @@ type SheetBodyProps = Readonly<{
   wallets: readonly MnemonicSource[] | undefined;
   namespaces: readonly Namespace[];
   submitting: boolean;
+  error?: string | null;
   onConfirm: (groupIds: readonly AccountGroupId[]) => void;
 }>;
 
@@ -22,6 +24,7 @@ function AddConnectedAccountsSheetBody({
   wallets,
   namespaces,
   submitting,
+  error,
   onConfirm,
 }: SheetBodyProps) {
   const { t } = useTranslation("connections");
@@ -61,6 +64,8 @@ function AddConnectedAccountsSheetBody({
         />
       </div>
 
+      {error && <Callout tone="destructive">{error}</Callout>}
+
       <Button
         type="button"
         disabled={submitting || selectedGroupIds.size === 0}
@@ -87,8 +92,14 @@ export function AddConnectedAccountsSheet({
   const { t } = useTranslation("accounts");
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && bodyProps.submitting) return;
+        onOpenChange(nextOpen);
+      }}
+    >
+      <SheetContent aria-describedby={undefined} aria-busy={bodyProps.submitting || undefined}>
         <SheetHeader title={t("addAccount")} closeDisabled={bodyProps.submitting} />
         {open && <AddConnectedAccountsSheetBody {...bodyProps} />}
       </SheetContent>

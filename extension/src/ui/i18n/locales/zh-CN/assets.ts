@@ -3,6 +3,7 @@ import type { AssetsMessages } from "../en/assets";
 export const assets = {
   assets: "资产",
   assetDetails: "资产详情",
+  assetUnavailable: "找不到该资产",
   assetBalance: "资产数量",
   tokenName: "名称",
   viewInBlockExplorer: "在区块浏览器查看",

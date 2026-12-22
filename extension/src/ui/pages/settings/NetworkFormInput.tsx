@@ -15,11 +15,11 @@ export function NetworkFormInput({
   const id = useId();
   const message = error ?? description;
   return (
-    <Field className="gap-2">
-      <FieldLabel htmlFor={id} className="px-1 text-sm text-muted-foreground">
+    <Field className="gap-1.5">
+      <FieldLabel htmlFor={id} className="px-1 text-xs text-muted-foreground">
         {label}
       </FieldLabel>
-      <InputGroup className="bg-card">
+      <InputGroup>
         <InputGroupInput
           autoComplete="off"
           {...props}

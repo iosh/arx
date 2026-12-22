@@ -1,13 +1,11 @@
 import type { AccountGroup, AccountId } from "@arx/core/wallet";
-import { KeyRound, X } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
+import { ConfirmSheet } from "@/ui/layout/ConfirmSheet";
 import { getNamespaceUi } from "@/ui/namespaces";
-import { Button } from "@/ui/primitives/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/ui/primitives/sheet";
-import { Toaster } from "@/ui/primitives/sonner";
 
 export function ConfirmAccountMoveSheet({
   accountGroup,
@@ -16,20 +14,22 @@ export function ConfirmAccountMoveSheet({
   description,
   className,
   isPending,
+  error,
   onCancel,
   onConfirm,
   returnFocusRef,
-}: {
+}: Readonly<{
   accountGroup: AccountGroup;
   accountId: AccountId;
   walletName: string;
   description?: string;
   className?: string;
   isPending: boolean;
-  onCancel(): void;
-  onConfirm(): void;
+  error?: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
   returnFocusRef: RefObject<HTMLElement | null>;
-}) {
+}>) {
   const { t } = useTranslation(["accounts", "common"]);
   const accountName = getAccountName(accountGroup, t);
   const namespaceLabel = accountGroup.accounts
@@ -37,73 +37,50 @@ export function ConfirmAccountMoveSheet({
     .join(" · ");
 
   return (
-    <Sheet
+    <ConfirmSheet
       open
       onOpenChange={(open) => {
-        if (!open && !isPending) onCancel();
+        if (!open) onCancel();
+      }}
+      title={t("accountAlreadyExists")}
+      description={description ?? t("accountMoveDescription", { accountName, walletName })}
+      cancelLabel={t("common:cancel")}
+      confirmLabel={t("moveAccount")}
+      pending={isPending}
+      error={error}
+      contentClassName={className}
+      onConfirm={onConfirm}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        returnFocusRef.current?.focus();
       }}
     >
-      <SheetContent
-        className={className}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocusRef.current?.focus();
-        }}
-        aria-busy={isPending}
-      >
-        <div className="flex h-11 shrink-0 items-center justify-between pr-0.5 pl-1">
-          <SheetTitle>{t("accountAlreadyExists")}</SheetTitle>
-          <SheetClose asChild>
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              className="size-7.5 rounded-full text-muted-foreground"
-              aria-label={t("common:close")}
-              disabled={isPending}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </Button>
-          </SheetClose>
-        </div>
-        <SheetDescription className="text-sm font-normal text-foreground wrap-anywhere">
-          {description ?? t("accountMoveDescription", { accountName, walletName })}
-        </SheetDescription>
-        <div className="grid grid-rows-[auto_minmax(1.125rem,auto)] gap-2.5 rounded-xl bg-secondary p-3">
-          <div className="flex items-center gap-2.5">
-            <AccountIdenticon seed={accountGroup.accountGroupId} size={32} />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm font-semibold wrap-anywhere">{accountName}</span>
-              <span className="text-xs font-medium text-muted-foreground">{`${namespaceLabel} · ${t("privateKeyImport")}`}</span>
-            </div>
+      <div className="flex flex-col gap-2.5 rounded-xl bg-secondary p-3">
+        <div className="flex items-center gap-2.5">
+          <AccountIdenticon seed={accountGroup.accountGroupId} size={32} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm font-semibold wrap-anywhere">{accountName}</span>
+            <span className="text-xs font-medium text-muted-foreground">{`${namespaceLabel} · ${t("privateKeyImport")}`}</span>
           </div>
-          {accountGroup.accounts
-            .filter((account) => account.accountId === accountId)
-            .map((account) => (
-              <p key={account.accountId} dir="ltr" className="break-all text-xs leading-4.5">
-                {account.defaultAddress}
-              </p>
-            ))}
         </div>
-        <div className="flex items-start gap-2 px-1 text-sm">
-          <span className="shrink-0 font-medium text-muted-foreground">{t("moveTargetWallet")}</span>
-          <KeyRound aria-hidden="true" className="mt-0.5 ml-auto size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 text-right font-semibold wrap-anywhere">{walletName}</span>
-        </div>
-        <p className="px-1 text-xs font-medium text-muted-foreground wrap-anywhere">
-          {t("accountMoveScope", { walletName })}
-        </p>
-        <div className="flex gap-2.5">
-          <Button variant="outline" className="flex-1" disabled={isPending} onClick={onCancel}>
-            {t("common:cancel")}
-          </Button>
-          <Button className="flex-1" disabled={isPending} loading={isPending} onClick={onConfirm}>
-            {t("moveAccount")}
-          </Button>
-        </div>
-        <div className="absolute">
-          <Toaster id="account-move" position="top-center" />
-        </div>
-      </SheetContent>
-    </Sheet>
+        {accountGroup.accounts
+          .filter((account) => account.accountId === accountId)
+          .map((account) => (
+            <p key={account.accountId} dir="ltr" className="font-mono text-xs leading-relaxed break-all">
+              {account.defaultAddress}
+            </p>
+          ))}
+      </div>
+
+      <div className="flex items-start gap-2 px-1 text-sm">
+        <span className="shrink-0 font-medium text-muted-foreground">{t("moveTargetWallet")}</span>
+        <KeyRound aria-hidden="true" className="mt-0.5 ml-auto size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 text-right font-semibold wrap-anywhere">{walletName}</span>
+      </div>
+
+      <p className="px-1 text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+        {t("accountMoveScope", { walletName })}
+      </p>
+    </ConfirmSheet>
   );
 }

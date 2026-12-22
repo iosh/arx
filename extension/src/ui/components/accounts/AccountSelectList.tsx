@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AccountIdenticon } from "@/ui/components/accounts/AccountIdenticon";
 import { getAccountName } from "@/ui/components/accounts/getAccountName";
 import { getNamespaceUi } from "@/ui/namespaces";
+import { Badge } from "@/ui/primitives/badge";
 import { Checkbox } from "@/ui/primitives/checkbox";
 import { groupAccountsBySource } from "@/ui/wallet/accounts/groupAccountsBySource";
 
@@ -50,7 +51,7 @@ export function AccountSelectList({
             key={section.id}
             className={
               isCard
-                ? "shrink-0 overflow-hidden rounded-2xl bg-card py-1 text-card-foreground"
+                ? "shrink-0 overflow-hidden rounded-2xl bg-card py-1 text-card-foreground dark:border dark:border-border/60"
                 : "flex shrink-0 flex-col"
             }
           >
@@ -78,18 +79,14 @@ export function AccountSelectList({
                       className={
                         isCard
                           ? "flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-accent"
-                          : "flex min-h-13 cursor-pointer items-center gap-3 rounded-xl px-1 py-2 transition-colors hover:bg-accent"
+                          : "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-1 py-2 transition-colors hover:bg-accent"
                       }
                     >
                       <AccountIdenticon seed={group.accountGroupId} size={32} />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate text-sm font-semibold">{getAccountName(group, t)}</span>
-                          {group.source.type === "private-key" && (
-                            <span className="shrink-0 rounded bg-secondary px-1.5 py-px text-xs font-medium text-muted-foreground">
-                              {t("privateKey")}
-                            </span>
-                          )}
+                          {group.source.type === "private-key" && <Badge>{t("privateKey")}</Badge>}
                         </span>
                         <span className="truncate font-mono text-xs text-muted-foreground" dir="ltr">
                           {addressSummary}

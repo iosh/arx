@@ -1,4 +1,4 @@
-import type { Approval, Eip155SiweMessage } from "@arx/core/wallet";
+import { type Approval, type Eip155SiweMessage, formatDisplayAddress } from "@arx/core/wallet";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,9 +8,11 @@ import { NetworkLabel } from "@/ui/components/networks/NetworkLabel";
 import { parseOriginDisplay, SiteIcon } from "@/ui/components/OriginDisplay";
 import { RawDataSheet } from "@/ui/components/RawDataSheet";
 import { DetailCard, DetailRow } from "@/ui/layout/DetailCard";
+import { InlineStatus } from "@/ui/layout/InlineStatus";
 import { Button } from "@/ui/primitives/button";
 import { Card } from "@/ui/primitives/card";
 import { formatShortDateTime } from "@/ui/utils/date";
+import { formatShortHex } from "@/ui/utils/units";
 import { useWallet } from "@/ui/wallet/connection/WalletContext";
 import { useNetwork } from "@/ui/wallet/networks/networkQueries";
 import { useWalletMutation } from "@/ui/wallet/useWalletMutation";
@@ -21,6 +23,7 @@ export function SignInApproval({
   approval,
   siwe,
   domainMatches,
+  addressMatches,
   rawMessage,
   onReject,
   rejecting,
@@ -28,6 +31,7 @@ export function SignInApproval({
   approval: Eip155SignApprovalRecord;
   siwe: Eip155SiweMessage;
   domainMatches: boolean;
+  addressMatches: boolean;
   rawMessage: string;
   onReject: () => void;
   rejecting: boolean;
@@ -47,6 +51,7 @@ export function SignInApproval({
 
   if (!domainMatches) {
     const { mutedPrefix, primary } = parseOriginDisplay(approval.origin);
+    const targetDomain = siwe.scheme ? `${siwe.scheme}://${siwe.domain}` : siwe.domain;
 
     return (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -59,7 +64,7 @@ export function SignInApproval({
             <p className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">
               {t("approvalSignInBlockedDescription", {
                 originHost: `${mutedPrefix}${primary}`,
-                targetDomain: siwe.domain,
+                targetDomain,
               })}
             </p>
           </Card>
@@ -75,6 +80,9 @@ export function SignInApproval({
   }
 
   const busy = rejecting || approveMutation.isPending;
+  const mismatchedSiweAddress = !addressMatches
+    ? formatShortHex(formatDisplayAddress({ namespace: "eip155", address: siwe.address }))
+    : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -95,6 +103,12 @@ export function SignInApproval({
             )}
           </div>
         </Card>
+
+        {mismatchedSiweAddress && (
+          <InlineStatus tone="warning">
+            {t("approvalSignInAddressMismatchWarning", { address: mismatchedSiweAddress })}
+          </InlineStatus>
+        )}
 
         <DetailCard>
           {siwe.expirationTime && (

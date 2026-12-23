@@ -34,6 +34,8 @@ export const approvals = {
   approvalSignInBlockedTitle: "已拦截登录请求",
   approvalSignInBlockedDescription:
     "{{originHost}} 请求的是 {{targetDomain}} 的登录签名，签名后可用此账户登录 {{targetDomain}}。为保护你的账户，此请求已被拦截。",
+  approvalSignInAddressMismatchWarning: "此登录消息针对地址 {{address}}，与当前签名账户不一致。",
+  approvalVerifyingContract: "验证合约",
   approvalExpiration: "有效期",
   approvalExpiresAt: "至 {{date}}",
   approvalExpiresInDays: "{{days}} 天 · 至 {{date}}",

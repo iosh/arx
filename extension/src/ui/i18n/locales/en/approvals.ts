@@ -34,6 +34,9 @@ export const approvals = {
   approvalSignInBlockedTitle: "Sign-in request blocked",
   approvalSignInBlockedDescription:
     "{{originHost}} is requesting a sign-in signature for {{targetDomain}}, which could be used to log into {{targetDomain}} with this account. This request was blocked to protect your account.",
+  approvalSignInAddressMismatchWarning:
+    "This sign-in message is for {{address}}, which doesn't match the signing account.",
+  approvalVerifyingContract: "Verifying contract",
   approvalExpiration: "Expires",
   approvalExpiresAt: "Until {{date}}",
   approvalExpiresInDays: "{{days}}d · Until {{date}}",

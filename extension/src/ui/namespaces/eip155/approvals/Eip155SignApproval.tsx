@@ -38,6 +38,7 @@ export function Eip155SignApproval({
             approval={approval}
             siwe={intent.message}
             domainMatches={intent.domainMatches}
+            addressMatches={intent.addressMatches}
             rawMessage={intent.rawMessage}
             onReject={onReject}
             rejecting={rejecting}
@@ -65,6 +66,7 @@ export function Eip155SignApproval({
             approval={approval}
             typedData={intent.typedData}
             chainRef={intent.chainRef}
+            displayVerifyingContract={intent.displayVerifyingContract}
             onReject={onReject}
             rejecting={rejecting}
           />

@@ -160,12 +160,14 @@ export function TypedDataApproval({
   approval,
   typedData,
   chainRef,
+  displayVerifyingContract,
   onReject,
   rejecting,
 }: Readonly<{
   approval: Eip155SignApprovalRecord;
   typedData: Eip155TypedData;
   chainRef?: ChainRef;
+  displayVerifyingContract?: string;
   onReject: () => void;
   rejecting: boolean;
 }>) {
@@ -209,6 +211,13 @@ export function TypedDataApproval({
         </Card>
 
         <DetailCard>
+          {displayVerifyingContract && (
+            <DetailRow label={t("approvalVerifyingContract")}>
+              <span dir="ltr" title={displayVerifyingContract} className="font-mono text-xs tabular-nums">
+                {formatShortHex(displayVerifyingContract)}
+              </span>
+            </DetailRow>
+          )}
           <DetailRow label={t("common:network")}>
             {chainRef === undefined ? (
               <span>{t("approvalAnyNetwork")}</span>

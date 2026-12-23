@@ -290,7 +290,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
     dappConnections.openConnection(scope);
     const sign = (message: string) =>
       dappConnections.request({ scope, method: "personal_sign", params: [message, address] });
-    await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
+    await expect(sign("0x68656c6c6f")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
 
     await wallet.permissions.setAccounts({ ...scope, accountIds: [account.accountId] });
     const reauthorization = dappConnections.request({
@@ -321,10 +321,11 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(dappConnections.request({ scope: otherScope, method: "wallet_getPermissions" })).resolves.toEqual([]);
 
     await expect(sign("0xa")).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
-    const dappSignature = sign("0x");
+    await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.invalid_params" });
+    const dappSignature = sign("0x68656c6c6f");
     const [approval] = await wallet.approvals.list();
     assert(approval?.type === "sign" && approval.request.type === "personalMessage");
-    expect(approval.request.message).toEqual({ format: "hex", value: "0x" });
+    expect(approval.request.message).toEqual({ format: "hex", value: "0x68656c6c6f" });
 
     await wallet.lock();
     const accounts = dappConnections.request({ scope, method: "eth_requestAccounts" });
@@ -340,9 +341,9 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(wallet.unlock("password")).resolves.toBe(true);
     await expect(accounts).resolves.toEqual([address]);
     await wallet.approvals.approve({ approvalId: approval.approvalId, type: approval.type });
-    // EIP-191 empty-byte signature for the public private-key fixture.
+    // EIP-191 signature for "hello" (0x68656c6c6f) with the public private-key fixture.
     await expect(dappSignature).resolves.toBe(
-      "0xe69e62383070377b9c305f0a39dc0c6ed003afe3cded630af4b144ed3899147768106a3b2a064099d98a59d1e0ed06ec4bb6fb2d6c3306daa0db0cd9255cfc0d1b",
+      "0x0c3324046197fec2336027b2c0931a7b4d5e8fc063e1977b46ab510d6dc493057889019d0e4a07d56babffba4a017a4c85c69aae7dcfacdb004e75ed453a46511b",
     );
     await expect(
       dappConnections.request({
@@ -354,6 +355,6 @@ describe("CoreRuntime EIP-155 RPC", () => {
     await expect(wallet.permissions.list()).resolves.toEqual([]);
     await expect(dappConnections.request({ scope, method: "eth_accounts" })).resolves.toEqual([]);
     await expect(dappConnections.request({ scope, method: "wallet_getPermissions" })).resolves.toEqual([]);
-    await expect(sign("0x")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
+    await expect(sign("0x68656c6c6f")).rejects.toMatchObject({ code: "global.rpc.unauthorized" });
   }, 15_000);
 });

@@ -1,26 +1,47 @@
-import { type Address, Hex, Solidity, TypedData } from "ox";
+import { Address, Hex, Solidity, TypedData } from "ox";
 import { z } from "zod";
 import { invalidDappParams, invalidDappParamsFromZod } from "../../../dappConnections/defineDappMethod.js";
 import { RpcInvalidParamsError } from "../../../dappConnections/errors.js";
 import { parseAddress } from "../address.js";
-import type { Eip155TypedData, Eip155TypedDataField, Eip155TypedDataValue } from "../signingRequest.js";
+import {
+  type Eip155TypedData,
+  type Eip155TypedDataField,
+  type Eip155TypedDataValue,
+  getSignedDomainVerifyingContract,
+  hasSignedIntegerDomainField,
+} from "../signingRequest.js";
 import { addHexPrefix } from "./hexPrefix.js";
 
+const DANGEROUS_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "__defineGetter__",
+  "__defineSetter__",
+  "__lookupGetter__",
+  "__lookupSetter__",
+]);
+
+const SAFE_NAME_SCHEMA = z
+  .string()
+  .min(1)
+  .refine((name) => !DANGEROUS_PROTOTYPE_KEYS.has(name), "disallowed property name");
+
 const TYPED_DATA_FIELD_SCHEMA = z.strictObject({
-  name: z.string().min(1),
-  type: z.string().min(1),
+  name: SAFE_NAME_SCHEMA,
+  type: SAFE_NAME_SCHEMA,
 });
 
 const TYPED_DATA_SCHEMA: z.ZodType<Eip155TypedData> = z.strictObject({
   types: z.record(z.string(), z.array(TYPED_DATA_FIELD_SCHEMA)),
-  primaryType: z.string().min(1),
+  primaryType: SAFE_NAME_SCHEMA,
   domain: z.record(z.string(), z.json()),
   message: z.record(z.string(), z.json()),
 });
 
 export const decodeSignTypedDataV4Params = (params: unknown, method: string) => {
-  if (!Array.isArray(params) || params.length !== 2) {
-    throw invalidDappParams(method, "expected exactly an address and typed data payload.");
+  if (!Array.isArray(params) || params.length < 2) {
+    throw invalidDappParams(method, "expected an address and typed data payload.");
   }
 
   const [inputAddress, data] = params;
@@ -32,61 +53,49 @@ export const decodeSignTypedDataV4Params = (params: unknown, method: string) => 
   return { address, ...decodeTypedData(data, method) };
 };
 
+function assertNoDangerousKeys(value: unknown, method: string): void {
+  if (value === null || typeof value !== "object") return;
+
+  if (Array.isArray(value)) {
+    for (const item of value) assertNoDangerousKeys(item, method);
+    return;
+  }
+
+  const record = value as Record<string, unknown>;
+  for (const key of Object.getOwnPropertyNames(record)) {
+    if (DANGEROUS_PROTOTYPE_KEYS.has(key)) {
+      throw invalidDappParams(method, "typed data contains a disallowed property name.");
+    }
+    assertNoDangerousKeys(record[key], method);
+  }
+}
+
 function decodeTypedData(value: unknown, method: string) {
-  const parsed = TYPED_DATA_SCHEMA.safeParse(parseTypedDataJson(value, method));
+  const raw = parseTypedDataJson(value, method);
+  assertNoDangerousKeys(raw, method);
+
+  const parsed = TYPED_DATA_SCHEMA.safeParse(raw);
   if (!parsed.success) throw invalidDappParamsFromZod(method, parsed.error, "typedData");
 
   try {
     const projected = projectTypedDataForSigning(parsed.data, method);
-    const domainFields = projected.types.EIP712Domain ?? [];
-    const domainChainId = hasIntegerDomainField(domainFields, "chainId")
+    const domainChainId = hasSignedIntegerDomainField(projected, "chainId")
       ? decodeDomainChainId(projected.domain.chainId, method)
       : undefined;
-    const verifyingContract = decodeDomainVerifyingContract(projected.domain.verifyingContract, domainFields);
-    const signedData = normalizeDomainForSigning(projected, verifyingContract);
+    const verifyingContract = getSignedDomainVerifyingContract(projected);
 
     const digest = TypedData.getSignPayload({
-      ...signedData,
-      domain: domainChainId === undefined ? signedData.domain : { ...signedData.domain, chainId: domainChainId },
+      ...projected,
+      domain: domainChainId === undefined ? projected.domain : { ...projected.domain, chainId: domainChainId },
     });
 
     // Approval data crosses a JSON channel; signing uses bigint, while display uses decimal text.
-    const typedData = withDecimalChainId(signedData, domainChainId);
+    const typedData = withDecimalChainId(projected, domainChainId);
     return { typedData, domainChainId, verifyingContract, digest };
   } catch (error) {
     if (error instanceof RpcInvalidParamsError) throw error;
     throw invalidTypedData(method);
   }
-}
-
-function hasIntegerDomainField(domainFields: readonly Eip155TypedDataField[], name: string): boolean {
-  const field = domainFields.find((entry) => entry.name === name);
-  return field !== undefined && Solidity.integerRegex.test(field.type);
-}
-
-function decodeDomainVerifyingContract(
-  value: Eip155TypedDataValue | undefined,
-  domainFields: readonly Eip155TypedDataField[],
-): Address.Address | undefined {
-  const isAddressField = domainFields.some((entry) => entry.name === "verifyingContract" && entry.type === "address");
-  if (!isAddressField || typeof value !== "string") return undefined;
-  return parseAddress(value) ?? undefined;
-}
-
-function normalizeDomainForSigning(
-  typedData: Eip155TypedData,
-  verifyingContract: Address.Address | undefined,
-): Eip155TypedData {
-  const raw = typedData.domain.verifyingContract;
-  if (verifyingContract === undefined || typeof raw !== "string" || !raw.startsWith("0X")) return typedData;
-
-  return {
-    ...typedData,
-    domain: {
-      ...typedData.domain,
-      verifyingContract: `0x${raw.slice(2)}`,
-    },
-  };
 }
 
 function parseTypedDataJson(value: unknown, method: string): unknown {
@@ -159,6 +168,11 @@ function projectTypedDataForSigning(typedData: Eip155TypedData, method: string):
       if (fixedLength !== "" && BigInt(value.length) !== BigInt(fixedLength)) throw invalidTypedData(method);
 
       return value.map((item) => projectValue(item, itemType));
+    }
+
+    if (type === "address" && typeof value === "string") {
+      const lowercaseAddress = value.toLowerCase();
+      return Address.validate(lowercaseAddress, { strict: false }) ? lowercaseAddress : value;
     }
 
     const fields = fieldsFor(type);

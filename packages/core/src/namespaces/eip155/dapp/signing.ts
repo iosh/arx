@@ -1,4 +1,5 @@
 import { type Address, Hex, Signature } from "ox";
+import type { DappConnections } from "../../../dappConnections/DappConnections.js";
 import { defineDappMethod, invalidDappParams } from "../../../dappConnections/defineDappMethod.js";
 import { RpcUnauthorizedError } from "../../../dappConnections/errors.js";
 import type { DappRequestMethod } from "../../../dappConnections/requestTypes.js";
@@ -16,6 +17,7 @@ import { decodeSignTypedDataV4Params } from "./typedData.js";
 
 type CreateEip155DappSigningHandlersOptions = AuthorizedAccountDependencies &
   Readonly<{
+    dappConnections: Pick<DappConnections, "getConnectionState">;
     requestApproval: DappAuthorization["requestApproval"];
     accountSigning: Eip155AccountSigning;
   }>;
@@ -32,6 +34,7 @@ export const createEip155DappSigningHandlers = (
     address: Address.Address;
     payload: Eip155SignPayload;
     digest: Hex.Hex;
+    domainChainId?: bigint;
   }): Promise<Hex.Hex> => {
     const account = getAuthorizedAccount(options, input);
     const request: Eip155SignRequest = { account, ...input.payload };
@@ -43,11 +46,22 @@ export const createEip155DappSigningHandlers = (
       request,
     });
 
-    getAuthorizedAccount(options, input);
+    const activeChainRef = options.dappConnections.getConnectionState({
+      origin: input.origin,
+      namespace: EIP155_NAMESPACE,
+    }).chainRef;
 
-    const intent = parseEip155SignIntent({ request: input.payload, origin: input.origin });
-    if (intent.type === "siwe" && !intent.domainMatches) {
-      throw invalidDappParams("personal_sign", "SIWE domain does not match request origin.");
+    getAuthorizedAccount(options, { ...input, chainRef: activeChainRef });
+
+    if (input.domainChainId !== undefined && input.domainChainId !== chainIdFromChainRef(activeChainRef)) {
+      throw invalidDappParams("eth_signTypedData_v4", "domain.chainId must match the active chain.");
+    }
+
+    if (request.type === "personalMessage") {
+      const intent = parseEip155SignIntent({ request, origin: input.origin });
+      if (intent.type === "siwe" && !intent.domainMatches) {
+        throw invalidDappParams("personal_sign", "SIWE domain does not match request origin.");
+      }
     }
 
     try {
@@ -98,6 +112,7 @@ export const createEip155DappSigningHandlers = (
           address: params.address,
           payload: { type: "typedData", typedData: params.typedData },
           digest: params.digest,
+          ...(params.domainChainId !== undefined ? { domainChainId: params.domainChainId } : {}),
         });
       },
     }),

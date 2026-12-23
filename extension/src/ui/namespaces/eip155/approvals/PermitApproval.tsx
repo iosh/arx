@@ -128,7 +128,7 @@ export function PermitApproval({
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
         <TokenApprovalCard spenderAddress={permit.displaySpender} spenderLabel={spenderAlert?.label}>
           <div className="flex flex-col gap-3">
-            {permit.allowances.map((allowance) => {
+            {permit.allowances.map((allowance, index) => {
               const token = tokensByAddress.get(allowance.tokenAddress);
               const symbol = token?.symbol ?? formatShortHex(allowance.displayTokenAddress);
               const headline = allowance.isUnlimited
@@ -137,7 +137,8 @@ export function PermitApproval({
 
               return (
                 <AllowanceSummaryRow
-                  key={`${allowance.tokenAddress}-${allowance.amount}`}
+                  // biome-ignore lint/suspicious/noArrayIndexKey: PermitBatch allowances can repeat the same token and amount
+                  key={`${index}-${allowance.tokenAddress}-${allowance.amount}`}
                   avatarSymbol={token?.symbol ?? "?"}
                   headline={headline}
                   caption={t("approvalPermitLimitCaption")}

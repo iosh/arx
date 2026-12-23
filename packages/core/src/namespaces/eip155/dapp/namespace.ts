@@ -60,6 +60,7 @@ export const createEip155DappNamespace = (options: CreateEip155DappNamespaceOpti
   const signingHandlers = createEip155DappSigningHandlers({
     accounts: options.accounts,
     permissions: options.permissions,
+    dappConnections: options.dappConnections,
     requestApproval: options.dappAuthorization.requestApproval,
     accountSigning: options.accountSigning,
   });

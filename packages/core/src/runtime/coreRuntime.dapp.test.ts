@@ -1,15 +1,14 @@
-import "fake-indexeddb/auto";
-
-import { type CoreRuntime, createCoreRuntime } from "@arx/core/runtime";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
-import { createDexiePersistence, type DexiePersistence } from "./createDexiePersistence.js";
+import type { CorePersistence } from "../persistence/corePersistence.js";
+import { createMemoryPersistence } from "../persistence/memoryPersistence.js";
+import type { CoreRuntime } from "./coreRuntime.js";
+import { createCoreRuntime } from "./createCoreRuntime.js";
 
-const opened: { runtime: CoreRuntime; persistence: DexiePersistence }[] = [];
-let databaseId = 0;
-const open = async (databaseName = `arx-rpc-runtime-${databaseId++}`) => {
-  const persistence = createDexiePersistence({ databaseName });
+const opened: CoreRuntime[] = [];
+
+const open = async (persistence: CorePersistence = createMemoryPersistence()) => {
   const runtime = await createCoreRuntime({ persistence });
-  opened.push({ runtime, persistence });
+  opened.push(runtime);
   return { runtime, persistence };
 };
 
@@ -21,9 +20,8 @@ const initializeWallet = (wallet: CoreRuntime["wallet"]) =>
   });
 
 afterEach(async () => {
-  for (const { runtime, persistence } of opened.splice(0)) {
+  for (const runtime of opened.splice(0)) {
     await runtime.wallet.lock();
-    await persistence.close();
   }
   vi.unstubAllGlobals();
 });
@@ -222,8 +220,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
       return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }));
     });
     vi.stubGlobal("fetch", fetch);
-    const databaseName = `arx-rpc-runtime-${databaseId++}`;
-    const { runtime, persistence } = await open(databaseName);
+    const { runtime, persistence } = await open();
     const scope = { origin: "https://base-site.example", namespace: "eip155" } as const;
     const otherScope = { origin: "https://other-site.example", namespace: "eip155" } as const;
     runtime.dappConnections.openConnection(scope);
@@ -258,10 +255,9 @@ describe("CoreRuntime EIP-155 RPC", () => {
     });
     await runtime.wallet.networks.updateCustom({ chainRef, changes: { name: "Base Mainnet" } });
     await runtime.wallet.lock();
-    await persistence.close();
 
     fetch.mockClear();
-    const { runtime: restored, persistence: restoredPersistence } = await open(databaseName);
+    const { runtime: restored, persistence: restoredPersistence } = await open(persistence);
     expect(fetch).not.toHaveBeenCalled();
     expect((await restored.wallet.networks.list()).find((network) => network.chainRef === chainRef)).toMatchObject({
       name: "Base Mainnet",
@@ -318,6 +314,7 @@ describe("CoreRuntime EIP-155 RPC", () => {
         caveats: [{ type: "restrictReturnedAccounts", value: [address] }],
       },
     ]);
+
     const otherScope = { origin: "https://unconnected.example", namespace: "eip155" } as const;
     dappConnections.openConnection(otherScope);
     await expect(dappConnections.request({ scope: otherScope, method: "eth_accounts" })).resolves.toEqual([]);

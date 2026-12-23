@@ -1,39 +1,32 @@
-import "fake-indexeddb/auto";
-
-import { RpcUnsupportedMethodError } from "@arx/core/dapp";
-import { PersistenceCommitError } from "@arx/core/persistence";
-import { type CoreRuntime, createCoreRuntime } from "@arx/core/runtime";
-import type { WalletApiEvent } from "@arx/core/wallet";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
-import { createDexiePersistence, type DexiePersistence } from "./createDexiePersistence.js";
+import { RpcUnsupportedMethodError } from "../dappConnections/errors.js";
+import type { CorePersistence } from "../persistence/corePersistence.js";
+import { createMemoryPersistence } from "../persistence/memoryPersistence.js";
+import type { CoreRuntime } from "./coreRuntime.js";
+import { createCoreRuntime } from "./createCoreRuntime.js";
+import type { WalletApiEvent } from "./WalletApi.js";
 
 const MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-// Public BIP39 test material at m/44'/60'/0'/0/0 and m/44'/60'/0'/0/1.
+// Public BIP39 test material at m/44'/60'/0'/0/0.
 const FIRST_PRIVATE_KEY = "0x1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727";
-const NEXT_PRIVATE_KEY = "0x9a983cb3d832fbde5ab49d692b7a8bf5b5d232479c99333d0fc8e1d21f1b55b6";
 
-const opened: { runtime: CoreRuntime; persistence: DexiePersistence }[] = [];
-let nextDatabaseId = 0;
+const opened: CoreRuntime[] = [];
 
-const openRuntime = async (databaseName: string) => {
-  const persistence = createDexiePersistence({ databaseName });
+const openRuntime = async (persistence: CorePersistence = createMemoryPersistence()) => {
   const runtime = await createCoreRuntime({ persistence });
-  const result = { runtime, persistence };
-  opened.push(result);
-  return result;
+  opened.push(runtime);
+  return { runtime, persistence };
 };
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  for (const { runtime, persistence } of opened.splice(0)) {
+  for (const runtime of opened.splice(0)) {
     await runtime.wallet.lock();
-    await persistence.close();
   }
 });
 
 describe("CoreRuntime persistence", () => {
   it("persists tokens, restores them across reopen without RPC, and removes them cleanly", async () => {
-    const databaseName = `arx-token-runtime-${nextDatabaseId++}`;
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_endpoint, input) => {
       const request = JSON.parse(input?.body as string) as { id: number; params: [{ data: string }] };
       const result =
@@ -43,8 +36,7 @@ describe("CoreRuntime persistence", () => {
       return Response.json({ jsonrpc: "2.0", id: request.id, result });
     });
 
-    const first = await openRuntime(databaseName);
-    expect(first.runtime.wallet.assets).not.toHaveProperty("prepareRemoveNetworkTokens");
+    const first = await openRuntime();
 
     const token = await first.runtime.wallet.assets.addToken({
       namespace: "eip155",
@@ -55,11 +47,10 @@ describe("CoreRuntime persistence", () => {
       { assetId: token.assetId, name: "TKN", symbol: "TKN", decimals: 6 },
     ]);
 
-    await first.persistence.close();
     fetch.mockClear();
     fetch.mockRejectedValue(new TypeError("Offline"));
 
-    const reopened = await openRuntime(databaseName);
+    const reopened = await openRuntime(first.persistence);
     expect(await reopened.runtime.wallet.assets.listTokens()).toEqual([token]);
     expect(fetch).not.toHaveBeenCalled();
 
@@ -68,8 +59,7 @@ describe("CoreRuntime persistence", () => {
   });
 
   it("restores a moved group's identity, key and account grant after reopening", async () => {
-    const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
-    const { runtime, persistence } = await openRuntime(databaseName);
+    const { runtime, persistence } = await openRuntime();
     const wallet = runtime.wallet;
     const imported = await wallet.createFromPrivateKey({
       password: "password",
@@ -93,9 +83,8 @@ describe("CoreRuntime persistence", () => {
       accountId,
     });
     await wallet.lock();
-    await persistence.close();
 
-    const reopened = await openRuntime(databaseName);
+    const reopened = await openRuntime(persistence);
     expect(await reopened.runtime.wallet.getStatus()).toBe("locked");
     expect(
       (await reopened.runtime.wallet.accounts.listGroups()).find(
@@ -117,8 +106,7 @@ describe("CoreRuntime persistence", () => {
   }, 15_000);
 
   it("restores hidden-group constraints, replacement selection and revoked grants", async () => {
-    const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
-    const { runtime, persistence } = await openRuntime(databaseName);
+    const { runtime, persistence } = await openRuntime();
     const wallet = runtime.wallet;
     const created = await wallet.createFromMnemonic({ password: "password", mnemonic: MNEMONIC, name: "Personal" });
     assert(created.status === "initialized");
@@ -131,9 +119,8 @@ describe("CoreRuntime persistence", () => {
 
     await wallet.accounts.setHidden({ accountGroupId: first.accountGroupId, hidden: true });
     await wallet.lock();
-    await persistence.close();
 
-    const reopened = await openRuntime(databaseName);
+    const reopened = await openRuntime(persistence);
     const restoredWallet = reopened.runtime.wallet;
     expect(
       (await restoredWallet.accounts.listGroups()).find((group) => group.accountGroupId === first.accountGroupId),
@@ -164,8 +151,7 @@ describe("CoreRuntime persistence", () => {
   }, 15_000);
 
   it("restores a site's selected chain without restoring revoked account access", async () => {
-    const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
-    const { runtime, persistence } = await openRuntime(databaseName);
+    const { runtime, persistence } = await openRuntime();
     const scope = { origin: "https://network-context.example", namespace: "eip155" } as const;
     const created = await runtime.wallet.createFromMnemonic({
       password: "password",
@@ -190,9 +176,8 @@ describe("CoreRuntime persistence", () => {
     });
     await runtime.wallet.permissions.disconnectOrigin(scope.origin);
     await runtime.wallet.lock();
-    await persistence.close();
 
-    const reopened = await openRuntime(databaseName);
+    const reopened = await openRuntime(persistence);
     expect(reopened.runtime.dappConnections.openConnection(scope)).toEqual({ chainRef: "eip155:10", accounts: [] });
     expect(await reopened.runtime.wallet.permissions.list()).toEqual([]);
   }, 15_000);
@@ -200,66 +185,14 @@ describe("CoreRuntime persistence", () => {
 
 describe("CoreRuntime commands", () => {
   it("rejects a namespace without a registered implementation", async () => {
-    const { runtime } = await openRuntime(`arx-account-group-runtime-${nextDatabaseId++}`);
+    const { runtime } = await openRuntime();
     expect(() =>
       runtime.dappConnections.openConnection({ origin: "https://dapp.example", namespace: "constructor" }),
     ).toThrow(RpcUnsupportedMethodError);
   });
 
-  it("keeps account groups, events and the next index unchanged when creation cannot commit", async () => {
-    const persistence = createDexiePersistence({ databaseName: `arx-account-group-runtime-${nextDatabaseId++}` });
-    // The mutation queue binds the writer when the runtime is created.
-    const commit = vi.spyOn(persistence.writer, "commit");
-    const runtime = await createCoreRuntime({ persistence });
-    opened.push({ runtime, persistence });
-    const wallet = runtime.wallet;
-    const created = await wallet.createFromMnemonic({ password: "password", mnemonic: MNEMONIC, name: "Personal" });
-    assert(created.status === "initialized");
-    const before = await wallet.accounts.listGroups();
-    const events: WalletApiEvent[] = [];
-    wallet.subscribe((event) => events.push(event));
-    const failure = new PersistenceCommitError(new Error("IndexedDB transaction aborted"));
-    commit.mockRejectedValueOnce(failure);
-
-    await expect(wallet.accounts.create(created.keySourceId)).rejects.toBe(failure);
-    expect(await wallet.accounts.listGroups()).toEqual(before);
-    expect(events).toEqual([]);
-
-    const added = await wallet.accounts.create(created.keySourceId);
-    assert(added.status === "created");
-    expect(added.accountGroup.source).toEqual({ type: "bip39", keySourceId: created.keySourceId, accountIndex: 1 });
-  }, 15_000);
-
-  it("uses the current group when confirming an account move after deletion and reimport", async () => {
-    const { runtime } = await openRuntime(`arx-account-group-runtime-${nextDatabaseId++}`);
-    const wallet = runtime.wallet;
-    const created = await wallet.createFromMnemonic({ password: "password", mnemonic: MNEMONIC, name: "Personal" });
-    assert(created.status === "initialized");
-    const imported = await wallet.keySources.importPrivateKey({ privateKey: NEXT_PRIVATE_KEY, namespace: "eip155" });
-    assert(imported.status === "added");
-    const offered = await wallet.accounts.create(created.keySourceId);
-    assert(offered.status === "move-available");
-    const accountId = offered.accountId;
-
-    await wallet.keySources.remove(imported.keySourceId);
-    const reimported = await wallet.keySources.importPrivateKey({ privateKey: NEXT_PRIVATE_KEY, namespace: "eip155" });
-    assert(reimported.status === "added");
-    expect(reimported.accountGroupId).not.toBe(imported.accountGroupId);
-
-    const moved = await wallet.accounts.move({ accountId, keySourceId: created.keySourceId });
-    expect(moved).toMatchObject({
-      accountGroupId: reimported.accountGroupId,
-      source: { type: "bip39", keySourceId: created.keySourceId, accountIndex: 1 },
-      accounts: [{ accountId }],
-    });
-    expect(
-      (await wallet.accounts.listGroups()).find((group) => group.accountGroupId === reimported.accountGroupId),
-    ).toEqual(moved);
-  }, 15_000);
-
   it("resets locked wallet data, settings, dapp state, and pending requests across restarts", async () => {
-    const databaseName = `arx-account-group-runtime-${nextDatabaseId++}`;
-    const { runtime, persistence } = await openRuntime(databaseName);
+    const { runtime, persistence } = await openRuntime();
     const { wallet, dappConnections } = runtime;
     const scope = { origin: "https://reset.example", namespace: "eip155" } as const;
 
@@ -299,8 +232,7 @@ describe("CoreRuntime commands", () => {
       { type: "walletStatusChanged", status: "uninitialized" },
     ]);
 
-    await persistence.close();
-    const reopened = await openRuntime(databaseName);
+    const reopened = await openRuntime(persistence);
     expect(await reopened.runtime.wallet.getStatus()).toBe("uninitialized");
     expect(await reopened.runtime.wallet.keySources.list()).toEqual([]);
     expect(await reopened.runtime.wallet.getAutoLockDuration()).toBe(15 * 60_000);

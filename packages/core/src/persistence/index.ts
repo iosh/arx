@@ -52,4 +52,5 @@ export type {
 export type { EncryptedVaultReader, EncryptedVaultRecord } from "../vault/persistence.js";
 export type { CorePersistence, CorePersistenceReaders, PersistenceWriter } from "./corePersistence.js";
 export { PersistenceCommitError, PersistenceReadError } from "./errors.js";
+export { createMemoryPersistence } from "./memoryPersistence.js";
 export type { PersistenceChange } from "./persistenceTypes.js";
